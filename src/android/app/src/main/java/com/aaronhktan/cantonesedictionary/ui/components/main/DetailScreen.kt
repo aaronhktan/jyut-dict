@@ -1,0 +1,32 @@
+package com.aaronhktan.cantonesedictionary.ui.components.main
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import com.aaronhktan.cantonesedictionary.ui.components.entry.EntryDetail
+import com.aaronhktan.cantonesedictionary.ui.components.entry.EntryDetailUiState
+import com.aaronhktan.cantonesedictionary.ui.components.settings.SettingsScreenUiState
+
+@Composable
+fun DetailScreen(
+    entryDetailUiState: EntryDetailUiState,
+    settingsScreenUiState: SettingsScreenUiState,
+    detailNavController: NavHostController,
+    isSinglePane: Boolean,
+    modifier: Modifier = Modifier
+) {
+    NavHost(
+        navController = detailNavController,
+        startDestination = "detail"
+    ) {
+        composable("detail") {
+            EntryDetail(
+                entryDetailUiState = entryDetailUiState,
+                showBackButton = isSinglePane,
+                modifier = modifier,
+            )
+        }
+    }
+}

@@ -5,8 +5,8 @@ package com.aaronhktan.cantonesedictionary
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import com.aaronhktan.cantonesedictionary.data.datastore.defaultJyutpingToneColours
-import com.aaronhktan.cantonesedictionary.data.datastore.defaultPinyinToneColours
+import com.aaronhktan.cantonesedictionary.data.datastore.Defaults.jyutpingToneColours
+import com.aaronhktan.cantonesedictionary.data.datastore.Defaults.pinyinToneColours
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryColourPhoneticType
 import com.aaronhktan.cantonesedictionary.logic.utils.SAME_CHARACTER_STRING
 import com.aaronhktan.cantonesedictionary.logic.utils.applyColours
@@ -19,10 +19,10 @@ class ChineseUtilsUnitTest {
     @Test
     fun chineseUtils_applyColours_jyutping() {
         val expected = buildAnnotatedString {
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[4])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[4])) {
                 append("唔")
             }
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[6])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[6])) {
                 append("係")
             }
         }
@@ -33,7 +33,7 @@ class ChineseUtilsUnitTest {
             expected, applyColours(
                 text = text,
                 tones = tones,
-                jyutpingToneColours = defaultJyutpingToneColours,
+                jyutpingToneColours = Defaults.jyutpingToneColours,
                 pinyinToneColours = listOf(),
                 type = EntryColourPhoneticType.CANTONESE
             )
@@ -43,10 +43,10 @@ class ChineseUtilsUnitTest {
     @Test
     fun chineseUtils_applyColours_pinyin() {
         val expected = buildAnnotatedString {
-            withStyle(SpanStyle(color = defaultPinyinToneColours[2])) {
+            withStyle(SpanStyle(color = Defaults.pinyinToneColours[2])) {
                 append("不")
             }
-            withStyle(SpanStyle(color = defaultPinyinToneColours[4])) {
+            withStyle(SpanStyle(color = Defaults.pinyinToneColours[4])) {
                 append("是")
             }
         }
@@ -58,7 +58,7 @@ class ChineseUtilsUnitTest {
                 text = text,
                 tones = tones,
                 jyutpingToneColours = listOf(),
-                pinyinToneColours = defaultPinyinToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours,
                 type = EntryColourPhoneticType.MANDARIN
             )
         )
@@ -77,7 +77,7 @@ class ChineseUtilsUnitTest {
             expected, applyColours(
                 text = text,
                 tones = tones,
-                jyutpingToneColours = defaultJyutpingToneColours,
+                jyutpingToneColours = Defaults.jyutpingToneColours,
                 pinyinToneColours = listOf(),
                 type = EntryColourPhoneticType.CANTONESE
             )
@@ -87,22 +87,22 @@ class ChineseUtilsUnitTest {
     @Test
     fun chineseUtils_applyColours_variousCodePoints() {
         val expected = buildAnnotatedString {
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[1])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[1])) {
                 append(String(Character.toChars((0x3400))))
             }
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[2])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[2])) {
                 append(String(Character.toChars(0x20000)))
             }
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[3])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[3])) {
                 append(String(Character.toChars(0x2A700)))
             }
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[4])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[4])) {
                 append(String(Character.toChars(0x2B740)))
             }
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[5])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[5])) {
                 append(String(Character.toChars(0x2B820)))
             }
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[6])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[6])) {
                 append(String(Character.toChars(0x2CEB0)))
             }
             append(String(Character.toChars(0x200)))
@@ -122,7 +122,7 @@ class ChineseUtilsUnitTest {
             expected, applyColours(
                 text = text,
                 tones = tones,
-                jyutpingToneColours = defaultJyutpingToneColours,
+                jyutpingToneColours = Defaults.jyutpingToneColours,
                 pinyinToneColours = listOf(),
                 type = EntryColourPhoneticType.CANTONESE
             )
@@ -132,7 +132,7 @@ class ChineseUtilsUnitTest {
     @Test
     fun chineseUtils_applyColours_invalidCantoneseTones() {
         val expected = buildAnnotatedString {
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[4])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[4])) {
                 append("唔")
             }
             append("係")
@@ -144,7 +144,7 @@ class ChineseUtilsUnitTest {
             expected, applyColours(
                 text = text,
                 tones = tones,
-                jyutpingToneColours = defaultJyutpingToneColours,
+                jyutpingToneColours = Defaults.jyutpingToneColours,
                 pinyinToneColours = listOf(),
                 type = EntryColourPhoneticType.CANTONESE
             )
@@ -155,7 +155,7 @@ class ChineseUtilsUnitTest {
     fun chineseUtils_applyColours_invalidMandarinTones() {
         val expected = buildAnnotatedString {
             append("不")
-            withStyle(SpanStyle(color = defaultPinyinToneColours[4])) {
+            withStyle(SpanStyle(color = Defaults.pinyinToneColours[4])) {
                 append("是")
             }
         }
@@ -167,7 +167,7 @@ class ChineseUtilsUnitTest {
                 text = text,
                 tones = tones,
                 jyutpingToneColours = listOf(),
-                pinyinToneColours = defaultPinyinToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours,
                 type = EntryColourPhoneticType.MANDARIN
             )
         )
@@ -176,7 +176,7 @@ class ChineseUtilsUnitTest {
     @Test
     fun chineseUtils_applyColours_notEnoughTones() {
         val expected = buildAnnotatedString {
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[4])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[4])) {
                 append("唔")
             }
             append("係")
@@ -188,7 +188,7 @@ class ChineseUtilsUnitTest {
             expected, applyColours(
                 text = text,
                 tones = tones,
-                jyutpingToneColours = defaultJyutpingToneColours,
+                jyutpingToneColours = Defaults.jyutpingToneColours,
                 pinyinToneColours = listOf(),
                 type = EntryColourPhoneticType.CANTONESE
             )

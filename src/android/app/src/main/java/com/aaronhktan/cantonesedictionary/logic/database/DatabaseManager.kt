@@ -87,12 +87,6 @@ class DatabaseManager {
             "libsqlite3pcre2.so"
         ).absolutePath
 
-        Log.d("SQLite", "Extension path: $extensionPath")
-        Log.d("SQLite", "Extension exists: ${File(extensionPath).exists()}")
-        Log.d("SQLite", "Primary ABI: ${Build.SUPPORTED_ABIS.first()}")
-        Log.d("SQLite", "Native dir: ${context.applicationInfo.nativeLibraryDir}")
-        Log.d("SQLite", "Native dirs: ${context.applicationInfo.sourceDir}")
-
         driver.addExtension(
             extensionPath,
             "sqlite3_extension_init"

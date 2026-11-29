@@ -13,6 +13,8 @@ import com.aaronhktan.cantonesedictionary.logic.entry.EntryColourPhoneticType
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryPhoneticOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.MandarinOptions
 import com.aaronhktan.cantonesedictionary.ui.components.utils.CantoneseOptionsEnumSetSerializer
+import com.aaronhktan.cantonesedictionary.ui.components.utils.ColorListSerializer
+import com.aaronhktan.cantonesedictionary.ui.components.utils.ColorSerializer
 import com.aaronhktan.cantonesedictionary.ui.components.utils.MandarinOptionsEnumSetSerializer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,27 +34,32 @@ dataStore(
     scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
 )
 
-val defaultJyutpingToneColours: List<Color> = listOf(
-    Color(0xff808080),
-    Color(0xff00bcd4),
-    Color(0xff7cb342),
-    Color(0xff657ff1),
-    Color(0xffc2185b),
-    Color(0xff068900),
-    Color(0xff7651d0),
-)
-
-val defaultPinyinToneColours: List<Color> = listOf(
-    Color(0xff808080),
-    Color(0xfffc433c),
-    Color(0xff02ba1f),
-    Color(0xff18a6f2),
-    Color(0xff9e77ff),
-    Color(0xff808080),
-)
+object Defaults {
+    val jyutpingToneColours: List<Color> = listOf(
+        Color(0xff808080),
+        Color(0xff00bcd4),
+        Color(0xff7cb342),
+        Color(0xff657ff1),
+        Color(0xffc2185b),
+        Color(0xff068900),
+        Color(0xff7651d0),
+    )
+    
+    val pinyinToneColours: List<Color> = listOf(
+        Color(0xff808080),
+        Color(0xfffc433c),
+        Color(0xff02ba1f),
+        Color(0xff18a6f2),
+        Color(0xff9e77ff),
+        Color(0xff808080),
+    )
+}
 
 @Serializable
 data class Settings(
+    val entryCharactersOptions: EntryCharactersOptions = EntryCharactersOptions.PREFER_TRADITIONAL,
+    val entryColourPhoneticType: EntryColourPhoneticType = EntryColourPhoneticType.CANTONESE,
+
     val previewPhoneticOptions: EntryPhoneticOptions = EntryPhoneticOptions.PREFER_CANTONESE,
     val previewCantonesePhoneticOptions: CantoneseOptions = CantoneseOptions.RAW_JYUTPING,
     val previewMandarinPhoneticOptions: MandarinOptions = MandarinOptions.PRETTY_PINYIN,
@@ -62,16 +69,17 @@ data class Settings(
     @Serializable(with = MandarinOptionsEnumSetSerializer::class)
     val entryMandarinPhoneticOptions: EnumSet<MandarinOptions> = EnumSet.of(MandarinOptions.PRETTY_PINYIN),
 
-    val unsafeFuzzyJyutping: Boolean = false,
+    @Serializable(with = ColorListSerializer::class)
+    val jyutpingToneColours: List<Color> = Defaults.jyutpingToneColours,
+    @Serializable(with = ColorListSerializer::class)
+    val pinyinToneColours: List<Color> = Defaults.pinyinToneColours,
 
-    val entryCharactersOptions: EntryCharactersOptions = EntryCharactersOptions.PREFER_TRADITIONAL,
-    val entryColourPhoneticType: EntryColourPhoneticType = EntryColourPhoneticType.CANTONESE,
+    val unsafeFuzzyJyutping: Boolean = false,
 
     val checkForUpdates: Boolean = false,
 )
 
 object SettingsSerializer : Serializer<Settings> {
-
     override val defaultValue: Settings = Settings()
 
     override suspend fun readFrom(input: InputStream): Settings =

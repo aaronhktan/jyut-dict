@@ -1,7 +1,10 @@
 package com.aaronhktan.cantonesedictionary.ui.components
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.widthIn
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeContentPadding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
@@ -16,15 +19,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.rememberNavController
 import com.aaronhktan.cantonesedictionary.MainApplication
 import com.aaronhktan.cantonesedictionary.R
 import com.aaronhktan.cantonesedictionary.data.datastore.DictionaryRepository
-import com.aaronhktan.cantonesedictionary.ui.components.entry.EntryDetail
 import com.aaronhktan.cantonesedictionary.ui.components.entry.EntryDetailViewModel
-import com.aaronhktan.cantonesedictionary.ui.components.search.SearchScreen
+import com.aaronhktan.cantonesedictionary.ui.components.main.DetailScreen
+import com.aaronhktan.cantonesedictionary.ui.components.main.ListScreen
+import com.aaronhktan.cantonesedictionary.ui.components.settings.SettingsScreen
+import com.aaronhktan.cantonesedictionary.ui.components.settings.SettingsScreenViewModel
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+@OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier
@@ -40,9 +46,15 @@ fun HomeScreen(
     val entryDetailViewModel: EntryDetailViewModel = viewModel()
     val entryDetailUiState = entryDetailViewModel.uiState.collectAsStateWithLifecycle().value
 
+    val settingsScreenViewModel: SettingsScreenViewModel = viewModel()
+    val settingsScreenUiState = settingsScreenViewModel.uiState.collectAsStateWithLifecycle().value
+
     val coroutineScope = rememberCoroutineScope()
     val scaffoldNavigator = rememberListDetailPaneScaffoldNavigator<Int>()
     val isSinglePane = scaffoldNavigator.scaffoldDirective.maxHorizontalPartitions == 1
+
+    val settingsNavController = rememberNavController()
+    val detailNavController = rememberNavController()
 
     LaunchedEffect(scaffoldNavigator.scaffoldValue) {
         val isDetailVisible =
@@ -53,6 +65,89 @@ fun HomeScreen(
         }
     }
 
+    if (settingsScreenUiState.sheetStateValue == SheetValue.Expanded) {
+        SettingsScreen(
+            settingsScreenUiState,
+            settingsNavController,
+            onEntryCharactersOptionsChanged = { value ->
+                coroutineScope.launch {
+                    settingsScreenViewModel.setEntryCharactersOptions(value)
+                }
+            },
+            onEntryColourPhoneticTypeChanged = { value ->
+                coroutineScope.launch {
+                    settingsScreenViewModel.setEntryColourPhoneticType(value)
+                }
+            },
+            onPreviewPhoneticOptionsChanged = { value ->
+                coroutineScope.launch {
+                    settingsScreenViewModel.setPreviewPhoneticOptions(value)
+                }
+            },
+            onPreviewCantonesePhoneticOptionsChanged = { value ->
+                coroutineScope.launch {
+                    settingsScreenViewModel.setPreviewCantonesePhoneticOptions(value)
+                }
+            },
+            onPreviewMandarinPhoneticOptionsChanged = { value ->
+                coroutineScope.launch {
+                    settingsScreenViewModel.setPreviewMandarinPhoneticOptions(value)
+                }
+            },
+            onEntryCantonesePhoneticOptionsChanged = { value, add ->
+                val options = settingsScreenUiState.entryCantonesePhoneticOptions.clone()
+                if (add) {
+                    options.add(value)
+                } else {
+                    options.remove(value)
+                }
+                coroutineScope.launch {
+                    settingsScreenViewModel.setEntryCantonesePhoneticOptions(options)
+                }
+            },
+            onEntryMandarinPhoneticOptionsChanged = { value, add ->
+                val options = settingsScreenUiState.entryMandarinPhoneticOptions.clone()
+                if (add) {
+                    options.add(value)
+                } else {
+                    options.remove(value)
+                }
+                coroutineScope.launch {
+                    settingsScreenViewModel.setEntryMandarinPhoneticOptions(options)
+                }
+            },
+            onColourPickerVisibleSet = { value ->
+                settingsScreenViewModel.setColourPickerVisible(value)
+            },
+            onColourPickerInitialColourSet = { value ->
+                settingsScreenViewModel.setColourPickerInitialColour(value)
+            },
+            onColourPickerTypeSet = { value ->
+                settingsScreenViewModel.setColourPickerType(value)
+            },
+            onJyutpingColoursChanged = { colour, index ->
+                val colours = settingsScreenUiState.jyutpingToneColours.toMutableList()
+                colours[index] = colour
+                coroutineScope.launch {
+                    settingsScreenViewModel.setJyutpingToneColours(colours)
+                }
+            },
+            onPinyinColoursChanged = { colour, index ->
+                val colours = settingsScreenUiState.pinyinToneColours.toMutableList()
+                colours[index] = colour
+                coroutineScope.launch {
+                    settingsScreenViewModel.setPinyinToneColours(colours)
+                }
+            },
+            onDismissRequest = {
+                settingsScreenViewModel.hideSheet()
+            },
+            modifier = Modifier
+                .safeContentPadding()
+                .padding(top = dimensionResource(R.dimen.vertical_padding))
+        )
+    }
+
     NavigableListDetailPaneScaffold(
         navigator = scaffoldNavigator,
         listPane = {
@@ -60,9 +155,12 @@ fun HomeScreen(
                 modifier = if (isSinglePane) modifier else modifier
                     .preferredWidth(dimensionResource(R.dimen.search_pane_default_width))
             ) {
-                SearchScreen(
+                ListScreen(
                     searchScreenUiState = searchScreenUiState,
                     isSinglePane = isSinglePane,
+                    onShowSettings = {
+                        settingsScreenViewModel.showSheet()
+                    },
                     onClearText = {
                         searchScreenViewModel.clearSearchInputText()
                     },
@@ -82,10 +180,18 @@ fun HomeScreen(
             }
         },
         detailPane = {
+            BackHandler(
+                enabled = detailNavController.previousBackStackEntry != null
+            ) {
+                detailNavController.popBackStack()
+            }
+
             AnimatedPane() {
-                EntryDetail(
-                    entryDetailUiState = entryDetailUiState,
-                    showBackButton = isSinglePane,
+                DetailScreen(
+                    entryDetailUiState,
+                    settingsScreenUiState,
+                    detailNavController,
+                    isSinglePane
                 )
             }
         },

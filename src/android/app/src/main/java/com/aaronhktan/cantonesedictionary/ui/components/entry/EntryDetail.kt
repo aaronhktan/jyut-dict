@@ -51,8 +51,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aaronhktan.cantonesedictionary.R
-import com.aaronhktan.cantonesedictionary.data.datastore.defaultJyutpingToneColours
-import com.aaronhktan.cantonesedictionary.data.datastore.defaultPinyinToneColours
+import com.aaronhktan.cantonesedictionary.data.datastore.Defaults
+import com.aaronhktan.cantonesedictionary.data.datastore.Defaults.jyutpingToneColours
+import com.aaronhktan.cantonesedictionary.data.datastore.Defaults.pinyinToneColours
 import com.aaronhktan.cantonesedictionary.logic.entry.CantoneseOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.Definition
 import com.aaronhktan.cantonesedictionary.logic.entry.DefinitionsSet
@@ -149,8 +150,8 @@ fun EntryDetail(
                             options = entryDetailUiState.entryCharactersOptions,
                             useColours = true,
                             colourPhoneticType = entryDetailUiState.entryColourPhoneticType,
-                            jyutpingToneColours = defaultJyutpingToneColours,
-                            pinyinToneColours = defaultPinyinToneColours,
+                            jyutpingToneColours = entryDetailUiState.jyutpingToneColours,
+                            pinyinToneColours = entryDetailUiState.pinyinToneColours,
                         ),
                         style = MaterialTheme.typography.displayMedium,
                     )
@@ -287,7 +288,7 @@ fun CantonesePronunciationView(
             }
         }
         if (options.contains(CantoneseOptions.CANTONESE_IPA)) {
-            rowIdx
+            rowIdx++
             Row(
                 horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
                 modifier = Modifier

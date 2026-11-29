@@ -18,4 +18,7 @@
 
     <dimen name="language_capsule_padding_horizontal">8dp</dimen>
     <dimen name="language_capsule_padding_vertical">3dp</dimen>
+
+    <dimen name="section_padding_vertical">32dp</dimen>
+    <dimen name="section_header_padding_vertical">16dp</dimen>
 </resources>

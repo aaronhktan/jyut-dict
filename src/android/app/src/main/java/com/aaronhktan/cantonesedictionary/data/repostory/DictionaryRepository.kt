@@ -1,6 +1,7 @@
 package com.aaronhktan.cantonesedictionary.data.datastore
 
 import android.content.Context
+import androidx.compose.ui.graphics.Color
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.dataStore
 import androidx.datastore.preferences.core.emptyPreferences
@@ -23,6 +24,26 @@ class DictionaryRepository(private val _context: Context) {
 
     fun selectEntry(entry: Entry?) {
         _selectedEntryID.value = entry?.id
+    }
+
+    val entryCharactersOptions: Flow<EntryCharactersOptions> = _context.dataStore.data
+        .catch { if (it is CorruptionException) emit(Settings()) else throw it }
+        .map { settings -> settings.entryCharactersOptions }
+
+    suspend fun setEntryCharactersOptions(value: EntryCharactersOptions) {
+        _context.dataStore.updateData { settings ->
+            settings.copy(entryCharactersOptions = value)
+        }
+    }
+
+    val entryColourPhoneticType: Flow<EntryColourPhoneticType> = _context.dataStore.data
+        .catch { if (it is CorruptionException) emit(Settings()) else throw it }
+        .map { settings -> settings.entryColourPhoneticType }
+
+    suspend fun setEntryColourPhoneticType(value: EntryColourPhoneticType) {
+        _context.dataStore.updateData { settings ->
+            settings.copy(entryColourPhoneticType = value)
+        }
     }
 
     val previewPhoneticOptions: Flow<EntryPhoneticOptions> = _context.dataStore.data
@@ -75,6 +96,26 @@ class DictionaryRepository(private val _context: Context) {
         }
     }
 
+    val jyutpingToneColours: Flow<List<Color>> = _context.dataStore.data
+        .catch { if (it is CorruptionException) emit(Settings()) else throw it }
+        .map { settings -> settings.jyutpingToneColours }
+
+    suspend fun setJyutpingToneColours(value: List<Color>) {
+        _context.dataStore.updateData { settings ->
+            settings.copy(jyutpingToneColours = value)
+        }
+    }
+
+    val pinyinToneColours: Flow<List<Color>> = _context.dataStore.data
+        .catch { if (it is CorruptionException) emit(Settings()) else throw it }
+        .map { settings -> settings.pinyinToneColours }
+
+    suspend fun setPinyinToneColours(value: List<Color>) {
+        _context.dataStore.updateData { settings ->
+            settings.copy(pinyinToneColours = value)
+        }
+    }
+
     val unsafeFuzzyJyutping: Flow<Boolean> = _context.dataStore.data
         .catch { if (it is CorruptionException) emit(Settings()) else throw it }
         .map { settings -> settings.unsafeFuzzyJyutping }
@@ -82,26 +123,6 @@ class DictionaryRepository(private val _context: Context) {
     suspend fun setUnsafeFuzzyJyutping(value: Boolean) {
         _context.dataStore.updateData { settings ->
             settings.copy(unsafeFuzzyJyutping = value)
-        }
-    }
-
-    val entryCharactersOptions: Flow<EntryCharactersOptions> = _context.dataStore.data
-        .catch { if (it is CorruptionException) emit(Settings()) else throw it }
-        .map { settings -> settings.entryCharactersOptions }
-
-    suspend fun setEntryCharactersOptions(value: EntryCharactersOptions) {
-        _context.dataStore.updateData { settings ->
-            settings.copy(entryCharactersOptions = value)
-        }
-    }
-
-    val entryColourPhoneticType: Flow<EntryColourPhoneticType> = _context.dataStore.data
-        .catch { if (it is CorruptionException) emit(Settings()) else throw it }
-        .map { settings -> settings.entryColourPhoneticType }
-
-    suspend fun setEntryColourPhoneticType(value: EntryColourPhoneticType) {
-        _context.dataStore.updateData { settings ->
-            settings.copy(entryColourPhoneticType = value)
         }
     }
 

@@ -2,6 +2,7 @@ package com.aaronhktan.cantonesedictionary.logic.entry
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
+import com.aaronhktan.cantonesedictionary.logic.utils.InputMethod
 import com.aaronhktan.cantonesedictionary.logic.utils.applyColours
 import com.aaronhktan.cantonesedictionary.logic.utils.compareStrings
 import com.aaronhktan.cantonesedictionary.logic.utils.convertJyutpingToIPA
@@ -15,23 +16,123 @@ import java.util.EnumSet
 import java.util.Objects
 
 enum class EntryCharactersOptions {
-    ONLY_TRADITIONAL, ONLY_SIMPLIFIED, PREFER_SIMPLIFIED, PREFER_TRADITIONAL
+    ONLY_TRADITIONAL, ONLY_SIMPLIFIED, PREFER_SIMPLIFIED, PREFER_TRADITIONAL;
+
+    fun descriptionString(): String {
+        return when (this) {
+            EntryCharactersOptions.ONLY_TRADITIONAL -> {
+                "Only Traditional"
+            }
+
+            EntryCharactersOptions.ONLY_SIMPLIFIED -> {
+                "Only Simplified"
+            }
+
+            EntryCharactersOptions.PREFER_SIMPLIFIED -> {
+                "Prefer Simplified"
+            }
+
+            EntryCharactersOptions.PREFER_TRADITIONAL -> {
+                "Prefer Traditional"
+            }
+        }
+    }
 }
 
 enum class EntryPhoneticOptions {
-    ONLY_CANTONESE, ONLY_MANDARIN, PREFER_CANTONESE, PREFER_MANDARIN
+    ONLY_CANTONESE, ONLY_MANDARIN, PREFER_CANTONESE, PREFER_MANDARIN;
+
+    fun descriptionString(): String {
+        return when (this) {
+            EntryPhoneticOptions.ONLY_CANTONESE -> {
+                "Only Cantonese"
+            }
+
+            EntryPhoneticOptions.ONLY_MANDARIN -> {
+                "Only Mandarin"
+            }
+
+            EntryPhoneticOptions.PREFER_CANTONESE -> {
+                "Prefer Cantonese"
+            }
+
+            EntryPhoneticOptions.PREFER_MANDARIN -> {
+                "Prefer Mandarin"
+            }
+        }
+    }
 }
 
 enum class EntryColourPhoneticType {
-    NONE, CANTONESE, MANDARIN
+    NONE, CANTONESE, MANDARIN;
+
+    fun descriptionString(): String {
+        return when (this) {
+            EntryColourPhoneticType.NONE -> {
+                "None"
+            }
+
+            EntryColourPhoneticType.CANTONESE -> {
+                "Cantonese"
+            }
+
+            EntryColourPhoneticType.MANDARIN -> {
+                "Mandarin"
+            }
+        }
+    }
 }
 
 enum class CantoneseOptions {
-    RAW_JYUTPING, PRETTY_YALE, CANTONESE_IPA
+    RAW_JYUTPING, PRETTY_YALE, CANTONESE_IPA;
+
+    fun descriptionString(): String {
+        return when (this) {
+            CantoneseOptions.RAW_JYUTPING -> {
+                "Jyutping"
+            }
+
+            CantoneseOptions.PRETTY_YALE -> {
+                "Yale"
+            }
+
+            CantoneseOptions.CANTONESE_IPA -> {
+                "Cantonese IPA"
+            }
+        }
+    }
 }
 
 enum class MandarinOptions {
-    RAW_PINYIN, PRETTY_PINYIN, NUMBERED_PINYIN, ZHUYIN, MANDARIN_IPA, RAW_PINYIN_WITH_V
+    RAW_PINYIN, PRETTY_PINYIN, NUMBERED_PINYIN, ZHUYIN, MANDARIN_IPA, RAW_PINYIN_WITH_V;
+
+    fun descriptionString(): String {
+        return when (this) {
+            MandarinOptions.RAW_PINYIN -> {
+                "Raw Pinyin"
+            }
+
+            MandarinOptions.PRETTY_PINYIN -> {
+                "Pinyin"
+            }
+
+            MandarinOptions.NUMBERED_PINYIN -> {
+                "Pinyin with Digits"
+            }
+
+            MandarinOptions.ZHUYIN -> {
+                "Zhuyin"
+            }
+
+            MandarinOptions.MANDARIN_IPA -> {
+                "Mandarin IPA"
+            }
+
+            MandarinOptions.RAW_PINYIN_WITH_V -> {
+                "Raw Pinyin with V"
+            }
+        }
+    }
 }
 
 class Entry {

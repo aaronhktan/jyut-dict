@@ -10,8 +10,9 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.aaronhktan.cantonesedictionary.R
-import com.aaronhktan.cantonesedictionary.data.datastore.defaultJyutpingToneColours
-import com.aaronhktan.cantonesedictionary.data.datastore.defaultPinyinToneColours
+import com.aaronhktan.cantonesedictionary.data.datastore.Defaults
+import com.aaronhktan.cantonesedictionary.data.datastore.Defaults.jyutpingToneColours
+import com.aaronhktan.cantonesedictionary.data.datastore.Defaults.pinyinToneColours
 import com.aaronhktan.cantonesedictionary.logic.entry.CantoneseOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.Definition
 import com.aaronhktan.cantonesedictionary.logic.entry.DefinitionsSet
@@ -41,8 +42,8 @@ fun EntryRow(
                 options = searchScreenUiState.entryCharactersOptions,
                 useColours = true,
                 colourPhoneticType = searchScreenUiState.entryColourPhoneticType,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours,
+                jyutpingToneColours = searchScreenUiState.jyutpingToneColours,
+                pinyinToneColours = searchScreenUiState.pinyinToneColours,
             ),
             style = MaterialTheme.typography.headlineSmall,
             overflow = TextOverflow.Ellipsis,

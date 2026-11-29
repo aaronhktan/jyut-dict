@@ -1,0 +1,231 @@
+package com.aaronhktan.cantonesedictionary.ui.components.main
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSearchBarState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.aaronhktan.cantonesedictionary.R
+import com.aaronhktan.cantonesedictionary.logic.entry.Entry
+import com.aaronhktan.cantonesedictionary.logic.utils.InputMethod
+import com.aaronhktan.cantonesedictionary.ui.components.SearchScreenUiState
+import com.aaronhktan.cantonesedictionary.ui.components.search.SearchScreenContents
+import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
+
+@Composable
+fun ListScreen(
+    searchScreenUiState: SearchScreenUiState,
+    isSinglePane: Boolean,
+    onShowSettings: () -> Unit,
+    onClearText: () -> Unit,
+    onInputMethodChanged: (InputMethod) -> Unit,
+    onEntrySelected: (Entry) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val searchBarState = rememberSearchBarState()
+    val listState = rememberLazyListState()
+    var inputMethodSelectorExpanded by rememberSaveable { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            if (!isSinglePane) {
+                SearchScreenContents(
+                    searchScreenUiState = searchScreenUiState,
+                    searchBarState = searchBarState,
+                    listState = listState,
+                    inputMethodSelectorExpanded = inputMethodSelectorExpanded,
+                    isSinglePane = isSinglePane,
+                    onClearText = onClearText,
+                    onInputMethodSelectorToggled = { value ->
+                        inputMethodSelectorExpanded = value
+                    },
+                    onInputMethodChanged = { method ->
+                        onInputMethodChanged(method)
+                        inputMethodSelectorExpanded = false
+                    },
+                    onEntrySelected = onEntrySelected,
+                    Modifier
+                        .padding(
+                            horizontal = dimensionResource(R.dimen.horizontal_padding),
+                            vertical = dimensionResource(R.dimen.vertical_padding)
+                        )
+                )
+            }
+        },
+        bottomBar = {
+            if (isSinglePane) {
+                SearchScreenContents(
+                    searchScreenUiState = searchScreenUiState,
+                    searchBarState = searchBarState,
+                    listState = listState,
+                    inputMethodSelectorExpanded = inputMethodSelectorExpanded,
+                    isSinglePane = isSinglePane,
+                    onClearText = onClearText,
+                    onInputMethodSelectorToggled = { value ->
+                        inputMethodSelectorExpanded = value
+                    },
+                    onInputMethodChanged = { method ->
+                        onInputMethodChanged(method)
+                        inputMethodSelectorExpanded = false
+                    },
+                    onEntrySelected = onEntrySelected,
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal = dimensionResource(R.dimen.horizontal_padding),
+                            vertical = dimensionResource(R.dimen.vertical_padding)
+                        )
+                )
+            }
+        },
+        modifier = modifier
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier.padding(innerPadding),
+        ) {
+            WelcomeScreen(onShowSettings = onShowSettings)
+        }
+    }
+}
+
+@Composable
+private fun WelcomeScreen(
+    onShowSettings: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.content_padding)),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = modifier
+                .fillMaxWidth()
+        ) {
+            Spacer(Modifier.weight(1f))
+            Image(
+                painter = painterResource(R.drawable.icon),
+                contentDescription = "App icon",
+                modifier = Modifier.width(150.dp)
+            )
+            Text(
+                text = "Welcome to Jyut Dictionary",
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.displaySmall,
+            )
+            Text(
+                text = "A Project by Aaron Tan",
+                color = MaterialTheme.colorScheme.secondary,
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Spacer(Modifier.weight(1f))
+        }
+
+        Box(
+            modifier = Modifier
+                .wrapContentSize()
+                .align(Alignment.BottomCenter)
+                .imePadding()
+                .padding(bottom = dimensionResource(R.dimen.content_padding))
+                .focusProperties {
+                    canFocus = false
+                }
+        ) {
+            NavigationToolbar(onShowSettings = onShowSettings)
+        }
+    }
+}
+
+@Composable
+private fun NavigationToolbar(
+    onShowSettings: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    HorizontalFloatingToolbar(
+        expanded = false,
+        modifier = modifier,
+        colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
+    ) {
+        IconButton(
+            onClick = {},
+        ) {
+            Icon(Icons.Filled.History, contentDescription = "History")
+        }
+        IconButton(
+            onClick = {},
+        ) {
+            Icon(Icons.Filled.Star, contentDescription = "Saved")
+        }
+        IconButton(
+            onClick = onShowSettings,
+        ) {
+            Icon(Icons.Filled.Settings, contentDescription = "Settings")
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun SearchScreenPreviewSinglePane() {
+    CantoneseDictionaryTheme {
+        ListScreen(
+            searchScreenUiState = SearchScreenUiState(),
+            isSinglePane = true,
+            onShowSettings = {},
+            onClearText = {},
+            onInputMethodChanged = {},
+            onEntrySelected = {})
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun SearchScreenPreviewDoublePane() {
+    CantoneseDictionaryTheme {
+        ListScreen(
+            searchScreenUiState = SearchScreenUiState(),
+            isSinglePane = false,
+            onShowSettings = {},
+            onClearText = {},
+            onInputMethodChanged = {},
+            onEntrySelected = {})
+    }
+}

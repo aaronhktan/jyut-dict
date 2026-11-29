@@ -6,8 +6,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import com.aaronhktan.cantonesedictionary.data.datastore.defaultJyutpingToneColours
-import com.aaronhktan.cantonesedictionary.data.datastore.defaultPinyinToneColours
+import com.aaronhktan.cantonesedictionary.data.datastore.Defaults.jyutpingToneColours
+import com.aaronhktan.cantonesedictionary.data.datastore.Defaults.pinyinToneColours
 import com.aaronhktan.cantonesedictionary.logic.entry.CantoneseOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.Definition
 import com.aaronhktan.cantonesedictionary.logic.entry.DefinitionsSet
@@ -40,8 +40,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_TRADITIONAL,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.CANTONESE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -49,8 +49,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_SIMPLIFIED,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.CANTONESE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -59,8 +59,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.PREFER_TRADITIONAL,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.CANTONESE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -69,8 +69,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.PREFER_SIMPLIFIED,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.CANTONESE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -78,8 +78,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_TRADITIONAL,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.CANTONESE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -87,8 +87,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.PREFER_TRADITIONAL,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.CANTONESE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -97,8 +97,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_SIMPLIFIED,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.CANTONESE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -107,8 +107,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.PREFER_SIMPLIFIED,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.CANTONESE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
     }
@@ -131,8 +131,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_TRADITIONAL,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.MANDARIN,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -140,8 +140,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_SIMPLIFIED,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.MANDARIN,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -150,8 +150,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.PREFER_TRADITIONAL,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.MANDARIN,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -160,8 +160,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.PREFER_SIMPLIFIED,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.MANDARIN,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -169,8 +169,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_TRADITIONAL,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.MANDARIN,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -178,8 +178,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.PREFER_TRADITIONAL,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.MANDARIN,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -188,8 +188,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_SIMPLIFIED,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.MANDARIN,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -198,8 +198,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.PREFER_SIMPLIFIED,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.MANDARIN,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
     }
@@ -218,10 +218,10 @@ class EntryUnitTest {
         )
 
         val annotatedTraditional = buildAnnotatedString {
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[1])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[1])) {
                 append("清")
             }
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[5])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[5])) {
                 append("遠")
             }
         }
@@ -230,15 +230,15 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_TRADITIONAL,
                 useColours = true,
                 colourPhoneticType = EntryColourPhoneticType.CANTONESE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         val annotatedSimplified = buildAnnotatedString {
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[1])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[1])) {
                 append("清")
             }
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[5])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[5])) {
                 append("远")
             }
         }
@@ -247,15 +247,15 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_SIMPLIFIED,
                 useColours = true,
                 colourPhoneticType = EntryColourPhoneticType.CANTONESE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         val annotatedPreferTraditional = buildAnnotatedString {
             append(annotatedTraditional)
             append(" [")
             append(SAME_CHARACTER_STRING)
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[5])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[5])) {
                 append("远")
             }
             append("]")
@@ -266,15 +266,15 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.PREFER_TRADITIONAL,
                 useColours = true,
                 colourPhoneticType = EntryColourPhoneticType.CANTONESE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         val annotatedPreferSimplified = buildAnnotatedString {
             append(annotatedSimplified)
             append(" [")
             append(SAME_CHARACTER_STRING)
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[5])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[5])) {
                 append("遠")
             }
             append("]")
@@ -285,8 +285,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.PREFER_SIMPLIFIED,
                 useColours = true,
                 colourPhoneticType = EntryColourPhoneticType.CANTONESE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -294,8 +294,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_TRADITIONAL,
                 useColours = true,
                 colourPhoneticType = EntryColourPhoneticType.CANTONESE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -303,8 +303,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.PREFER_TRADITIONAL,
                 useColours = true,
                 colourPhoneticType = EntryColourPhoneticType.CANTONESE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -313,8 +313,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_SIMPLIFIED,
                 useColours = true,
                 colourPhoneticType = EntryColourPhoneticType.CANTONESE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -323,8 +323,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.PREFER_SIMPLIFIED,
                 useColours = true,
                 colourPhoneticType = EntryColourPhoneticType.CANTONESE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
     }
@@ -347,8 +347,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_TRADITIONAL,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.MANDARIN,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -356,8 +356,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_SIMPLIFIED,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.MANDARIN,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -366,8 +366,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.PREFER_TRADITIONAL,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.MANDARIN,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -376,8 +376,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.PREFER_SIMPLIFIED,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.MANDARIN,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -385,8 +385,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_TRADITIONAL,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.MANDARIN,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -394,8 +394,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.PREFER_TRADITIONAL,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.MANDARIN,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -404,8 +404,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_SIMPLIFIED,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.MANDARIN,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -414,8 +414,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.PREFER_SIMPLIFIED,
                 useColours = false,
                 colourPhoneticType = EntryColourPhoneticType.MANDARIN,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
     }
@@ -438,8 +438,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_TRADITIONAL,
                 useColours = true,
                 colourPhoneticType = EntryColourPhoneticType.NONE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -447,8 +447,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_SIMPLIFIED,
                 useColours = true,
                 colourPhoneticType = EntryColourPhoneticType.NONE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -457,8 +457,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.PREFER_TRADITIONAL,
                 useColours = true,
                 colourPhoneticType = EntryColourPhoneticType.NONE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -467,8 +467,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.PREFER_SIMPLIFIED,
                 useColours = true,
                 colourPhoneticType = EntryColourPhoneticType.NONE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -476,8 +476,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_TRADITIONAL,
                 useColours = true,
                 colourPhoneticType = EntryColourPhoneticType.NONE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -485,8 +485,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.PREFER_TRADITIONAL,
                 useColours = true,
                 colourPhoneticType = EntryColourPhoneticType.NONE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -495,8 +495,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_SIMPLIFIED,
                 useColours = true,
                 colourPhoneticType = EntryColourPhoneticType.NONE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
         assertEquals(
@@ -505,8 +505,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.PREFER_SIMPLIFIED,
                 useColours = true,
                 colourPhoneticType = EntryColourPhoneticType.NONE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
     }
@@ -525,10 +525,10 @@ class EntryUnitTest {
         )
 
         val annotatedTraditional = buildAnnotatedString {
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[1])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[1])) {
                 append("清")
             }
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[5])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[5])) {
                 append("遠")
             }
         }
@@ -539,8 +539,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_TRADITIONAL,
                 useColours = true,
                 colourPhoneticType = EntryColourPhoneticType.CANTONESE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
 
@@ -548,10 +548,10 @@ class EntryUnitTest {
         entry.traditional = newTraditional
         entry.jyutping = "gwong2 zau1"
         val annotatedNewTraditional = buildAnnotatedString {
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[2])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[2])) {
                 append("廣")
             }
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[1])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[1])) {
                 append("州")
             }
         }
@@ -561,8 +561,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_TRADITIONAL,
                 useColours = true,
                 colourPhoneticType = EntryColourPhoneticType.CANTONESE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
     }
@@ -581,10 +581,10 @@ class EntryUnitTest {
         )
 
         val annotatedSimplified = buildAnnotatedString {
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[1])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[1])) {
                 append("清")
             }
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[5])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[5])) {
                 append("远")
             }
         }
@@ -595,8 +595,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_SIMPLIFIED,
                 useColours = true,
                 colourPhoneticType = EntryColourPhoneticType.CANTONESE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
 
@@ -604,10 +604,10 @@ class EntryUnitTest {
         entry.simplified = newSimplified
         entry.jyutping = "gwong2 zau1"
         val annotatedNewSimplified = buildAnnotatedString {
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[2])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[2])) {
                 append("广")
             }
-            withStyle(SpanStyle(color = defaultJyutpingToneColours[1])) {
+            withStyle(SpanStyle(color = Defaults.jyutpingToneColours[1])) {
                 append("州")
             }
         }
@@ -617,8 +617,8 @@ class EntryUnitTest {
                 options = EntryCharactersOptions.ONLY_SIMPLIFIED,
                 useColours = true,
                 colourPhoneticType = EntryColourPhoneticType.CANTONESE,
-                jyutpingToneColours = defaultJyutpingToneColours,
-                pinyinToneColours = defaultPinyinToneColours
+                jyutpingToneColours = Defaults.jyutpingToneColours,
+                pinyinToneColours = Defaults.pinyinToneColours
             )
         )
     }

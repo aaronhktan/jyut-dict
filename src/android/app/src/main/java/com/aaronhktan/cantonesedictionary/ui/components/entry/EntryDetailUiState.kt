@@ -1,5 +1,9 @@
 package com.aaronhktan.cantonesedictionary.ui.components.entry
 
+import androidx.compose.ui.graphics.Color
+import com.aaronhktan.cantonesedictionary.data.datastore.Defaults
+import com.aaronhktan.cantonesedictionary.data.datastore.Defaults.jyutpingToneColours
+import com.aaronhktan.cantonesedictionary.data.datastore.Defaults.pinyinToneColours
 import com.aaronhktan.cantonesedictionary.logic.entry.CantoneseOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.Entry
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryCharactersOptions
@@ -19,4 +23,7 @@ data class EntryDetailUiState(
 
     val entryCantonesePhoneticOptions: EnumSet<CantoneseOptions> = EnumSet.of(CantoneseOptions.RAW_JYUTPING),
     val entryMandarinPhoneticOptions: EnumSet<MandarinOptions> = EnumSet.of(MandarinOptions.PRETTY_PINYIN),
+
+    val jyutpingToneColours: List<Color> = Defaults.jyutpingToneColours,
+    val pinyinToneColours: List<Color> = Defaults.pinyinToneColours,
 )

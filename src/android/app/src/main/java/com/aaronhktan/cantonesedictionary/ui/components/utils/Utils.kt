@@ -1,9 +1,14 @@
 package com.aaronhktan.cantonesedictionary.ui.components.utils
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import com.aaronhktan.cantonesedictionary.logic.entry.CantoneseOptions
+import com.aaronhktan.cantonesedictionary.logic.entry.MandarinOptions
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.SetSerializer
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -15,7 +20,6 @@ fun getContrastingColour(backgroundColour: Color): Color {
         backgroundColour.red * 0.299 + backgroundColour.green * 0.587 + backgroundColour.blue * 0.114
     return if (brightness > 0.65) Color.Black else Color.White
 }
-
 
 inline fun <reified E : Enum<E>> enumSetSerializer(): KSerializer<EnumSet<E>> =
     object : KSerializer<EnumSet<E>> {
@@ -32,5 +36,25 @@ inline fun <reified E : Enum<E>> enumSetSerializer(): KSerializer<EnumSet<E>> =
         }
     }
 
-object CantoneseOptionsEnumSetSerializer : KSerializer<EnumSet<CantoneseOptions>> by enumSetSerializer()
-object MandarinOptionsEnumSetSerializer : KSerializer<EnumSet<CantoneseOptions>> by enumSetSerializer()
+object CantoneseOptionsEnumSetSerializer :
+    KSerializer<EnumSet<CantoneseOptions>> by enumSetSerializer()
+
+object MandarinOptionsEnumSetSerializer :
+    KSerializer<EnumSet<MandarinOptions>> by enumSetSerializer()
+
+object ColorSerializer : KSerializer<Color> {
+    override val descriptor: SerialDescriptor =
+        PrimitiveSerialDescriptor("Color", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: Color) {
+        val argb = value.toArgb()
+        encoder.encodeString("#%08X".format(argb))
+    }
+
+    override fun deserialize(decoder: Decoder): Color {
+        return Color(decoder.decodeString().drop(1).toLong(16).toULong().toLong())
+    }
+}
+
+object ColorListSerializer : KSerializer<List<Color>> by
+ListSerializer(ColorSerializer)

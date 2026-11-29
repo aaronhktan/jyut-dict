@@ -160,5 +160,27 @@ class EntryDetailViewModel(application: Application) : AndroidViewModel(applicat
                     }
                 }
         }
+
+        viewModelScope.launch {
+            _repository.jyutpingToneColours
+                .collect { value ->
+                    _uiState.update {
+                        it.copy(
+                            jyutpingToneColours = value
+                        )
+                    }
+                }
+        }
+
+        viewModelScope.launch {
+            _repository.pinyinToneColours
+                .collect { value ->
+                    _uiState.update {
+                        it.copy(
+                            pinyinToneColours = value
+                        )
+                    }
+                }
+        }
     }
 }

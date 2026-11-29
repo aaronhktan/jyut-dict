@@ -102,22 +102,33 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
         }
 
         viewModelScope.launch {
-            _repository.previewPhoneticOptions
+            _repository.entryCharactersOptions
                 .collect { value ->
                     _uiState.update {
                         it.copy(
-                            previewPhoneticOptions = value
+                            entryCharactersOptions = value
                         )
                     }
                 }
         }
 
         viewModelScope.launch {
-            _repository.previewCantonesePhoneticOptions
+            _repository.entryColourPhoneticType
                 .collect { value ->
                     _uiState.update {
                         it.copy(
-                            previewCantonesePhoneticOptions = value
+                            entryColourPhoneticType = value
+                        )
+                    }
+                }
+        }
+
+        viewModelScope.launch {
+            _repository.previewPhoneticOptions
+                .collect { value ->
+                    _uiState.update {
+                        it.copy(
+                            previewPhoneticOptions = value
                         )
                     }
                 }
@@ -157,22 +168,22 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
         }
 
         viewModelScope.launch {
-            _repository.entryCharactersOptions
+            _repository.jyutpingToneColours
                 .collect { value ->
                     _uiState.update {
                         it.copy(
-                            entryCharactersOptions = value
+                            jyutpingToneColours = value
                         )
                     }
                 }
         }
 
         viewModelScope.launch {
-            _repository.entryColourPhoneticType
+            _repository.pinyinToneColours
                 .collect { value ->
                     _uiState.update {
                         it.copy(
-                            entryColourPhoneticType = value
+                            pinyinToneColours = value
                         )
                     }
                 }
