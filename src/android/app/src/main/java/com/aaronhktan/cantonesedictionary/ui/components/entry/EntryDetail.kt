@@ -6,10 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Grid
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,7 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,25 +41,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aaronhktan.cantonesedictionary.R
-import com.aaronhktan.cantonesedictionary.data.datastore.Defaults
-import com.aaronhktan.cantonesedictionary.data.datastore.Defaults.jyutpingToneColours
-import com.aaronhktan.cantonesedictionary.data.datastore.Defaults.pinyinToneColours
 import com.aaronhktan.cantonesedictionary.logic.entry.CantoneseOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.Definition
 import com.aaronhktan.cantonesedictionary.logic.entry.DefinitionsSet
 import com.aaronhktan.cantonesedictionary.logic.entry.Entry
-import com.aaronhktan.cantonesedictionary.logic.entry.EntryCharactersOptions
-import com.aaronhktan.cantonesedictionary.logic.entry.EntryColourPhoneticType
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryPhoneticOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.MandarinOptions
 import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
@@ -140,7 +129,7 @@ fun EntryDetail(
                             // TODO: Implement favouriting an entry
                         }) {
                             Icon(
-                                imageVector = Icons.Filled.Favorite,
+                                imageVector = Icons.Filled.StarBorder,
                                 contentDescription = "Save entry",
                             )
                         }

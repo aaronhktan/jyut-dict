@@ -2,13 +2,19 @@ package com.aaronhktan.cantonesedictionary.ui.components.search
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,8 +29,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowBackIosNew
+import androidx.compose.material.icons.filled.BorderColor
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DriveFileRenameOutline
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.DropdownMenuGroup
@@ -79,6 +88,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import androidx.compose.ui.window.PopupProperties
 import com.aaronhktan.cantonesedictionary.R
@@ -284,14 +294,66 @@ private fun SearchInputField(
             }
         },
         trailingIcon = {
-            if (searchScreenUiState.textFieldState.text.isNotEmpty()) {
-                IconButton(
-                    onClick = onClearText,
+            Row(horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.search_edit_icon_spacing))) {
+                AnimatedVisibility(
+                    visible = searchScreenUiState.textFieldState.text.isNotEmpty(),
+                    enter = expandHorizontally(
+                        expandFrom = Alignment.Start
+                    ) + fadeIn(),
+                    exit = shrinkHorizontally(
+                        shrinkTowards = Alignment.Start
+                    ) + fadeOut(),
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = "Clear search text",
-                    )
+                    IconButton(
+                        onClick = onClearText,
+                        modifier = Modifier
+                            .padding(0.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Clear search text",
+                        )
+                    }
+                }
+                AnimatedVisibility(
+                    visible = searchBarState.currentValue != SearchBarValue.Expanded,
+                    enter = expandHorizontally(
+                        expandFrom = Alignment.Start
+                    ) + fadeIn(),
+                    exit = shrinkHorizontally(
+                        shrinkTowards = Alignment.Start
+                    ) + fadeOut(),
+                ) {
+                    IconButton(
+                        onClick = { /* TODO: Implement voice searching! */ },
+                        modifier = Modifier
+                            .padding(0.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Mic,
+                            contentDescription = "Search using voice",
+                        )
+                    }
+                }
+                AnimatedVisibility(
+                    visible = searchBarState.currentValue != SearchBarValue.Expanded,
+                    enter = expandHorizontally(
+                        expandFrom = Alignment.End
+                    ) + fadeIn(),
+                    exit = shrinkHorizontally(
+                        shrinkTowards = Alignment.End
+                    ) + fadeOut(),
+                ) {
+                    IconButton(
+                        onClick = { /* TODO: Implement handwriting searching! */ },
+                        modifier = Modifier
+                            .padding(0.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.DriveFileRenameOutline,
+                            contentDescription = "Search using handwriting",
+                        )
+                    }
                 }
             }
         }
