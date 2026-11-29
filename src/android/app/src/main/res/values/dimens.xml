@@ -10,6 +10,8 @@
     <dimen name="row_spacing">8dp</dimen>
     <dimen name="grid_spacing">8dp</dimen>
 
+    <dimen name="button_padding">8dp</dimen>
+
     <dimen name="search_pane_default_width">400dp</dimen>
     <dimen name="search_pane_min_height">800dp</dimen>
 

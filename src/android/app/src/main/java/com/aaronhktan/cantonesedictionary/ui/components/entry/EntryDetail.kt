@@ -12,6 +12,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Grid
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ArrowBackIosNew
@@ -39,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -47,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -98,27 +102,38 @@ fun EntryDetail(
                         }
                     },
                     actions = {
-                        IconButton(
-                            onClick = {},
-                            modifier = Modifier.combinedClickable(
-                                onClick = {
-                                    scope.launch {
-                                        clipboardManager.setClipEntry(
-                                            ClipEntry(
-                                                ClipData.newPlainText("", entry.traditional)
-                                            )
-                                        )
-                                    }
-                                },
-                                onLongClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    // TODO: Show menu for copying
-                                }
-                            )
-                        ) {
+                        Box {
                             Icon(
                                 imageVector = Icons.Filled.ContentCopy,
                                 contentDescription = "Save entry",
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .combinedClickable(
+                                        role = Role.Button,
+                                        onClick = {
+                                            scope.launch {
+                                                clipboardManager.setClipEntry(
+                                                    ClipEntry(
+                                                        ClipData.newPlainText(
+                                                            "",
+                                                            entry.getCharactersNoSecondary(
+                                                                entryDetailUiState.entryCharactersOptions,
+                                                                useColours = false,
+                                                                colourPhoneticType = entryDetailUiState.entryColourPhoneticType,
+                                                                jyutpingToneColours = entryDetailUiState.jyutpingToneColours,
+                                                                pinyinToneColours = entryDetailUiState.pinyinToneColours,
+                                                            )
+                                                        )
+                                                    )
+                                                )
+                                            }
+                                        },
+                                        onLongClick = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            // TODO: Show menu for copying
+                                        }
+                                    )
+                                    .padding(dimensionResource(R.dimen.button_padding))
                             )
                         }
                         IconButton(onClick = {
