@@ -11,16 +11,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 
-class AppContainer(context: Context) {
+class AppContainer(private val _context: Context) {
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val databaseManager: Deferred<DatabaseManager> =
         applicationScope.async(Dispatchers.IO) {
-            DatabaseManager.getInstance(context)
+            DatabaseManager.getInstance(_context)
         }
 
     val dictionaryRepository by lazy {
-        DictionaryRepository()
+        DictionaryRepository(_context)
     }
 }
 

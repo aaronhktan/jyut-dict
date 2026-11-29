@@ -470,6 +470,7 @@ private fun SearchResults(
                 items(searchResults, key = { entry -> entry.id }) { entry ->
                     EntryRow(
                         entry,
+                        searchScreenUiState,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {

@@ -63,6 +63,7 @@ import com.aaronhktan.cantonesedictionary.logic.entry.EntryPhoneticOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.MandarinOptions
 import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
 import kotlinx.coroutines.launch
+import java.util.EnumSet
 
 @Composable
 fun EntryDetail(
@@ -145,17 +146,17 @@ fun EntryDetail(
                 item {
                     Text(
                         text = entry.getCharacters(
-                            options = EntryCharactersOptions.PREFER_TRADITIONAL,
+                            options = entryDetailUiState.entryCharactersOptions,
                             useColours = true,
-                            colourPhoneticType = EntryColourPhoneticType.CANTONESE,
+                            colourPhoneticType = entryDetailUiState.entryColourPhoneticType,
                             jyutpingToneColours = defaultJyutpingToneColours,
                             pinyinToneColours = defaultPinyinToneColours,
                         ),
                         style = MaterialTheme.typography.displayMedium,
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing))) {
-                        CantonesePronunciationView(entry = entry)
-                        MandarinPronunciationView(entry = entry)
+                        CantonesePronunciationView(entry, entryDetailUiState)
+                        MandarinPronunciationView(entry, entryDetailUiState)
                     }
                 }
 
@@ -197,7 +198,14 @@ fun EntryDetail(
 }
 
 @Composable
-fun CantonesePronunciationView(entry: Entry, modifier: Modifier = Modifier) {
+fun CantonesePronunciationView(
+    entry: Entry,
+    entryDetailUiState: EntryDetailUiState,
+    modifier: Modifier = Modifier
+) {
+    val options = entryDetailUiState.entryCantonesePhoneticOptions
+    var rowIdx = 0
+
     Grid(
         config = {
             rowGap(4.dp)
@@ -205,78 +213,119 @@ fun CantonesePronunciationView(entry: Entry, modifier: Modifier = Modifier) {
         },
         modifier = modifier,
     ) {
-        FilledIconButton(
-            onClick = {},
-            shape = IconButtonDefaults.extraSmallSquareShape,
-            modifier = Modifier
-                .gridItem(row = 1, column = 1, rowSpan = 3, alignment = Alignment.TopStart)
-                .size(IconButtonDefaults.extraSmallContainerSize())
-                .fillMaxSize(),
-        ) {
-            Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Search")
+        if (options.isNotEmpty()) {
+            FilledIconButton(
+                onClick = {},
+                shape = IconButtonDefaults.extraSmallSquareShape,
+                modifier = Modifier
+                    .gridItem(
+                        row = 1,
+                        column = 1,
+                        rowSpan = 2,
+                        alignment = if (options.size == 1) Alignment.Center else Alignment.TopStart
+                    )
+                    .size(IconButtonDefaults.extraSmallContainerSize())
+                    .fillMaxSize(),
+            ) {
+                Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Search")
+            }
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
-            modifier = Modifier
-                .gridItem(row = 1, column = 2, alignment = Alignment.CenterStart)
-        ) {
-            Text(
-                text = "Jyutping",
-                color = MaterialTheme.colorScheme.secondary,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                text = entry.getPhonetic(
-                    EntryPhoneticOptions.ONLY_CANTONESE,
-                    CantoneseOptions.RAW_JYUTPING,
-                    MandarinOptions.RAW_PINYIN
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+        if (options.contains(CantoneseOptions.RAW_JYUTPING)) {
+            rowIdx++
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
+                modifier = Modifier
+                    .gridItem(
+                        row = rowIdx,
+                        column = 2,
+                        rowSpan = if (options.size < 2) 2 else 1,
+                        alignment =
+                            if (options.size == 1) Alignment.Center else Alignment.CenterStart
+                    )
+            ) {
+                Text(
+                    text = "Jyutping",
+                    color = MaterialTheme.colorScheme.secondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = entry.getPhonetic(
+                        EntryPhoneticOptions.ONLY_CANTONESE,
+                        CantoneseOptions.RAW_JYUTPING,
+                        MandarinOptions.RAW_PINYIN
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
-            modifier = Modifier
-                .gridItem(row = 2, column = 2, alignment = Alignment.CenterStart)
-        ) {
-            Text(
-                text = "Yale",
-                color = MaterialTheme.colorScheme.secondary,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                text = entry.getPhonetic(
-                    EntryPhoneticOptions.ONLY_CANTONESE,
-                    CantoneseOptions.PRETTY_YALE,
-                    MandarinOptions.RAW_PINYIN
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+        if (options.contains(CantoneseOptions.PRETTY_YALE)) {
+            rowIdx++
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
+                modifier = Modifier
+                    .gridItem(
+                        row = rowIdx,
+                        column = 2,
+                        rowSpan = if (options.size < 2) 2 else 1,
+                        alignment =
+                            if (options.size == 1) Alignment.Center else Alignment.CenterStart
+                    )
+            ) {
+                Text(
+                    text = "Yale",
+                    color = MaterialTheme.colorScheme.secondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = entry.getPhonetic(
+                        EntryPhoneticOptions.ONLY_CANTONESE,
+                        CantoneseOptions.PRETTY_YALE,
+                        MandarinOptions.RAW_PINYIN
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
-            modifier = Modifier
-                .gridItem(row = 3, column = 2, alignment = Alignment.CenterStart)
-        ) {
-            Text(
-                text = "Cantonese IPA",
-                color = MaterialTheme.colorScheme.secondary,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                text = entry.getPhonetic(
-                    EntryPhoneticOptions.ONLY_CANTONESE,
-                    CantoneseOptions.CANTONESE_IPA,
-                    MandarinOptions.RAW_PINYIN
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+        if (options.contains(CantoneseOptions.CANTONESE_IPA)) {
+            rowIdx
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
+                modifier = Modifier
+                    .gridItem(
+                        row = rowIdx++,
+                        column = 2,
+                        rowSpan = if (options.size < 2) 2 else 1,
+                        alignment =
+                            if (options.size == 1) Alignment.Center else Alignment.CenterStart
+                    )
+            ) {
+                Text(
+                    text = "Cantonese IPA",
+                    color = MaterialTheme.colorScheme.secondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = entry.getPhonetic(
+                        EntryPhoneticOptions.ONLY_CANTONESE,
+                        CantoneseOptions.CANTONESE_IPA,
+                        MandarinOptions.RAW_PINYIN
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
     }
 }
 
 @Composable
-fun MandarinPronunciationView(entry: Entry, modifier: Modifier = Modifier) {
+fun MandarinPronunciationView(
+    entry: Entry,
+    entryDetailUiState: EntryDetailUiState,
+    modifier: Modifier = Modifier
+) {
+    val options = entryDetailUiState.entryMandarinPhoneticOptions
+    var rowIdx = 0
+
     Grid(
         config = {
             rowGap(4.dp)
@@ -284,91 +333,129 @@ fun MandarinPronunciationView(entry: Entry, modifier: Modifier = Modifier) {
         },
         modifier = modifier,
     ) {
-        FilledIconButton(
-            onClick = {},
-            shape = IconButtonDefaults.extraSmallSquareShape,
-            modifier = Modifier
-                .gridItem(row = 1, column = 1, rowSpan = 3, alignment = Alignment.TopStart)
-                .size(IconButtonDefaults.extraSmallContainerSize())
-                .fillMaxSize(),
-        ) {
-            Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Search")
+        if (options.isNotEmpty()) {
+            FilledIconButton(
+                onClick = {},
+                shape = IconButtonDefaults.extraSmallSquareShape,
+                modifier = Modifier
+                    .gridItem(row = 1, column = 1, rowSpan = 2, alignment = Alignment.TopStart)
+                    .size(IconButtonDefaults.extraSmallContainerSize())
+                    .fillMaxSize(),
+            ) {
+                Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Search")
+            }
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
-            modifier = Modifier
-                .gridItem(row = 1, column = 2, alignment = Alignment.CenterStart)
-        ) {
-            Text(
-                text = "Pinyin",
-                color = MaterialTheme.colorScheme.secondary,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                text = entry.getPhonetic(
-                    EntryPhoneticOptions.ONLY_MANDARIN,
-                    CantoneseOptions.RAW_JYUTPING,
-                    MandarinOptions.PRETTY_PINYIN
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+        if (options.contains(MandarinOptions.PRETTY_PINYIN)) {
+            rowIdx++
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
+                modifier = Modifier
+                    .gridItem(
+                        row = rowIdx,
+                        column = 2,
+                        rowSpan = if (options.size < 2) 2 else 1,
+                        alignment =
+                            if (options.size == 1) Alignment.Center else Alignment.CenterStart
+                    )
+            ) {
+                Text(
+                    text = "Pinyin",
+                    color = MaterialTheme.colorScheme.secondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = entry.getPhonetic(
+                        EntryPhoneticOptions.ONLY_MANDARIN,
+                        CantoneseOptions.RAW_JYUTPING,
+                        MandarinOptions.PRETTY_PINYIN
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
-            modifier = Modifier
-                .gridItem(row = 2, column = 2, alignment = Alignment.CenterStart)
-        ) {
-            Text(
-                text = "Pinyin with digits",
-                color = MaterialTheme.colorScheme.secondary,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                text = entry.getPhonetic(
-                    EntryPhoneticOptions.ONLY_MANDARIN,
-                    CantoneseOptions.RAW_JYUTPING,
-                    MandarinOptions.NUMBERED_PINYIN,
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+        if (options.contains(MandarinOptions.NUMBERED_PINYIN)) {
+            rowIdx++
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
+                modifier = Modifier
+                    .gridItem(
+                        row = rowIdx,
+                        column = 2,
+                        rowSpan = if (options.size < 2) 2 else 1,
+                        alignment =
+                            if (options.size == 1) Alignment.Center else Alignment.CenterStart
+                    )
+            ) {
+                Text(
+                    text = "Pinyin with digits",
+                    color = MaterialTheme.colorScheme.secondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = entry.getPhonetic(
+                        EntryPhoneticOptions.ONLY_MANDARIN,
+                        CantoneseOptions.RAW_JYUTPING,
+                        MandarinOptions.NUMBERED_PINYIN,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
-            modifier = Modifier
-                .gridItem(row = 3, column = 2, alignment = Alignment.CenterStart)
-        ) {
-            Text(
-                text = "Zhuyin",
-                color = MaterialTheme.colorScheme.secondary,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                text = entry.getPhonetic(
-                    EntryPhoneticOptions.ONLY_MANDARIN,
-                    CantoneseOptions.RAW_JYUTPING,
-                    MandarinOptions.ZHUYIN
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+        if (options.contains(MandarinOptions.ZHUYIN)) {
+            rowIdx++
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
+                modifier = Modifier
+                    .gridItem(
+                        row = rowIdx,
+                        column = 2,
+                        rowSpan = if (options.size < 2) 2 else 1,
+                        alignment =
+                            if (options.size == 1) Alignment.Center else Alignment.CenterStart
+                    )
+            ) {
+                Text(
+                    text = "Zhuyin",
+                    color = MaterialTheme.colorScheme.secondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = entry.getPhonetic(
+                        EntryPhoneticOptions.ONLY_MANDARIN,
+                        CantoneseOptions.RAW_JYUTPING,
+                        MandarinOptions.ZHUYIN
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
-            modifier = Modifier
-                .gridItem(row = 4, column = 2, alignment = Alignment.CenterStart)
-        ) {
-            Text(
-                text = "Mandarin IPA",
-                color = MaterialTheme.colorScheme.secondary,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                text = entry.getPhonetic(
-                    EntryPhoneticOptions.ONLY_MANDARIN,
-                    CantoneseOptions.RAW_JYUTPING,
-                    MandarinOptions.MANDARIN_IPA
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+        if (options.contains(MandarinOptions.MANDARIN_IPA)) {
+            rowIdx++
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
+                modifier = Modifier
+                    .gridItem(
+                        row = rowIdx,
+                        column = 2,
+                        rowSpan = if (options.size < 2) 2 else 1,
+                        alignment =
+                            if (options.size == 1) Alignment.Center else Alignment.CenterStart
+                    )
+            ) {
+                Text(
+                    text = "Mandarin IPA",
+                    color = MaterialTheme.colorScheme.secondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = entry.getPhonetic(
+                        EntryPhoneticOptions.ONLY_MANDARIN,
+                        CantoneseOptions.RAW_JYUTPING,
+                        MandarinOptions.MANDARIN_IPA
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
     }
 }
@@ -397,7 +484,18 @@ fun EntryDetailPreview() {
         )
     )
 
-    var entryDetailUiState = EntryDetailUiState(currentEntry = entry)
+    val entryDetailUiState = EntryDetailUiState(
+        currentEntry = entry,
+        entryCantonesePhoneticOptions = EnumSet.of(
+            CantoneseOptions.RAW_JYUTPING,
+            CantoneseOptions.PRETTY_YALE,
+        ),
+        entryMandarinPhoneticOptions = EnumSet.of(
+            MandarinOptions.PRETTY_PINYIN,
+            MandarinOptions.ZHUYIN,
+            MandarinOptions.MANDARIN_IPA,
+        )
+    )
     CantoneseDictionaryTheme {
         EntryDetail(entryDetailUiState = entryDetailUiState, showBackButton = true)
     }

@@ -20,10 +20,15 @@ import com.aaronhktan.cantonesedictionary.logic.entry.EntryCharactersOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryColourPhoneticType
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryPhoneticOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.MandarinOptions
+import com.aaronhktan.cantonesedictionary.ui.components.SearchScreenUiState
 import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
 
 @Composable
-fun EntryRow(entry: Entry, modifier: Modifier = Modifier) {
+fun EntryRow(
+    entry: Entry,
+    searchScreenUiState: SearchScreenUiState,
+    modifier: Modifier = Modifier
+) {
     Column(
         modifier = modifier
             .padding(
@@ -33,9 +38,9 @@ fun EntryRow(entry: Entry, modifier: Modifier = Modifier) {
     ) {
         Text(
             text = entry.getCharacters(
-                options = EntryCharactersOptions.PREFER_TRADITIONAL,
+                options = searchScreenUiState.entryCharactersOptions,
                 useColours = true,
-                colourPhoneticType = EntryColourPhoneticType.CANTONESE,
+                colourPhoneticType = searchScreenUiState.entryColourPhoneticType,
                 jyutpingToneColours = defaultJyutpingToneColours,
                 pinyinToneColours = defaultPinyinToneColours,
             ),
@@ -45,9 +50,9 @@ fun EntryRow(entry: Entry, modifier: Modifier = Modifier) {
         )
         Text(
             text = entry.getPhonetic(
-                options = EntryPhoneticOptions.PREFER_CANTONESE,
-                cantoneseOptions = CantoneseOptions.RAW_JYUTPING,
-                mandarinOptions = MandarinOptions.PRETTY_PINYIN,
+                options = searchScreenUiState.previewPhoneticOptions,
+                cantoneseOptions = searchScreenUiState.previewCantonesePhoneticOptions,
+                mandarinOptions = searchScreenUiState.previewMandarinPhoneticOptions,
             ),
             color = MaterialTheme.colorScheme.secondary,
             style = MaterialTheme.typography.bodyMedium,
@@ -88,6 +93,6 @@ fun EntryRowPreview() {
     )
 
     CantoneseDictionaryTheme {
-        EntryRow(entry)
+        EntryRow(entry, SearchScreenUiState())
     }
 }
