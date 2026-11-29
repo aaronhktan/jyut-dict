@@ -128,10 +128,8 @@ fun EntryDetail(
                             )
                         }
                     },
-                    windowInsets = WindowInsets(0, 0, 0 , 0),
                 )
             },
-            contentWindowInsets = WindowInsets(0, 0, 0, 0)
         ) { padding ->
             LazyColumn(
                 modifier = Modifier

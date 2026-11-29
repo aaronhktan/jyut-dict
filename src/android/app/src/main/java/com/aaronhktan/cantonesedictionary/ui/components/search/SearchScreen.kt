@@ -218,6 +218,8 @@ private fun SearchScreenContents(
     var shouldReexpand by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
+    val focusManager = LocalFocusManager.current
+
     LaunchedEffect(Unit) {
         if (shouldReexpand && isSinglePane) {
             searchBarState.animateToExpanded()
@@ -251,11 +253,12 @@ private fun SearchScreenContents(
                 isSinglePane = isSinglePane,
                 onInputMethodChanged = onInputMethodChanged,
                 onEntrySelected = { result ->
+                    focusManager.clearFocus()
                     shouldReexpand = true
                     scope.launch {
                         searchBarState.animateToCollapsed()
+                        onEntrySelected(result)
                     }
-                    onEntrySelected(result)
                 },
                 onLanguageSelectorToggled = onInputMethodSelectorToggled,
                 modifier = Modifier
@@ -266,6 +269,7 @@ private fun SearchScreenContents(
         CustomDockedSearchPopup(
             expanded = searchBarState.currentValue == SearchBarValue.Expanded,
             onDismissRequest = {
+                focusManager.clearFocus()
                 scope.launch {
                     searchBarState.animateToCollapsed()
                 }
@@ -290,7 +294,8 @@ private fun SearchScreenContents(
             },
             inputField = { focusRequester, modifier ->
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth(),
                     shape = SearchBarDefaults.dockedShape,
                     color = SearchBarDefaults.colors().containerColor,
                     tonalElevation = SearchBarDefaults.TonalElevation,
@@ -342,59 +347,55 @@ private fun SearchInputField(
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
 
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(0.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        SearchBarDefaults.InputField(
-            textFieldState = searchScreenUiState.textFieldState,
-            searchBarState = searchBarState,
-            onSearch = {
-                keyboardController?.hide()
-                focusManager.clearFocus()
+    SearchBarDefaults.InputField(
+        textFieldState = searchScreenUiState.textFieldState,
+        searchBarState = searchBarState,
+        onSearch = {
+            keyboardController?.hide()
+            focusManager.clearFocus()
+        },
+        modifier = modifier
+            .fillMaxWidth()
+            .onFocusChanged {
+                inputHasFocus = it.isFocused
             },
-            modifier = modifier
-                .onFocusChanged {
-                    inputHasFocus = it.isFocused
-                },
-            placeholder = {
-                Text(modifier = Modifier.clearAndSetSemantics {}, text = "Search")
-            },
-            leadingIcon = {
-                if (showBackButton) {
-                    IconButton(
-                        onClick = {
-                            scope.launch {
-                                searchBarState.animateToCollapsed()
-                            }
-                        },
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.ArrowBackIosNew,
-                            contentDescription = "Dismiss search",
-                        )
-                    }
-                } else {
+        placeholder = {
+            Text(modifier = Modifier.clearAndSetSemantics {}, text = "Search")
+        },
+        leadingIcon = {
+            if (showBackButton) {
+                IconButton(
+                    onClick = {
+                        scope.launch {
+                            searchBarState.animateToCollapsed()
+                        }
+                    },
+                ) {
                     Icon(
-                        Icons.Default.Search,
-                        contentDescription = "Search",
+                        imageVector = Icons.Filled.ArrowBackIosNew,
+                        contentDescription = "Dismiss search",
                     )
                 }
-            },
-            trailingIcon = {
-                if (searchScreenUiState.textFieldState.text.isNotEmpty()) {
-                    IconButton(
-                        onClick = onClearText,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = "Clear search text",
-                        )
-                    }
+            } else {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = "Search",
+                )
+            }
+        },
+        trailingIcon = {
+            if (searchScreenUiState.textFieldState.text.isNotEmpty()) {
+                IconButton(
+                    onClick = onClearText,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "Clear search text",
+                    )
                 }
             }
-        )
-    }
+        }
+    )
 }
 
 @Composable
@@ -629,6 +630,7 @@ fun WelcomeScreen(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.content_padding)),
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
+            .fillMaxWidth()
     ) {
         Spacer(Modifier.weight(1f))
         Image(
@@ -657,6 +659,7 @@ fun NoResultsScreen(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.content_padding)),
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
+            .fillMaxWidth()
     ) {
         Spacer(Modifier.weight(1f))
         Icon(
