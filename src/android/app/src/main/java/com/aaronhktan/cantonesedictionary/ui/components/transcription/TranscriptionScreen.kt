@@ -156,7 +156,10 @@ fun TranscriptionScreen(
             onTranscriptionLanguageSelectorToggled = { value ->
                 transcriptionLanguageSelectorExpanded = value
             },
-            onTranscriptionLanguageChanged,
+            onTranscriptionLanguageChanged = { locale ->
+                onTranscriptionLanguageChanged(locale)
+                transcriptionLanguageSelectorExpanded = false
+            },
             onSearch,
             modifier = Modifier.fillMaxHeight(0.75f)
         )
@@ -285,7 +288,7 @@ private fun TranscriptionScreenContent(
             )
         }
 
-        Spacer(modifier = Modifier.weight(2f))
+        Spacer(modifier = Modifier.weight(1f))
 
         Button(
             onClick = {
@@ -305,7 +308,7 @@ private fun TranscriptionScreenContent(
             enabled = transcriptionScreenUiState.transcript != "",
             shape = ButtonDefaults.shape,
             colors = ButtonDefaults.filledTonalButtonColors(),
-            contentPadding = PaddingValues(dimensionResource(R.dimen.button_padding)),
+            contentPadding = PaddingValues(dimensionResource(R.dimen.wide_button_padding)),
         ) {
             AnimatedContent(
                 targetState = "Copy: ${transcriptionScreenUiState.transcript}",
@@ -333,7 +336,7 @@ private fun TranscriptionScreenContent(
             enabled = transcriptionScreenUiState.transcript != "",
             shape = ButtonDefaults.shape,
             colors = ButtonDefaults.filledTonalButtonColors(),
-            contentPadding = PaddingValues(dimensionResource(R.dimen.button_padding)),
+            contentPadding = PaddingValues(dimensionResource(R.dimen.wide_button_padding)),
         ) {
             AnimatedContent(
                 targetState = "Search for: ${transcriptionScreenUiState.transcript}",

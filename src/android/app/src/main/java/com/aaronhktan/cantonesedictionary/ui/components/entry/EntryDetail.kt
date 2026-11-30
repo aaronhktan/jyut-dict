@@ -129,7 +129,7 @@ fun EntryDetail(
                                             onCopyVisibilityChange(true)
                                         }
                                     )
-                                    .padding(dimensionResource(R.dimen.button_padding))
+                                    .padding(dimensionResource(R.dimen.toolbar_button_padding))
                             )
                             CopyMenu(
                                 entry = entry,
