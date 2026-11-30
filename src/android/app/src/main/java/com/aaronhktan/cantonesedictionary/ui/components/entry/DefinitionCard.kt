@@ -101,6 +101,14 @@ private fun DefinitionView(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
+        if (definition.label.isNotEmpty()) {
+            Text(
+                text = definition.label,
+                color = MaterialTheme.colorScheme.secondary,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+
         Text(
             text = definition.definitionContent,
             color = MaterialTheme.colorScheme.onSurface,
