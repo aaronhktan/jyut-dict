@@ -169,7 +169,7 @@ fun EntryDetail(
                 items(
                     definitionsSets,
                     key = { definitionSet -> definitionSet.hashCode() }) { definitionSet ->
-                    DefinitionCard(definitionSet)
+                    DefinitionCard(entryDetailUiState, definitionSet)
                 }
 
                 val examplesBySource = entryDetailUiState.examplesBySource.orEmpty()
@@ -192,7 +192,7 @@ fun EntryDetail(
                             )
                         ) {
                             examplesBySource.forEach { (source, examples) ->
-                                ExampleCard(source, examples)
+                                ExampleCard(entryDetailUiState, source, examples)
                             }
                         }
                     }

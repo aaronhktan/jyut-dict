@@ -140,6 +140,39 @@ class EntryDetailViewModel(application: Application) : AndroidViewModel(applicat
         }
 
         viewModelScope.launch {
+            _repository.previewPhoneticOptions
+                .collect { value ->
+                    _uiState.update {
+                        it.copy(
+                            previewPhoneticOptions = value
+                        )
+                    }
+                }
+        }
+
+        viewModelScope.launch {
+            _repository.previewCantonesePhoneticOptions
+                .collect { value ->
+                    _uiState.update {
+                        it.copy(
+                            previewCantonesePhoneticOptions = value
+                        )
+                    }
+                }
+        }
+
+        viewModelScope.launch {
+            _repository.previewMandarinPhoneticOptions
+                .collect { value ->
+                    _uiState.update {
+                        it.copy(
+                            previewMandarinPhoneticOptions = value
+                        )
+                    }
+                }
+        }
+
+        viewModelScope.launch {
             _repository.entryCantonesePhoneticOptions
                 .collect { value ->
                     _uiState.update {

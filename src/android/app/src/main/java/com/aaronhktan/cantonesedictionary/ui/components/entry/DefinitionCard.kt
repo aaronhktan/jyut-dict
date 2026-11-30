@@ -21,6 +21,9 @@ import com.aaronhktan.cantonesedictionary.R
 import com.aaronhktan.cantonesedictionary.logic.entry.CantoneseOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.Definition
 import com.aaronhktan.cantonesedictionary.logic.entry.DefinitionsSet
+import com.aaronhktan.cantonesedictionary.logic.entry.Entry
+import com.aaronhktan.cantonesedictionary.logic.entry.EntryCharactersOptions
+import com.aaronhktan.cantonesedictionary.logic.entry.EntryPhoneticOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.MandarinOptions
 import com.aaronhktan.cantonesedictionary.logic.example.Example
 import com.aaronhktan.cantonesedictionary.logic.example.Translation
@@ -28,7 +31,11 @@ import com.aaronhktan.cantonesedictionary.logic.example.TranslationSet
 import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
 
 @Composable
-fun DefinitionCard(definitionsSet: DefinitionsSet, modifier: Modifier = Modifier) {
+fun DefinitionCard(
+    entryDetailUiState: EntryDetailUiState,
+    definitionsSet: DefinitionsSet,
+    modifier: Modifier = Modifier
+) {
     Card(modifier = modifier) {
         Column(
             modifier = Modifier
@@ -77,7 +84,7 @@ fun DefinitionCard(definitionsSet: DefinitionsSet, modifier: Modifier = Modifier
                                 style = MaterialTheme.typography.bodyMedium,
                             )
 
-                            DefinitionView(definition)
+                            DefinitionView(entryDetailUiState, definition)
                         }
                     }
                 }
@@ -88,7 +95,11 @@ fun DefinitionCard(definitionsSet: DefinitionsSet, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun DefinitionView(definition: Definition, modifier: Modifier = Modifier) {
+private fun DefinitionView(
+    entryDetailUiState: EntryDetailUiState,
+    definition: Definition,
+    modifier: Modifier = Modifier
+) {
     Column(modifier = modifier) {
         Text(
             text = definition.definitionContent,
@@ -97,13 +108,17 @@ private fun DefinitionView(definition: Definition, modifier: Modifier = Modifier
         )
 
         definition.examples.forEach { example ->
-            ExampleView(example)
+            ExampleView(entryDetailUiState, example)
         }
     }
 }
 
 @Composable
-private fun ExampleView(example: Example, modifier: Modifier = Modifier) {
+private fun ExampleView(
+    entryDetailUiState: EntryDetailUiState,
+    example: Example,
+    modifier: Modifier = Modifier
+) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
         modifier = modifier,
@@ -117,29 +132,95 @@ private fun ExampleView(example: Example, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodyMedium,
         )
         Column {
-            Text(
-                text = example.traditional,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                text = example.simplified,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            val cantonese = example.getCantonesePhonetic(CantoneseOptions.RAW_JYUTPING)
-            if (cantonese.isNotEmpty()) {
-                Text(
-                    text = cantonese,
-                    color = MaterialTheme.colorScheme.secondary,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+            when (entryDetailUiState.entryCharactersOptions) {
+                EntryCharactersOptions.ONLY_SIMPLIFIED, EntryCharactersOptions.PREFER_SIMPLIFIED -> {
+                    Text(
+                        text = example.simplified,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+
+                EntryCharactersOptions.ONLY_TRADITIONAL, EntryCharactersOptions.PREFER_TRADITIONAL -> {
+                    Text(
+                        text = example.traditional,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
-            val mandarin = example.getMandarinPhonetic(MandarinOptions.RAW_PINYIN)
-            if (mandarin.isNotEmpty()) {
-                Text(
-                    text = mandarin,
-                    color = MaterialTheme.colorScheme.secondary,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+            when (entryDetailUiState.entryCharactersOptions) {
+                EntryCharactersOptions.PREFER_SIMPLIFIED -> {
+                    Text(
+                        text = example.traditional,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+
+                EntryCharactersOptions.PREFER_TRADITIONAL -> {
+                    Text(
+                        text = example.simplified,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+
+                else -> {
+                    Unit
+                }
+            }
+
+            when (entryDetailUiState.previewPhoneticOptions) {
+                EntryPhoneticOptions.ONLY_CANTONESE, EntryPhoneticOptions.PREFER_CANTONESE -> {
+                    val cantonese =
+                        example.getCantonesePhonetic(entryDetailUiState.previewCantonesePhoneticOptions)
+                    if (cantonese.isNotEmpty()) {
+                        Text(
+                            text = cantonese,
+                            color = MaterialTheme.colorScheme.secondary,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+
+                EntryPhoneticOptions.ONLY_MANDARIN, EntryPhoneticOptions.PREFER_MANDARIN -> {
+                    val mandarin =
+                        example.getMandarinPhonetic(entryDetailUiState.previewMandarinPhoneticOptions)
+                    if (mandarin.isNotEmpty()) {
+                        Text(
+                            text = mandarin,
+                            color = MaterialTheme.colorScheme.secondary,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
+
+            when (entryDetailUiState.previewPhoneticOptions) {
+                EntryPhoneticOptions.PREFER_CANTONESE -> {
+                    val mandarin =
+                        example.getMandarinPhonetic(entryDetailUiState.previewMandarinPhoneticOptions)
+                    if (mandarin.isNotEmpty()) {
+                        Text(
+                            text = mandarin,
+                            color = MaterialTheme.colorScheme.secondary,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+
+                EntryPhoneticOptions.PREFER_MANDARIN -> {
+                    val cantonese =
+                        example.getCantonesePhonetic(entryDetailUiState.previewCantonesePhoneticOptions)
+                    if (cantonese.isNotEmpty()) {
+                        Text(
+                            text = cantonese,
+                            color = MaterialTheme.colorScheme.secondary,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+
+                else -> {
+                    Unit
+                }
             }
 
             example.getTranslationSets().forEach { translationSet ->
@@ -190,6 +271,6 @@ fun DefinitionCardPreview() {
     )
 
     CantoneseDictionaryTheme {
-        DefinitionCard(definitionsSet = definitionsSet)
+        DefinitionCard(entryDetailUiState = EntryDetailUiState(), definitionsSet = definitionsSet)
     }
 }

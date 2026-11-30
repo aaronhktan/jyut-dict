@@ -22,6 +22,9 @@ import androidx.compose.ui.unit.dp
 import com.aaronhktan.cantonesedictionary.R
 import com.aaronhktan.cantonesedictionary.data.local.LocalLanguageDataProvider
 import com.aaronhktan.cantonesedictionary.logic.entry.CantoneseOptions
+import com.aaronhktan.cantonesedictionary.logic.entry.Entry
+import com.aaronhktan.cantonesedictionary.logic.entry.EntryCharactersOptions
+import com.aaronhktan.cantonesedictionary.logic.entry.EntryPhoneticOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.MandarinOptions
 import com.aaronhktan.cantonesedictionary.logic.example.Example
 import com.aaronhktan.cantonesedictionary.logic.example.Translation
@@ -30,7 +33,12 @@ import com.aaronhktan.cantonesedictionary.ui.components.utils.getContrastingColo
 import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
 
 @Composable
-fun ExampleCard(source: String, examples: List<Example>, modifier: Modifier = Modifier) {
+fun ExampleCard(
+    entryDetailUiState: EntryDetailUiState,
+    source: String,
+    examples: List<Example>,
+    modifier: Modifier = Modifier
+) {
     Card(modifier = modifier) {
         Column(
             modifier = Modifier
@@ -79,7 +87,7 @@ fun ExampleCard(source: String, examples: List<Example>, modifier: Modifier = Mo
                                 style = MaterialTheme.typography.bodyMedium,
                             )
 
-                            ExampleView(example)
+                            ExampleView(entryDetailUiState, example)
                         }
                     }
                 }
@@ -90,7 +98,11 @@ fun ExampleCard(source: String, examples: List<Example>, modifier: Modifier = Mo
 }
 
 @Composable
-private fun ExampleView(example: Example, modifier: Modifier = Modifier) {
+private fun ExampleView(
+    entryDetailUiState: EntryDetailUiState,
+    example: Example,
+    modifier: Modifier = Modifier
+) {
     Column(modifier = modifier) {
         val backgroundColour =
             LocalLanguageDataProvider.iso693ToColour[example.sourceLanguage] ?: Color.Gray
@@ -109,29 +121,96 @@ private fun ExampleView(example: Example, modifier: Modifier = Modifier) {
             color = getContrastingColour(backgroundColour),
             style = MaterialTheme.typography.bodyMedium
         )
-        Text(
-            text = example.traditional,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Text(
-            text = example.simplified,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        val cantonese = example.getCantonesePhonetic(CantoneseOptions.RAW_JYUTPING)
-        if (cantonese.isNotEmpty()) {
-            Text(
-                text = cantonese,
-                color = MaterialTheme.colorScheme.secondary,
-                style = MaterialTheme.typography.bodyMedium,
-            )
+
+        when (entryDetailUiState.entryCharactersOptions) {
+            EntryCharactersOptions.ONLY_SIMPLIFIED, EntryCharactersOptions.PREFER_SIMPLIFIED -> {
+                Text(
+                    text = example.simplified,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+
+            EntryCharactersOptions.ONLY_TRADITIONAL, EntryCharactersOptions.PREFER_TRADITIONAL -> {
+                Text(
+                    text = example.traditional,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
-        val mandarin = example.getMandarinPhonetic(MandarinOptions.RAW_PINYIN)
-        if (mandarin.isNotEmpty()) {
-            Text(
-                text = mandarin,
-                color = MaterialTheme.colorScheme.secondary,
-                style = MaterialTheme.typography.bodyMedium,
-            )
+        when (entryDetailUiState.entryCharactersOptions) {
+            EntryCharactersOptions.PREFER_SIMPLIFIED -> {
+                Text(
+                    text = example.traditional,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+
+            EntryCharactersOptions.PREFER_TRADITIONAL -> {
+                Text(
+                    text = example.simplified,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+
+            else -> {
+                Unit
+            }
+        }
+
+        when (entryDetailUiState.previewPhoneticOptions) {
+            EntryPhoneticOptions.ONLY_CANTONESE, EntryPhoneticOptions.PREFER_CANTONESE -> {
+                val cantonese =
+                    example.getCantonesePhonetic(entryDetailUiState.previewCantonesePhoneticOptions)
+                if (cantonese.isNotEmpty()) {
+                    Text(
+                        text = cantonese,
+                        color = MaterialTheme.colorScheme.secondary,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+
+            EntryPhoneticOptions.ONLY_MANDARIN, EntryPhoneticOptions.PREFER_MANDARIN -> {
+                val mandarin =
+                    example.getMandarinPhonetic(entryDetailUiState.previewMandarinPhoneticOptions)
+                if (mandarin.isNotEmpty()) {
+                    Text(
+                        text = mandarin,
+                        color = MaterialTheme.colorScheme.secondary,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
+
+        when (entryDetailUiState.previewPhoneticOptions) {
+            EntryPhoneticOptions.PREFER_CANTONESE -> {
+                val mandarin =
+                    example.getMandarinPhonetic(entryDetailUiState.previewMandarinPhoneticOptions)
+                if (mandarin.isNotEmpty()) {
+                    Text(
+                        text = mandarin,
+                        color = MaterialTheme.colorScheme.secondary,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+
+            EntryPhoneticOptions.PREFER_MANDARIN -> {
+                val cantonese =
+                    example.getCantonesePhonetic(entryDetailUiState.previewCantonesePhoneticOptions)
+                if (cantonese.isNotEmpty()) {
+                    Text(
+                        text = cantonese,
+                        color = MaterialTheme.colorScheme.secondary,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+
+            else -> {
+                Unit
+            }
         }
 
         example.getTranslationSets().forEach { translationSet ->
@@ -171,6 +250,7 @@ fun ExampleCardPreview() {
 
     CantoneseDictionaryTheme {
         ExampleCard(
+            entryDetailUiState = EntryDetailUiState(),
             source = "粵典—words.hk",
             examples = listOf(example)
         )
