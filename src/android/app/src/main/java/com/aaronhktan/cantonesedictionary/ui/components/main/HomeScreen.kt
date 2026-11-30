@@ -176,6 +176,9 @@ fun HomeScreen(
                             )
                         }
                     },
+                    onCopyVisibilityChange = { id, value ->
+                        searchScreenViewModel.setCopyMenuVisible(id, value)
+                    },
                 )
             }
         },
@@ -192,6 +195,9 @@ fun HomeScreen(
                     settingsScreenUiState,
                     detailNavController,
                     isSinglePane,
+                    onCopyVisibilityChange = { value ->
+                        entryDetailViewModel.setCopyMenuVisible(value)
+                    },
                     onSpeak = { text, locale ->
                         repository.speak(text, locale)
                     },

@@ -59,6 +59,7 @@ fun ListScreen(
     onClearText: () -> Unit,
     onInputMethodChanged: (InputMethod) -> Unit,
     onEntrySelected: (Entry) -> Unit,
+    onCopyVisibilityChange: (Int, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val searchBarState = rememberSearchBarState()
@@ -83,6 +84,7 @@ fun ListScreen(
                         inputMethodSelectorExpanded = false
                     },
                     onEntrySelected = onEntrySelected,
+                    onCopyVisibilityChange = onCopyVisibilityChange,
                     Modifier
                         .padding(
                             horizontal = dimensionResource(R.dimen.horizontal_padding),
@@ -108,6 +110,7 @@ fun ListScreen(
                         inputMethodSelectorExpanded = false
                     },
                     onEntrySelected = onEntrySelected,
+                    onCopyVisibilityChange = onCopyVisibilityChange,
                     Modifier
                         .fillMaxWidth()
                         .padding(
@@ -212,7 +215,9 @@ fun SearchScreenPreviewSinglePane() {
             onShowSettings = {},
             onClearText = {},
             onInputMethodChanged = {},
-            onEntrySelected = {})
+            onEntrySelected = {},
+            onCopyVisibilityChange = { _, _ -> },
+        )
     }
 }
 
@@ -226,6 +231,8 @@ fun SearchScreenPreviewDoublePane() {
             onShowSettings = {},
             onClearText = {},
             onInputMethodChanged = {},
-            onEntrySelected = {})
+            onEntrySelected = {},
+            onCopyVisibilityChange = { _, _ -> },
+        )
     }
 }

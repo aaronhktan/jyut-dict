@@ -1,5 +1,6 @@
 package com.aaronhktan.cantonesedictionary.ui.components.search
 
+import android.content.ClipData
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -9,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,12 +76,16 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -96,6 +102,7 @@ import com.aaronhktan.cantonesedictionary.logic.entry.Entry
 import com.aaronhktan.cantonesedictionary.logic.utils.InputMethod
 import com.aaronhktan.cantonesedictionary.ui.components.SearchScreenUiState
 import com.aaronhktan.cantonesedictionary.ui.components.entry.EntryRow
+import com.aaronhktan.cantonesedictionary.ui.components.shared.CopyMenu
 import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
 import kotlinx.coroutines.launch
 
@@ -123,6 +130,7 @@ fun SearchScreenContents(
     onInputMethodSelectorToggled: (Boolean) -> Unit,
     onInputMethodChanged: (InputMethod) -> Unit,
     onEntrySelected: (Entry) -> Unit,
+    onCopyVisibilityChange: (Int, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var shouldReexpand by rememberSaveable { mutableStateOf(false) }
@@ -171,6 +179,7 @@ fun SearchScreenContents(
                     }
                 },
                 onLanguageSelectorToggled = onInputMethodSelectorToggled,
+                onCopyVisibilityChange = onCopyVisibilityChange,
                 modifier = Modifier
                     .fillMaxWidth(),
             )
@@ -230,6 +239,7 @@ fun SearchScreenContents(
                     onEntrySelected(result)
                 },
                 onLanguageSelectorToggled = onInputMethodSelectorToggled,
+                onCopyVisibilityChange = onCopyVisibilityChange,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = dimensionResource(R.dimen.search_pane_min_height)),
@@ -369,6 +379,7 @@ private fun SearchResults(
     onLanguageSelectorToggled: (Boolean) -> Unit,
     onInputMethodChanged: (InputMethod) -> Unit,
     onEntrySelected: (Entry) -> Unit,
+    onCopyVisibilityChange: (Int, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val searchResults = searchScreenUiState.searchResults
@@ -378,6 +389,7 @@ private fun SearchResults(
     var buttonHeight by remember { mutableIntStateOf(0) }
 
     val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
 
     LaunchedEffect(detectedInputMethod) {
         if (searchScreenUiState.selectedInputMethod == InputMethod.AUTO_DETECT) {
@@ -430,15 +442,29 @@ private fun SearchResults(
                 )
             ) {
                 items(searchResults, key = { entry -> entry.id }) { entry ->
-                    EntryRow(
-                        entry,
-                        searchScreenUiState,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                onEntrySelected(entry)
-                            }
-                    )
+                    Box {
+                        EntryRow(
+                            entry,
+                            searchScreenUiState,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .combinedClickable(
+                                    role = Role.Button,
+                                    onClick = {
+                                        onEntrySelected(entry)
+                                    },
+                                    onLongClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        onCopyVisibilityChange(entry.id, true)
+                                    }
+                                )
+                        )
+                        CopyMenu(
+                            entry,
+                            searchScreenUiState.copyMenuVisible.getOrDefault(entry.id, false),
+                            onCopyMenuDismissed = { onCopyVisibilityChange(entry.id, false) },
+                        )
+                    }
                 }
             }
         }

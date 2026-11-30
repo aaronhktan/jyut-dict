@@ -218,7 +218,11 @@ class EntryDetailViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    fun speak(text: String, locale: Locale) {
-        _repository.speak(text, locale)
+    fun setCopyMenuVisible(visible: Boolean) {
+        _uiState.update {
+            it.copy(
+                copyMenuVisible = visible
+            )
+        }
     }
 }

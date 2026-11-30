@@ -58,6 +58,7 @@ import com.aaronhktan.cantonesedictionary.logic.entry.EntryCharactersOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryColourPhoneticType
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryPhoneticOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.MandarinOptions
+import com.aaronhktan.cantonesedictionary.ui.components.shared.CopyMenu
 import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
 import kotlinx.coroutines.launch
 import java.util.EnumSet
@@ -67,6 +68,7 @@ import java.util.Locale
 fun EntryDetail(
     entryDetailUiState: EntryDetailUiState,
     showBackButton: Boolean,
+    onCopyVisibilityChange: (Boolean) -> Unit,
     onSpeak: (String, Locale) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -124,10 +126,15 @@ fun EntryDetail(
                                         },
                                         onLongClick = {
                                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            // TODO: Show menu for copying
+                                            onCopyVisibilityChange(true)
                                         }
                                     )
                                     .padding(dimensionResource(R.dimen.button_padding))
+                            )
+                            CopyMenu(
+                                entry = entry,
+                                expanded = entryDetailUiState.copyMenuVisible,
+                                onCopyMenuDismissed = { onCopyVisibilityChange(false) },
                             )
                         }
                         IconButton(onClick = {
@@ -538,6 +545,7 @@ fun EntryDetailPreview() {
         EntryDetail(
             entryDetailUiState = entryDetailUiState,
             showBackButton = true,
+            onCopyVisibilityChange = { _ -> },
             onSpeak = { _, _ -> })
     }
 }

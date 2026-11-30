@@ -16,6 +16,7 @@ fun DetailScreen(
     settingsScreenUiState: SettingsScreenUiState,
     detailNavController: NavHostController,
     isSinglePane: Boolean,
+    onCopyVisibilityChange: (Boolean) -> Unit,
     onSpeak: (String, Locale) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -27,6 +28,7 @@ fun DetailScreen(
             EntryDetail(
                 entryDetailUiState = entryDetailUiState,
                 showBackButton = isSinglePane,
+                onCopyVisibilityChange = onCopyVisibilityChange,
                 onSpeak = onSpeak,
                 modifier = modifier,
             )

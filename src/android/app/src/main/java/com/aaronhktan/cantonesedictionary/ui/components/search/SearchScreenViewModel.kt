@@ -333,4 +333,18 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
             )
         }
     }
+
+    fun setCopyMenuVisible(id: Int, visible: Boolean) {
+        _uiState.update {
+            val tmp = _uiState.value.copyMenuVisible.toMutableMap()
+            if (visible) {
+                tmp[id] = true
+            } else {
+                tmp.remove(id)
+            }
+            it.copy(
+                copyMenuVisible = tmp.toMap()
+            )
+        }
+    }
 }

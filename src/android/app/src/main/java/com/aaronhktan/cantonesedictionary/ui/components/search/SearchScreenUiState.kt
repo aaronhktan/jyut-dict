@@ -34,4 +34,6 @@ data class SearchScreenUiState(
     val pinyinToneColours: List<Color> = Defaults.pinyinToneColours,
 
     val unsafeFuzzyJyutping: Boolean = false,
+
+    val copyMenuVisible: Map<Int, Boolean> = mapOf(),
 )

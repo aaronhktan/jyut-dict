@@ -30,4 +30,6 @@ data class EntryDetailUiState(
 
     val jyutpingToneColours: List<Color> = Defaults.jyutpingToneColours,
     val pinyinToneColours: List<Color> = Defaults.pinyinToneColours,
+
+    val copyMenuVisible: Boolean = false,
 )
