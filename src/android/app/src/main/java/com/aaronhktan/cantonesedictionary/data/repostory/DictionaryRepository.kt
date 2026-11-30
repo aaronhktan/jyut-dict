@@ -1,6 +1,7 @@
 package com.aaronhktan.cantonesedictionary.data.datastore
 
 import android.content.Context
+import android.speech.tts.TextToSpeech
 import androidx.compose.ui.graphics.Color
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.dataStore
@@ -17,10 +18,24 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import java.util.EnumSet
+import java.util.Locale
 
 class DictionaryRepository(private val _context: Context) {
     private val _selectedEntryID = MutableStateFlow<Int?>(null)
     val selectedEntryId = _selectedEntryID.asStateFlow()
+
+    private val _ttsReady = MutableStateFlow<Boolean?>(null)
+    private val _tts = TextToSpeech(_context) { status ->
+        _ttsReady.value = status == TextToSpeech.SUCCESS
+    }
+
+    fun speak(text: String, locale: Locale) {
+        if (_ttsReady.value != null && _ttsReady.value == true) {
+            _tts.language = locale
+            _tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, text)
+        }
+    }
+
 
     fun selectEntry(entry: Entry?) {
         _selectedEntryID.value = entry?.id

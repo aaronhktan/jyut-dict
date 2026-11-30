@@ -49,20 +49,25 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.aaronhktan.cantonesedictionary.R
+import com.aaronhktan.cantonesedictionary.data.datastore.Defaults
 import com.aaronhktan.cantonesedictionary.logic.entry.CantoneseOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.Definition
 import com.aaronhktan.cantonesedictionary.logic.entry.DefinitionsSet
 import com.aaronhktan.cantonesedictionary.logic.entry.Entry
+import com.aaronhktan.cantonesedictionary.logic.entry.EntryCharactersOptions
+import com.aaronhktan.cantonesedictionary.logic.entry.EntryColourPhoneticType
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryPhoneticOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.MandarinOptions
 import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
 import kotlinx.coroutines.launch
 import java.util.EnumSet
+import java.util.Locale
 
 @Composable
 fun EntryDetail(
     entryDetailUiState: EntryDetailUiState,
     showBackButton: Boolean,
+    onSpeak: (String, Locale) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -160,8 +165,8 @@ fun EntryDetail(
                         style = MaterialTheme.typography.displayMedium,
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing))) {
-                        CantonesePronunciationView(entry, entryDetailUiState)
-                        MandarinPronunciationView(entry, entryDetailUiState)
+                        CantonesePronunciationView(entry, entryDetailUiState, onSpeak)
+                        MandarinPronunciationView(entry, entryDetailUiState, onSpeak)
                     }
                 }
 
@@ -206,6 +211,7 @@ fun EntryDetail(
 fun CantonesePronunciationView(
     entry: Entry,
     entryDetailUiState: EntryDetailUiState,
+    onSpeak: (String, Locale) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val options = entryDetailUiState.entryCantonesePhoneticOptions
@@ -220,7 +226,23 @@ fun CantonesePronunciationView(
     ) {
         if (options.isNotEmpty()) {
             FilledIconButton(
-                onClick = {},
+                onClick = {
+                    var text = entry.getPhonetic(
+                        EntryPhoneticOptions.ONLY_CANTONESE,
+                        CantoneseOptions.RAW_JYUTPING,
+                        MandarinOptions.RAW_PINYIN_WITH_V
+                    )
+                    if (text.isEmpty()) {
+                        text = entry.getCharactersNoSecondary(
+                            EntryCharactersOptions.ONLY_TRADITIONAL,
+                            useColours = false,
+                            colourPhoneticType = EntryColourPhoneticType.NONE,
+                            jyutpingToneColours = Defaults.jyutpingToneColours,
+                            pinyinToneColours = Defaults.pinyinToneColours
+                        ).toString()
+                    }
+                    onSpeak(text, Locale.forLanguageTag("zh-HK"))
+                },
                 shape = IconButtonDefaults.extraSmallSquareShape,
                 modifier = Modifier
                     .gridItem(
@@ -326,6 +348,7 @@ fun CantonesePronunciationView(
 fun MandarinPronunciationView(
     entry: Entry,
     entryDetailUiState: EntryDetailUiState,
+    onSpeak: (String, Locale) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val options = entryDetailUiState.entryMandarinPhoneticOptions
@@ -340,7 +363,17 @@ fun MandarinPronunciationView(
     ) {
         if (options.isNotEmpty()) {
             FilledIconButton(
-                onClick = {},
+                onClick = {
+                    // Weirdly, it seems like passing Pinyin doesn't work for TTS on Android...
+                    val text = entry.getCharactersNoSecondary(
+                        EntryCharactersOptions.ONLY_TRADITIONAL,
+                        useColours = false,
+                        colourPhoneticType = EntryColourPhoneticType.NONE,
+                        jyutpingToneColours = Defaults.jyutpingToneColours,
+                        pinyinToneColours = Defaults.pinyinToneColours
+                    ).toString()
+                    onSpeak(text, Locale.forLanguageTag("zh-TW"))
+                },
                 shape = IconButtonDefaults.extraSmallSquareShape,
                 modifier = Modifier
                     .gridItem(row = 1, column = 1, rowSpan = 2, alignment = Alignment.TopStart)
@@ -502,6 +535,9 @@ fun EntryDetailPreview() {
         )
     )
     CantoneseDictionaryTheme {
-        EntryDetail(entryDetailUiState = entryDetailUiState, showBackButton = true)
+        EntryDetail(
+            entryDetailUiState = entryDetailUiState,
+            showBackButton = true,
+            onSpeak = { _, _ -> })
     }
 }

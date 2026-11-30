@@ -8,6 +8,7 @@ import androidx.navigation.compose.composable
 import com.aaronhktan.cantonesedictionary.ui.components.entry.EntryDetail
 import com.aaronhktan.cantonesedictionary.ui.components.entry.EntryDetailUiState
 import com.aaronhktan.cantonesedictionary.ui.components.settings.SettingsScreenUiState
+import java.util.Locale
 
 @Composable
 fun DetailScreen(
@@ -15,6 +16,7 @@ fun DetailScreen(
     settingsScreenUiState: SettingsScreenUiState,
     detailNavController: NavHostController,
     isSinglePane: Boolean,
+    onSpeak: (String, Locale) -> Unit,
     modifier: Modifier = Modifier
 ) {
     NavHost(
@@ -25,6 +27,7 @@ fun DetailScreen(
             EntryDetail(
                 entryDetailUiState = entryDetailUiState,
                 showBackButton = isSinglePane,
+                onSpeak = onSpeak,
                 modifier = modifier,
             )
         }

@@ -191,7 +191,10 @@ fun HomeScreen(
                     entryDetailUiState,
                     settingsScreenUiState,
                     detailNavController,
-                    isSinglePane
+                    isSinglePane,
+                    onSpeak = { text, locale ->
+                        repository.speak(text, locale)
+                    },
                 )
             }
         },

@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
+import java.util.Locale
 import kotlin.collections.listOf
 import kotlin.collections.mutableListOf
 import kotlin.time.Duration.Companion.milliseconds
@@ -215,5 +216,9 @@ class EntryDetailViewModel(application: Application) : AndroidViewModel(applicat
                     }
                 }
         }
+    }
+
+    fun speak(text: String, locale: Locale) {
+        _repository.speak(text, locale)
     }
 }
