@@ -27,6 +27,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SearchBarState
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSearchBarState
@@ -54,15 +56,16 @@ import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
 @Composable
 fun ListScreen(
     searchScreenUiState: SearchScreenUiState,
+    searchBarState: SearchBarState,
     isSinglePane: Boolean,
     onShowSettings: () -> Unit,
     onClearText: () -> Unit,
+    onShowTranscription: () -> Unit,
     onInputMethodChanged: (InputMethod) -> Unit,
     onEntrySelected: (Entry) -> Unit,
     onCopyVisibilityChange: (Int, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val searchBarState = rememberSearchBarState()
     val listState = rememberLazyListState()
     var inputMethodSelectorExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -76,6 +79,7 @@ fun ListScreen(
                     inputMethodSelectorExpanded = inputMethodSelectorExpanded,
                     isSinglePane = isSinglePane,
                     onClearText = onClearText,
+                    onShowTranscription = onShowTranscription,
                     onInputMethodSelectorToggled = { value ->
                         inputMethodSelectorExpanded = value
                     },
@@ -102,6 +106,7 @@ fun ListScreen(
                     inputMethodSelectorExpanded = inputMethodSelectorExpanded,
                     isSinglePane = isSinglePane,
                     onClearText = onClearText,
+                    onShowTranscription = onShowTranscription,
                     onInputMethodSelectorToggled = { value ->
                         inputMethodSelectorExpanded = value
                     },
@@ -211,9 +216,11 @@ fun SearchScreenPreviewSinglePane() {
     CantoneseDictionaryTheme {
         ListScreen(
             searchScreenUiState = SearchScreenUiState(),
+            searchBarState = rememberSearchBarState(),
             isSinglePane = true,
             onShowSettings = {},
             onClearText = {},
+            onShowTranscription = {},
             onInputMethodChanged = {},
             onEntrySelected = {},
             onCopyVisibilityChange = { _, _ -> },
@@ -227,9 +234,11 @@ fun SearchScreenPreviewDoublePane() {
     CantoneseDictionaryTheme {
         ListScreen(
             searchScreenUiState = SearchScreenUiState(),
+            searchBarState = rememberSearchBarState(),
             isSinglePane = false,
             onShowSettings = {},
             onClearText = {},
+            onShowTranscription = {},
             onInputMethodChanged = {},
             onEntrySelected = {},
             onCopyVisibilityChange = { _, _ -> },

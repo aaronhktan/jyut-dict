@@ -27,4 +27,6 @@
     <dimen name="section_header_padding_vertical">16dp</dimen>
 
     <dimen name="sheet_elevation">32dp</dimen>
+
+    <dimen name="microphone_circle_padding">32dp</dimen>
 </resources>

@@ -1,8 +1,9 @@
 package com.aaronhktan.cantonesedictionary.ui.components
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeContentPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
@@ -11,11 +12,13 @@ import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
 import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -23,12 +26,17 @@ import androidx.navigation.compose.rememberNavController
 import com.aaronhktan.cantonesedictionary.MainApplication
 import com.aaronhktan.cantonesedictionary.R
 import com.aaronhktan.cantonesedictionary.data.datastore.DictionaryRepository
+import com.aaronhktan.cantonesedictionary.logic.utils.InputMethod
 import com.aaronhktan.cantonesedictionary.ui.components.entry.EntryDetailViewModel
 import com.aaronhktan.cantonesedictionary.ui.components.main.DetailScreen
 import com.aaronhktan.cantonesedictionary.ui.components.main.ListScreen
 import com.aaronhktan.cantonesedictionary.ui.components.settings.SettingsScreen
 import com.aaronhktan.cantonesedictionary.ui.components.settings.SettingsScreenViewModel
+import com.aaronhktan.cantonesedictionary.ui.components.transcription.TranscriptionScreen
+import com.aaronhktan.cantonesedictionary.ui.components.transcription.TranscriptionScreenViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -36,18 +44,24 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current
     val application = context.applicationContext as MainApplication
     val repository: DictionaryRepository =
         application.container.dictionaryRepository
 
     val searchScreenViewModel: SearchScreenViewModel = viewModel()
     val searchScreenUiState = searchScreenViewModel.uiState.collectAsStateWithLifecycle().value
+    val searchBarState = rememberSearchBarState()
 
     val entryDetailViewModel: EntryDetailViewModel = viewModel()
     val entryDetailUiState = entryDetailViewModel.uiState.collectAsStateWithLifecycle().value
 
     val settingsScreenViewModel: SettingsScreenViewModel = viewModel()
     val settingsScreenUiState = settingsScreenViewModel.uiState.collectAsStateWithLifecycle().value
+
+    val transcriptionScreenViewModel: TranscriptionScreenViewModel = viewModel()
+    val transcriptionScreenUiState =
+        transcriptionScreenViewModel.uiState.collectAsStateWithLifecycle().value
 
     val coroutineScope = rememberCoroutineScope()
     val scaffoldNavigator = rememberListDetailPaneScaffoldNavigator<Int>()
@@ -143,8 +157,41 @@ fun HomeScreen(
                 settingsScreenViewModel.hideSheet()
             },
             modifier = Modifier
-                .safeContentPadding()
-                .padding(top = dimensionResource(R.dimen.vertical_padding))
+                .padding(top = with(density) {
+                    WindowInsets.statusBars.getTop(this).toDp()
+                } + dimensionResource(R.dimen.vertical_padding)),
+        )
+    }
+
+    if (transcriptionScreenUiState.sheetStateValue == SheetValue.Expanded) {
+        TranscriptionScreen(
+            transcriptionScreenUiState,
+            onTranscriptionStart = { locale -> transcriptionScreenViewModel.transcribe(locale) },
+            onTranscriptionLanguageChanged = { locale ->
+                transcriptionScreenViewModel.setSpeechLocale(locale)
+                transcriptionScreenViewModel.stopTranscription()
+                transcriptionScreenViewModel.transcribe(locale)
+            },
+            onDismissRequest = {
+                transcriptionScreenViewModel.hideSheet()
+                transcriptionScreenViewModel.stopTranscription()
+                transcriptionScreenViewModel.reset()
+            },
+            onSearch = { locale, searchTerm ->
+                if (locale.toString().replace("_", "-") == "en-US") {
+                    searchScreenViewModel.updateInputMethod(InputMethod.ENGLISH)
+                } else {
+                    searchScreenViewModel.updateInputMethod(InputMethod.AUTO_DETECT)
+                }
+                searchScreenViewModel.setSearchInputText(searchTerm)
+                coroutineScope.launch {
+                    searchBarState.animateToExpanded()
+                }
+            },
+            modifier = Modifier
+                .padding(top = with(density) {
+                    WindowInsets.statusBars.getTop(this).toDp()
+                } + dimensionResource(R.dimen.vertical_padding)),
         )
     }
 
@@ -157,12 +204,16 @@ fun HomeScreen(
             ) {
                 ListScreen(
                     searchScreenUiState = searchScreenUiState,
+                    searchBarState = searchBarState,
                     isSinglePane = isSinglePane,
                     onShowSettings = {
                         settingsScreenViewModel.showSheet()
                     },
                     onClearText = {
                         searchScreenViewModel.clearSearchInputText()
+                    },
+                    onShowTranscription = {
+                        transcriptionScreenViewModel.showSheet()
                     },
                     onInputMethodChanged = { method ->
                         searchScreenViewModel.updateInputMethod(method)
@@ -189,17 +240,16 @@ fun HomeScreen(
                 detailNavController.popBackStack()
             }
 
-            AnimatedPane() {
+            AnimatedPane {
                 DetailScreen(
                     entryDetailUiState,
-                    settingsScreenUiState,
                     detailNavController,
                     isSinglePane,
                     onCopyVisibilityChange = { value ->
                         entryDetailViewModel.setCopyMenuVisible(value)
                     },
-                    onSpeak = { text, locale ->
-                        repository.speak(text, locale)
+                    onSpeak = { romanization, characters, locale ->
+                        repository.speak(romanization, characters, locale)
                     },
                 )
             }

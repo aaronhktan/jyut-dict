@@ -13,11 +13,10 @@ import java.util.Locale
 @Composable
 fun DetailScreen(
     entryDetailUiState: EntryDetailUiState,
-    settingsScreenUiState: SettingsScreenUiState,
     detailNavController: NavHostController,
     isSinglePane: Boolean,
     onCopyVisibilityChange: (Boolean) -> Unit,
-    onSpeak: (String, Locale) -> Unit,
+    onSpeak: (String, String, Locale) -> Unit,
     modifier: Modifier = Modifier
 ) {
     NavHost(

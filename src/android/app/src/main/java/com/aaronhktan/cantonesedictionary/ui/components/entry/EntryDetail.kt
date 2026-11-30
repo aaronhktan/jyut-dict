@@ -69,7 +69,7 @@ fun EntryDetail(
     entryDetailUiState: EntryDetailUiState,
     showBackButton: Boolean,
     onCopyVisibilityChange: (Boolean) -> Unit,
-    onSpeak: (String, Locale) -> Unit,
+    onSpeak: (String, String, Locale) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -218,7 +218,7 @@ fun EntryDetail(
 fun CantonesePronunciationView(
     entry: Entry,
     entryDetailUiState: EntryDetailUiState,
-    onSpeak: (String, Locale) -> Unit,
+    onSpeak: (String, String, Locale) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val options = entryDetailUiState.entryCantonesePhoneticOptions
@@ -234,21 +234,19 @@ fun CantonesePronunciationView(
         if (options.isNotEmpty()) {
             FilledIconButton(
                 onClick = {
-                    var text = entry.getPhonetic(
+                    val romanization = entry.getPhonetic(
                         EntryPhoneticOptions.ONLY_CANTONESE,
                         CantoneseOptions.RAW_JYUTPING,
                         MandarinOptions.RAW_PINYIN_WITH_V
                     )
-                    if (text.isEmpty()) {
-                        text = entry.getCharactersNoSecondary(
-                            EntryCharactersOptions.ONLY_TRADITIONAL,
-                            useColours = false,
-                            colourPhoneticType = EntryColourPhoneticType.NONE,
-                            jyutpingToneColours = Defaults.jyutpingToneColours,
-                            pinyinToneColours = Defaults.pinyinToneColours
-                        ).toString()
-                    }
-                    onSpeak(text, Locale.forLanguageTag("zh-HK"))
+                    val characters = entry.getCharactersNoSecondary(
+                        EntryCharactersOptions.ONLY_TRADITIONAL,
+                        useColours = false,
+                        colourPhoneticType = EntryColourPhoneticType.NONE,
+                        jyutpingToneColours = Defaults.jyutpingToneColours,
+                        pinyinToneColours = Defaults.pinyinToneColours
+                    ).toString()
+                    onSpeak(romanization, characters, Locale.forLanguageTag("zh-HK"))
                 },
                 shape = IconButtonDefaults.extraSmallSquareShape,
                 modifier = Modifier
@@ -355,7 +353,7 @@ fun CantonesePronunciationView(
 fun MandarinPronunciationView(
     entry: Entry,
     entryDetailUiState: EntryDetailUiState,
-    onSpeak: (String, Locale) -> Unit,
+    onSpeak: (String, String, Locale) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val options = entryDetailUiState.entryMandarinPhoneticOptions
@@ -372,14 +370,19 @@ fun MandarinPronunciationView(
             FilledIconButton(
                 onClick = {
                     // Weirdly, it seems like passing Pinyin doesn't work for TTS on Android...
-                    val text = entry.getCharactersNoSecondary(
+                    var romanization = entry.getPhonetic(
+                        EntryPhoneticOptions.ONLY_MANDARIN,
+                        CantoneseOptions.RAW_JYUTPING,
+                        MandarinOptions.RAW_PINYIN_WITH_V
+                    )
+                    val characters = entry.getCharactersNoSecondary(
                         EntryCharactersOptions.ONLY_TRADITIONAL,
                         useColours = false,
                         colourPhoneticType = EntryColourPhoneticType.NONE,
                         jyutpingToneColours = Defaults.jyutpingToneColours,
                         pinyinToneColours = Defaults.pinyinToneColours
                     ).toString()
-                    onSpeak(text, Locale.forLanguageTag("zh-TW"))
+                    onSpeak(romanization, characters, Locale.forLanguageTag("zh-TW"))
                 },
                 shape = IconButtonDefaults.extraSmallSquareShape,
                 modifier = Modifier
@@ -546,6 +549,6 @@ fun EntryDetailPreview() {
             entryDetailUiState = entryDetailUiState,
             showBackButton = true,
             onCopyVisibilityChange = { _ -> },
-            onSpeak = { _, _ -> })
+            onSpeak = { _, _, _ -> })
     }
 }

@@ -59,6 +59,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import com.aaronhktan.cantonesedictionary.R
 import com.aaronhktan.cantonesedictionary.logic.entry.CantoneseOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryCharactersOptions
@@ -1001,3 +1002,35 @@ private fun ColourPickerDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview(showBackground = true)
+@Composable
+fun SettingsListPreview() {
+    CantoneseDictionaryTheme {
+        SettingsList(
+            settingsScreenUiState = SettingsScreenUiState(),
+            onNavToEntryCharactersOptions = {},
+            onNavToEntryColourPhoneticType = {},
+            onNavToPreviewPhoneticOptions = {},
+            onNavToPreviewCantonesePhoneticOptions = {},
+            onNavToPreviewMandarinPhoneticOptions = {},
+            onEntryCantonesePhoneticOptionsChanged = { _, _ -> },
+            onEntryMandarinPhoneticOptionsChanged = { _, _ -> },
+            onShowCantoneseColourPicker = { _, _ -> },
+            onShowMandarinColourPicker = { _, _ -> }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview(showBackground = true)
+@Composable
+fun EntryCharactersOptionsPreview() {
+    CantoneseDictionaryTheme {
+        EntryCharactersOptions(
+            settingsScreenUiState = SettingsScreenUiState(),
+            navController = rememberNavController(),
+            onEntryCharactersOptionsChanged = {},
+        )
+    }
+}

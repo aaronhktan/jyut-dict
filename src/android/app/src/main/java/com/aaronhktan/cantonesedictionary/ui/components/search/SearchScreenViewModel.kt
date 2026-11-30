@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -316,6 +317,10 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
 
     fun clearSearchInputText() {
         _textFieldState.clearText()
+    }
+
+    fun setSearchInputText(text: String) {
+        _textFieldState.setTextAndPlaceCursorAtEnd(text)
     }
 
     fun updateSelectedEntry(entry: Entry) {

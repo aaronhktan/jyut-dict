@@ -127,6 +127,7 @@ fun SearchScreenContents(
     inputMethodSelectorExpanded: Boolean,
     isSinglePane: Boolean,
     onClearText: () -> Unit,
+    onShowTranscription: () -> Unit,
     onInputMethodSelectorToggled: (Boolean) -> Unit,
     onInputMethodChanged: (InputMethod) -> Unit,
     onEntrySelected: (Entry) -> Unit,
@@ -152,6 +153,7 @@ fun SearchScreenContents(
                     searchScreenUiState,
                     searchBarState,
                     onClearText = onClearText,
+                    onShowTranscription = onShowTranscription,
                     showBackButton = searchBarState.currentValue == SearchBarValue.Expanded
                 )
             }
@@ -224,6 +226,7 @@ fun SearchScreenContents(
                         searchBarState,
                         showBackButton = false,
                         onClearText = onClearText,
+                        onShowTranscription = onShowTranscription,
                         modifier.focusRequester(focusRequester),
                     )
                 }
@@ -259,6 +262,7 @@ private fun SearchInputField(
     searchBarState: SearchBarState,
     showBackButton: Boolean,
     onClearText: () -> Unit,
+    onShowTranscription: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
@@ -335,7 +339,7 @@ private fun SearchInputField(
                     ) + fadeOut(),
                 ) {
                     IconButton(
-                        onClick = { /* TODO: Implement voice searching! */ },
+                        onClick = onShowTranscription,
                         modifier = Modifier
                             .padding(0.dp)
                     ) {
