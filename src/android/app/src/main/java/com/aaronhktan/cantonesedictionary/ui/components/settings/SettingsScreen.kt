@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material.icons.filled.ChevronRight
@@ -41,6 +42,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +52,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.navigation.NavController
 import androidx.navigation.NavHostController
@@ -60,6 +65,10 @@ import com.aaronhktan.cantonesedictionary.logic.entry.EntryCharactersOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryColourPhoneticType
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryPhoneticOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.MandarinOptions
+import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
+import com.github.skydoves.colorpicker.compose.AlphaSlider
+import com.github.skydoves.colorpicker.compose.AlphaTile
+import com.github.skydoves.colorpicker.compose.BrightnessSlider
 import com.github.skydoves.colorpicker.compose.HsvColorPicker
 import com.github.skydoves.colorpicker.compose.rememberColorPickerController
 
@@ -99,9 +108,10 @@ fun SettingsScreen(
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
         modifier = modifier
-            .fillMaxHeight()
+            .fillMaxHeight(),
+        sheetState = sheetState,
+        tonalElevation = dimensionResource(R.dimen.sheet_elevation),
     ) {
         NavHost(
             navController = settingsNavController,
@@ -212,9 +222,15 @@ fun SettingsScreen(
             onDismissRequest = { onColourPickerVisibleSet(false) },
             onFinish = { color ->
                 when (settingsScreenUiState.colourPickerType) {
-                    EntryColourPhoneticType.CANTONESE -> {onJyutpingColoursChanged(color, toneIndex)}
-                    EntryColourPhoneticType.MANDARIN -> {onPinyinColoursChanged(color, toneIndex)}
-                    else -> { }
+                    EntryColourPhoneticType.CANTONESE -> {
+                        onJyutpingColoursChanged(color, toneIndex)
+                    }
+
+                    EntryColourPhoneticType.MANDARIN -> {
+                        onPinyinColoursChanged(color, toneIndex)
+                    }
+
+                    else -> {}
                 }
             }
         )
@@ -235,7 +251,8 @@ private fun SettingsList(
     onShowMandarinColourPicker: (Color, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val toneIndicatorSize = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.fontSize.toDp() }
+    val toneIndicatorSize =
+        with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.fontSize.toDp() }
 
     LazyColumn(
         contentPadding = PaddingValues(dimensionResource(R.dimen.content_padding)),
@@ -888,6 +905,8 @@ private fun ColourPickerDialog(
     modifier: Modifier = Modifier
 ) {
     val controller = rememberColorPickerController()
+    var selectedColor by remember { mutableStateOf(Color.White) }
+
     Dialog(
         onDismissRequest = onDismissRequest,
     ) {
@@ -899,8 +918,9 @@ private fun ColourPickerDialog(
             ),
         ) {
             Column(
-                modifier = modifier
-                    .padding(dimensionResource(R.dimen.content_padding)),
+                modifier = Modifier
+                    .padding(dimensionResource(R.dimen.content_padding))
+                    .fillMaxHeight(0.75f),
                 verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing)),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -917,19 +937,67 @@ private fun ColourPickerDialog(
                         )
                     }
                 }
+
                 HsvColorPicker(
                     modifier = Modifier
                         .fillMaxWidth(0.5f)
                         .fillMaxHeight(0.5f)
-                        .padding(dimensionResource(R.dimen.content_padding))
-                    ,
+                        .padding(0.dp),
                     controller = controller,
+                    onColorChanged = { colorEnvelope ->
+                        selectedColor = colorEnvelope.color
+                    },
                     onColorPickingFinished = { colorEnvelope ->
-                        onFinish(colorEnvelope.color)
+                        selectedColor = colorEnvelope.color
+                        onFinish(selectedColor)
                     },
                     initialColor = initialColor,
+                )
+                AlphaSlider(
+                    modifier = Modifier
+                        .fillMaxWidth(0.75f)
+                        .height(35.dp),
+                    controller = controller,
+                    onColorChanged = { colorEnvelope ->
+                        selectedColor = colorEnvelope.color
+                    },
+                    onFinish = {
+                        onFinish(selectedColor)
+                    },
+                )
+                BrightnessSlider(
+                    modifier = Modifier
+                        .fillMaxWidth(0.75f)
+                        .height(35.dp),
+                    controller = controller,
+                    onColorChanged = { colorEnvelope ->
+                        selectedColor = colorEnvelope.color
+                    },
+                    onFinish = {
+                        onFinish(selectedColor)
+                    },
+                )
+
+                Spacer(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .weight(1f)
+                )
+
+                AlphaTile(
+                    modifier = Modifier
+                        .size(80.dp)
+                        .clip(RoundedCornerShape(6.dp)),
+                    controller = controller
+                )
+
+                Spacer(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .weight(1f)
                 )
             }
         }
     }
 }
+
