@@ -143,12 +143,14 @@ private fun WelcomeScreen(
     onShowSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box {
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
         Column(
+            modifier = Modifier.padding(dimensionResource(R.dimen.content_padding)),
             verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.content_padding)),
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = modifier
-                .fillMaxWidth()
         ) {
             Spacer(Modifier.weight(1f))
             Image(
