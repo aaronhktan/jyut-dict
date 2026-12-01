@@ -28,15 +28,15 @@ import com.aaronhktan.cantonesedictionary.R
 import com.aaronhktan.cantonesedictionary.data.datastore.DictionaryRepository
 import com.aaronhktan.cantonesedictionary.logic.utils.InputMethod
 import com.aaronhktan.cantonesedictionary.ui.components.entry.EntryDetailViewModel
+import com.aaronhktan.cantonesedictionary.ui.components.handwriting.HandwritingScreen
+import com.aaronhktan.cantonesedictionary.ui.components.handwriting.HandwritingScreenViewModel
 import com.aaronhktan.cantonesedictionary.ui.components.main.DetailScreen
 import com.aaronhktan.cantonesedictionary.ui.components.main.ListScreen
 import com.aaronhktan.cantonesedictionary.ui.components.settings.SettingsScreen
 import com.aaronhktan.cantonesedictionary.ui.components.settings.SettingsScreenViewModel
 import com.aaronhktan.cantonesedictionary.ui.components.transcription.TranscriptionScreen
 import com.aaronhktan.cantonesedictionary.ui.components.transcription.TranscriptionScreenViewModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -62,6 +62,10 @@ fun HomeScreen(
     val transcriptionScreenViewModel: TranscriptionScreenViewModel = viewModel()
     val transcriptionScreenUiState =
         transcriptionScreenViewModel.uiState.collectAsStateWithLifecycle().value
+
+    val handwritingScreenViewModel: HandwritingScreenViewModel = viewModel()
+    val handwritingScreenUiState =
+        handwritingScreenViewModel.uiState.collectAsStateWithLifecycle().value
 
     val coroutineScope = rememberCoroutineScope()
     val scaffoldNavigator = rememberListDetailPaneScaffoldNavigator<Int>()
@@ -195,6 +199,45 @@ fun HomeScreen(
         )
     }
 
+    if (handwritingScreenUiState.sheetStateValue == SheetValue.Expanded) {
+        HandwritingScreen(
+            handwritingScreenUiState,
+            isSinglePane,
+            onDismissRequest = {
+                handwritingScreenViewModel.hideSheet()
+                handwritingScreenViewModel.reset()
+            },
+            onDragStart = { offset ->
+                handwritingScreenViewModel.onDragStart(offset)
+            },
+            onDrag = { change, offset ->
+                handwritingScreenViewModel.onDrag(change, offset)
+            },
+            onDragEnd = {
+                handwritingScreenViewModel.onDragEnd()
+            },
+            onRemoveAllStrokes = {
+                handwritingScreenViewModel.removeAllStrokes()
+            },
+            onRemoveLastStroke = {
+                handwritingScreenViewModel.removeLastStroke()
+            },
+            onDeleteLastCharacter = {
+                handwritingScreenViewModel.deleteLastCharacter()
+            },
+            onSearch = { searchTerm ->
+                searchScreenViewModel.setSearchInputText(searchTerm)
+                coroutineScope.launch {
+                    searchBarState.animateToExpanded()
+                }
+            },
+            modifier = Modifier
+                .padding(top = with(density) {
+                    WindowInsets.statusBars.getTop(this).toDp()
+                } + dimensionResource(R.dimen.vertical_padding)),
+        )
+    }
+
     NavigableListDetailPaneScaffold(
         navigator = scaffoldNavigator,
         listPane = {
@@ -214,6 +257,9 @@ fun HomeScreen(
                     },
                     onShowTranscription = {
                         transcriptionScreenViewModel.showSheet()
+                    },
+                    onShowHandwriting = {
+                        handwritingScreenViewModel.showSheet()
                     },
                     onInputMethodChanged = { method ->
                         searchScreenViewModel.updateInputMethod(method)

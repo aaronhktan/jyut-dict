@@ -61,6 +61,7 @@ fun ListScreen(
     onShowSettings: () -> Unit,
     onClearText: () -> Unit,
     onShowTranscription: () -> Unit,
+    onShowHandwriting: () -> Unit,
     onInputMethodChanged: (InputMethod) -> Unit,
     onEntrySelected: (Entry) -> Unit,
     onCopyVisibilityChange: (Int, Boolean) -> Unit,
@@ -80,6 +81,7 @@ fun ListScreen(
                     isSinglePane = isSinglePane,
                     onClearText = onClearText,
                     onShowTranscription = onShowTranscription,
+                    onShowHandwriting = onShowHandwriting,
                     onInputMethodSelectorToggled = { value ->
                         inputMethodSelectorExpanded = value
                     },
@@ -107,6 +109,7 @@ fun ListScreen(
                     isSinglePane = isSinglePane,
                     onClearText = onClearText,
                     onShowTranscription = onShowTranscription,
+                    onShowHandwriting = onShowHandwriting,
                     onInputMethodSelectorToggled = { value ->
                         inputMethodSelectorExpanded = value
                     },
@@ -221,6 +224,7 @@ fun SearchScreenPreviewSinglePane() {
             onShowSettings = {},
             onClearText = {},
             onShowTranscription = {},
+            onShowHandwriting = {},
             onInputMethodChanged = {},
             onEntrySelected = {},
             onCopyVisibilityChange = { _, _ -> },
@@ -239,6 +243,7 @@ fun SearchScreenPreviewDoublePane() {
             onShowSettings = {},
             onClearText = {},
             onShowTranscription = {},
+            onShowHandwriting = {},
             onInputMethodChanged = {},
             onEntrySelected = {},
             onCopyVisibilityChange = { _, _ -> },

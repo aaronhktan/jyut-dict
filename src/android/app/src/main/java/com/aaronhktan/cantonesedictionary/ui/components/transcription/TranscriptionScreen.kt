@@ -305,7 +305,7 @@ private fun TranscriptionScreenContent(
             },
             modifier = Modifier
                 .fillMaxWidth(),
-            enabled = transcriptionScreenUiState.transcript != "",
+            enabled = transcriptionScreenUiState.transcript.isNotEmpty(),
             shape = ButtonDefaults.shape,
             colors = ButtonDefaults.filledTonalButtonColors(),
             contentPadding = PaddingValues(dimensionResource(R.dimen.wide_button_padding)),
@@ -333,7 +333,7 @@ private fun TranscriptionScreenContent(
             },
             modifier = Modifier
                 .fillMaxWidth(),
-            enabled = transcriptionScreenUiState.transcript != "",
+            enabled = transcriptionScreenUiState.transcript.isNotEmpty(),
             shape = ButtonDefaults.shape,
             colors = ButtonDefaults.filledTonalButtonColors(),
             contentPadding = PaddingValues(dimensionResource(R.dimen.wide_button_padding)),

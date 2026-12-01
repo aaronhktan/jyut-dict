@@ -128,6 +128,7 @@ fun SearchScreenContents(
     isSinglePane: Boolean,
     onClearText: () -> Unit,
     onShowTranscription: () -> Unit,
+    onShowHandwriting: () -> Unit,
     onInputMethodSelectorToggled: (Boolean) -> Unit,
     onInputMethodChanged: (InputMethod) -> Unit,
     onEntrySelected: (Entry) -> Unit,
@@ -154,6 +155,7 @@ fun SearchScreenContents(
                     searchBarState,
                     onClearText = onClearText,
                     onShowTranscription = onShowTranscription,
+                    onShowHandwriting = onShowHandwriting,
                     showBackButton = searchBarState.currentValue == SearchBarValue.Expanded
                 )
             }
@@ -227,6 +229,7 @@ fun SearchScreenContents(
                         showBackButton = false,
                         onClearText = onClearText,
                         onShowTranscription = onShowTranscription,
+                        onShowHandwriting = onShowHandwriting,
                         modifier.focusRequester(focusRequester),
                     )
                 }
@@ -263,6 +266,7 @@ private fun SearchInputField(
     showBackButton: Boolean,
     onClearText: () -> Unit,
     onShowTranscription: () -> Unit,
+    onShowHandwriting: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
@@ -359,7 +363,7 @@ private fun SearchInputField(
                     ) + fadeOut(),
                 ) {
                     IconButton(
-                        onClick = { /* TODO: Implement handwriting searching! */ },
+                        onClick = onShowHandwriting,
                         modifier = Modifier
                             .padding(0.dp)
                     ) {
