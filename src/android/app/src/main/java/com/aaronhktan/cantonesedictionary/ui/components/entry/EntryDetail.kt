@@ -185,26 +185,28 @@ fun EntryDetail(
                 }
 
                 val examplesBySource = entryDetailUiState.examplesBySource.orEmpty()
-                item {
-                    val density = LocalDensity.current
-                    AnimatedVisibility(
-                        visible = examplesBySource.isNotEmpty(),
-                        enter = slideInVertically {
-                            with(density) { -40.dp.roundToPx() }
-                        } + expandVertically(
-                            expandFrom = Alignment.Top
-                        ) + fadeIn(
-                            initialAlpha = 0.3f
-                        ),
-                        exit = ExitTransition.None
-                    ) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(
-                                dimensionResource(R.dimen.column_spacing)
-                            )
+                if (examplesBySource.isNotEmpty()) {
+                    item {
+                        val density = LocalDensity.current
+                        AnimatedVisibility(
+                            visible = examplesBySource.isNotEmpty(),
+                            enter = slideInVertically {
+                                with(density) { -40.dp.roundToPx() }
+                            } + expandVertically(
+                                expandFrom = Alignment.Top
+                            ) + fadeIn(
+                                initialAlpha = 0.3f
+                            ),
+                            exit = ExitTransition.None
                         ) {
-                            examplesBySource.forEach { (source, examples) ->
-                                ExampleCard(entryDetailUiState, source, examples)
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(
+                                    dimensionResource(R.dimen.column_spacing)
+                                )
+                            ) {
+                                examplesBySource.forEach { (source, examples) ->
+                                    ExampleCard(entryDetailUiState, source, examples)
+                                }
                             }
                         }
                     }
