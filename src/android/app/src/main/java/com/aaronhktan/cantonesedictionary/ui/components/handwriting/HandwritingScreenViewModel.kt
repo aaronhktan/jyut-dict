@@ -212,6 +212,7 @@ class HandwritingScreenViewModel(application: Application) : AndroidViewModel(ap
                 }
                 .addOnFailureListener { e: Exception ->
                     Log.e(LOG_TAG, "Error during recognition: $e")
+                    _handwritingError.value = "Error during recognition: $e"
                 }
         }
     }
@@ -251,6 +252,7 @@ class HandwritingScreenViewModel(application: Application) : AndroidViewModel(ap
                 }
                 .addOnFailureListener { e: Exception ->
                     Log.e(LOG_TAG, "Error during recognition: $e")
+                    _handwritingError.value = "Error during recognition: $e"
                 }
         }
     }
