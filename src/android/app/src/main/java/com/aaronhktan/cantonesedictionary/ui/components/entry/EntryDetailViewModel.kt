@@ -1,6 +1,7 @@
 package com.aaronhktan.cantonesedictionary.ui.components.entry
 
 import android.app.Application
+import android.speech.tts.TextToSpeech
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -212,6 +213,41 @@ class EntryDetailViewModel(application: Application) : AndroidViewModel(applicat
                     _uiState.update {
                         it.copy(
                             pinyinToneColours = value
+                        )
+                    }
+                }
+        }
+
+        viewModelScope.launch {
+            _repository.ttsError
+                .collect { value ->
+                    if (value == null) {
+                        _uiState.update {
+                            it.copy(
+                                ttsFailure = value
+                            )
+                        }
+
+                        return@collect
+                    }
+
+                    val error = when (value) {
+                        TextToSpeech.LANG_MISSING_DATA -> {
+                            "Language is missing data!"
+                        }
+
+                        TextToSpeech.LANG_NOT_SUPPORTED -> {
+                            "Language is not supported!"
+                        }
+
+                        else -> {
+                            "An unknown error occurred."
+                        }
+                    }
+
+                    _uiState.update {
+                        it.copy(
+                            ttsFailure = error
                         )
                     }
                 }

@@ -184,4 +184,8 @@ class DictionaryRepository(private val _context: Context) {
             settings.copy(checkForUpdates = value)
         }
     }
+
+    fun clearTTSError() {
+        _ttsError.value = null
+    }
 }

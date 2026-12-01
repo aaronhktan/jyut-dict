@@ -17,6 +17,7 @@ fun DetailScreen(
     isSinglePane: Boolean,
     onCopyVisibilityChange: (Boolean) -> Unit,
     onSpeak: (String, String, Locale) -> Unit,
+    onSpeakErrorDismissed: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     NavHost(
@@ -29,6 +30,7 @@ fun DetailScreen(
                 showBackButton = isSinglePane,
                 onCopyVisibilityChange = onCopyVisibilityChange,
                 onSpeak = onSpeak,
+                onSpeakErrorDismissed = onSpeakErrorDismissed,
                 modifier = modifier,
             )
         }

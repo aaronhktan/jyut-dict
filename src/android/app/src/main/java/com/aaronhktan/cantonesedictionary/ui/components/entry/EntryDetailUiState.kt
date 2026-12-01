@@ -32,4 +32,6 @@ data class EntryDetailUiState(
     val pinyinToneColours: List<Color> = Defaults.pinyinToneColours,
 
     val copyMenuVisible: Boolean = false,
+
+    val ttsFailure: String? = null,
 )

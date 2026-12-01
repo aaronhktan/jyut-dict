@@ -24,7 +24,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,6 +35,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,6 +74,7 @@ fun EntryDetail(
     showBackButton: Boolean,
     onCopyVisibilityChange: (Boolean) -> Unit,
     onSpeak: (String, String, Locale) -> Unit,
+    onSpeakErrorDismissed: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -212,6 +217,17 @@ fun EntryDetail(
                     }
                 }
             }
+        }
+    }
+
+    AnimatedVisibility(
+        entryDetailUiState.ttsFailure != null
+    ) {
+        if (entryDetailUiState.ttsFailure != null) {
+            PronunciationError(
+                error = entryDetailUiState.ttsFailure,
+                onDismissRequest = onSpeakErrorDismissed,
+            )
         }
     }
 }
@@ -510,6 +526,28 @@ fun MandarinPronunciationView(
     }
 }
 
+@Composable
+private fun PronunciationError(
+    error: String,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = { TextButton(onClick = onDismissRequest) { Text("OK") } },
+        modifier = modifier,
+        icon = {
+            Icon(
+                Icons.Filled.ErrorOutline,
+                contentDescription = null,
+                modifier = Modifier.size(AlertDialogDefaults.IconSize),
+            )
+        },
+        title = { Text(text = "Text to speech failed!") },
+        text = { Text(text = error) },
+    )
+}
+
 @Preview(showBackground = true)
 @Composable
 fun EntryDetailPreview() {
@@ -551,6 +589,8 @@ fun EntryDetailPreview() {
             entryDetailUiState = entryDetailUiState,
             showBackButton = true,
             onCopyVisibilityChange = { _ -> },
-            onSpeak = { _, _, _ -> })
+            onSpeak = { _, _, _ -> },
+            onSpeakErrorDismissed = {}
+        )
     }
 }

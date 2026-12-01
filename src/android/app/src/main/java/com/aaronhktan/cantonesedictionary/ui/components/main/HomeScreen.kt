@@ -299,6 +299,9 @@ fun HomeScreen(
                     onSpeak = { romanization, characters, locale ->
                         repository.speak(romanization, characters, locale)
                     },
+                    onSpeakErrorDismissed = {
+                        repository.clearTTSError()
+                    }
                 )
             }
         },
