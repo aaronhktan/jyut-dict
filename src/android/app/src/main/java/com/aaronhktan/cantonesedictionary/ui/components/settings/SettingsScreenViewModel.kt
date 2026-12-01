@@ -249,6 +249,10 @@ class SettingsScreenViewModel(application: Application) : AndroidViewModel(appli
         _repository.setPinyinToneColours(value)
     }
 
+    suspend fun resetSettings() {
+        _repository.resetSettings()
+    }
+
     suspend fun setCheckForUpdates(value: Boolean) {
         _repository.setCheckForUpdates(value)
     }

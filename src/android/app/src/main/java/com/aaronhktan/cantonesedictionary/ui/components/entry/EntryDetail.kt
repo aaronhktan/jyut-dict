@@ -3,10 +3,7 @@ package com.aaronhktan.cantonesedictionary.ui.components.entry
 import android.content.ClipData
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,7 +43,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.Role
@@ -192,26 +188,17 @@ fun EntryDetail(
                 val examplesBySource = entryDetailUiState.examplesBySource.orEmpty()
                 if (examplesBySource.isNotEmpty()) {
                     item {
-                        val density = LocalDensity.current
-                        AnimatedVisibility(
-                            visible = examplesBySource.isNotEmpty(),
-                            enter = slideInVertically {
-                                with(density) { -40.dp.roundToPx() }
-                            } + expandVertically(
-                                expandFrom = Alignment.Top
-                            ) + fadeIn(
-                                initialAlpha = 0.3f
+                        Column(
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = tween(durationMillis = 250),
+                                fadeOutSpec = tween(durationMillis = 150),
                             ),
-                            exit = ExitTransition.None
+                            verticalArrangement = Arrangement.spacedBy(
+                                dimensionResource(R.dimen.column_spacing)
+                            )
                         ) {
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(
-                                    dimensionResource(R.dimen.column_spacing)
-                                )
-                            ) {
-                                examplesBySource.forEach { (source, examples) ->
-                                    ExampleCard(entryDetailUiState, source, examples)
-                                }
+                            examplesBySource.forEach { (source, examples) ->
+                                ExampleCard(entryDetailUiState, source, examples)
                             }
                         }
                     }

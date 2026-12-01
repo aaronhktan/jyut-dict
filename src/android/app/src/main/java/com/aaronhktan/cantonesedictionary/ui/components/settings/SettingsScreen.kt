@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -90,6 +91,7 @@ fun SettingsScreen(
     onColourPickerTypeSet: (EntryColourPhoneticType) -> Unit,
     onJyutpingColoursChanged: (Color, Int) -> Unit,
     onPinyinColoursChanged: (Color, Int) -> Unit,
+    onResetSettings: () -> Unit,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -109,110 +111,125 @@ fun SettingsScreen(
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        modifier = modifier
-            .fillMaxHeight(),
+        modifier = modifier,
         sheetState = sheetState,
         tonalElevation = dimensionResource(R.dimen.sheet_elevation),
     ) {
-        NavHost(
-            navController = settingsNavController,
-            startDestination = "settingsList",
-            enterTransition = {
-                slideInHorizontally { it }
-            },
-            exitTransition = {
-                slideOutHorizontally { -it }
-            },
-            popEnterTransition = {
-                slideInHorizontally { -it }
-            },
-            popExitTransition = {
-                slideOutHorizontally { it }
-            }
+        Box(
+            modifier = Modifier.fillMaxHeight(0.95f)
         ) {
-            composable("settingsList") {
-                SettingsList(
-                    settingsScreenUiState = settingsScreenUiState,
-                    onNavToEntryCharactersOptions = {
-                        settingsNavController.navigate("entryCharactersOptions")
-                    },
-                    onNavToEntryColourPhoneticType = {
-                        settingsNavController.navigate("entryColourPhoneticType")
-                    },
-                    onNavToPreviewPhoneticOptions = {
-                        settingsNavController.navigate("previewPhoneticOptions")
-                    },
-                    onNavToPreviewCantonesePhoneticOptions = {
-                        settingsNavController.navigate("previewCantonesePhoneticOptions")
-                    },
-                    onNavToPreviewMandarinPhoneticOptions = {
-                        settingsNavController.navigate("previewMandarinPhoneticOptions")
-                    },
-                    onEntryCantonesePhoneticOptionsChanged = onEntryCantonesePhoneticOptionsChanged,
-                    onEntryMandarinPhoneticOptionsChanged = onEntryMandarinPhoneticOptionsChanged,
-                    onShowCantoneseColourPicker = { colour, index ->
-                        onColourPickerInitialColourSet(colour)
-                        toneIndex = index
-                        onColourPickerTypeSet(EntryColourPhoneticType.CANTONESE)
-                        onColourPickerVisibleSet(true)
-                    },
-                    onShowMandarinColourPicker = { colour, index ->
-                        onColourPickerInitialColourSet(colour)
-                        toneIndex = index
-                        onColourPickerTypeSet(EntryColourPhoneticType.MANDARIN)
-                        onColourPickerVisibleSet(true)
-                    },
-                )
-            }
-
-            composable(
-                route = "entryCharactersOptions"
+            NavHost(
+                navController = settingsNavController,
+                startDestination = "settingsList",
+                enterTransition = {
+                    slideInHorizontally { it }
+                },
+                exitTransition = {
+                    slideOutHorizontally { -it }
+                },
+                popEnterTransition = {
+                    slideInHorizontally { -it }
+                },
+                popExitTransition = {
+                    slideOutHorizontally { it }
+                }
             ) {
-                EntryCharactersOptions(
-                    settingsScreenUiState,
-                    settingsNavController,
-                    onEntryCharactersOptionsChanged
-                )
-            }
+                composable("settingsList") {
+                    SettingsList(
+                        settingsScreenUiState = settingsScreenUiState,
+                        onNavToEntryCharactersOptions = {
+                            settingsNavController.navigate("entryCharactersOptions")
+                        },
+                        onNavToEntryColourPhoneticType = {
+                            settingsNavController.navigate("entryColourPhoneticType")
+                        },
+                        onNavToPreviewPhoneticOptions = {
+                            settingsNavController.navigate("previewPhoneticOptions")
+                        },
+                        onNavToPreviewCantonesePhoneticOptions = {
+                            settingsNavController.navigate("previewCantonesePhoneticOptions")
+                        },
+                        onNavToPreviewMandarinPhoneticOptions = {
+                            settingsNavController.navigate("previewMandarinPhoneticOptions")
+                        },
+                        onEntryCantonesePhoneticOptionsChanged = onEntryCantonesePhoneticOptionsChanged,
+                        onEntryMandarinPhoneticOptionsChanged = onEntryMandarinPhoneticOptionsChanged,
+                        onShowCantoneseColourPicker = { colour, index ->
+                            onColourPickerInitialColourSet(colour)
+                            toneIndex = index
+                            onColourPickerTypeSet(EntryColourPhoneticType.CANTONESE)
+                            onColourPickerVisibleSet(true)
+                        },
+                        onShowMandarinColourPicker = { colour, index ->
+                            onColourPickerInitialColourSet(colour)
+                            toneIndex = index
+                            onColourPickerTypeSet(EntryColourPhoneticType.MANDARIN)
+                            onColourPickerVisibleSet(true)
+                        },
+                        onNavToAdvanced = {
+                            settingsNavController.navigate("advanced")
+                        }
+                    )
+                }
 
-            composable(
-                route = "entryColourPhoneticType",
-            ) {
-                EntryColourPhoneticTypeOptions(
-                    settingsScreenUiState,
-                    navController = settingsNavController,
-                    onEntryColourPhoneticTypeChanged
-                )
-            }
+                composable(
+                    route = "entryCharactersOptions"
+                ) {
+                    EntryCharactersOptions(
+                        settingsScreenUiState,
+                        settingsNavController,
+                        onEntryCharactersOptionsChanged,
+                    )
+                }
 
-            composable(
-                route = "previewPhoneticOptions",
-            ) {
-                PronunciationLanguageOptions(
-                    settingsScreenUiState,
-                    navController = settingsNavController,
-                    onPreviewPhoneticOptionsChanged
-                )
-            }
+                composable(
+                    route = "entryColourPhoneticType",
+                ) {
+                    EntryColourPhoneticTypeOptions(
+                        settingsScreenUiState,
+                        navController = settingsNavController,
+                        onEntryColourPhoneticTypeChanged,
+                    )
+                }
 
-            composable(
-                route = "previewCantonesePhoneticOptions",
-            ) {
-                PreviewCantonesePhoneticOptions(
-                    settingsScreenUiState,
-                    navController = settingsNavController,
-                    onPreviewCantonesePhoneticOptionsChanged
-                )
-            }
+                composable(
+                    route = "previewPhoneticOptions",
+                ) {
+                    PronunciationLanguageOptions(
+                        settingsScreenUiState,
+                        navController = settingsNavController,
+                        onPreviewPhoneticOptionsChanged,
+                    )
+                }
 
-            composable(
-                route = "previewMandarinPhoneticOptions",
-            ) {
-                PreviewMandarinPhoneticOptions(
-                    settingsScreenUiState,
-                    navController = settingsNavController,
-                    onPreviewMandarinPhoneticOptionsChanged
-                )
+                composable(
+                    route = "previewCantonesePhoneticOptions",
+                ) {
+                    PreviewCantonesePhoneticOptions(
+                        settingsScreenUiState,
+                        navController = settingsNavController,
+                        onPreviewCantonesePhoneticOptionsChanged,
+                    )
+                }
+
+                composable(
+                    route = "previewMandarinPhoneticOptions",
+                ) {
+                    PreviewMandarinPhoneticOptions(
+                        settingsScreenUiState,
+                        navController = settingsNavController,
+                        onPreviewMandarinPhoneticOptionsChanged,
+                    )
+                }
+
+                composable(
+                    route = "advanced"
+                ) {
+                    Advanced(
+                        navController = settingsNavController,
+                        onResetSettings,
+                    )
+                }
             }
         }
     }
@@ -250,6 +267,7 @@ private fun SettingsList(
     onEntryMandarinPhoneticOptionsChanged: (MandarinOptions, Boolean) -> Unit,
     onShowCantoneseColourPicker: (Color, Int) -> Unit,
     onShowMandarinColourPicker: (Color, Int) -> Unit,
+    onNavToAdvanced: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val toneIndicatorSize =
@@ -631,6 +649,72 @@ private fun SettingsList(
                 )
             }
         }
+
+        item {
+            Spacer(
+                modifier.height(
+                    dimensionResource(R.dimen.section_padding_vertical)
+                )
+            )
+        }
+
+        item {
+            Text(
+                text = "More",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.titleLarge,
+            )
+        }
+
+        item {
+            Spacer(
+                modifier.height(
+                    dimensionResource(R.dimen.section_header_padding_vertical)
+                )
+            )
+        }
+
+        val moreItems: List<String> = listOf("About Jyut Dictionary", "Advanced", "Legal")
+        itemsIndexed(moreItems, key = { _, item -> item }) { idx, item ->
+            SegmentedListItem(
+                shapes = ListItemDefaults.segmentedShapes(
+                    index = idx,
+                    count = moreItems.size
+                ),
+                modifier = Modifier
+                    .clip(
+                        ListItemDefaults.segmentedShapes(
+                            index = idx,
+                            count = moreItems.size
+                        ).shape
+                    )
+                    .clickable {
+                        when (item) {
+                            "About Jyut Dictionary" -> { /* TODO: Implmement about view */
+                            }
+
+                            "Advanced" -> {
+                                onNavToAdvanced()
+                            }
+
+                            "Legal" -> { /* TODO: Implement legal view */
+                            }
+                        }
+                    },
+                trailingContent = {
+                    Icon(
+                        imageVector = Icons.Filled.ChevronRight,
+                        contentDescription = "Change setting",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            ) {
+                Text(
+                    text = item,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+        }
     }
 }
 
@@ -666,6 +750,12 @@ private fun EntryCharactersOptions(
                 SegmentedListItem(
                     shapes = ListItemDefaults.segmentedShapes(index = index, count = items.size),
                     modifier = Modifier
+                        .clip(
+                            ListItemDefaults.segmentedShapes(
+                                index = index,
+                                count = items.size
+                            ).shape
+                        )
                         .clickable {
                             onEntryCharactersOptionsChanged(item)
                         },
@@ -719,6 +809,12 @@ private fun EntryColourPhoneticTypeOptions(
                         count = items.size
                     ),
                     modifier = Modifier
+                        .clip(
+                            ListItemDefaults.segmentedShapes(
+                                index = index,
+                                count = items.size
+                            ).shape
+                        )
                         .clickable {
                             onEntryColourPhoneticTypeChanged(item)
                         },
@@ -772,6 +868,12 @@ private fun PronunciationLanguageOptions(
                         count = items.size
                     ),
                     modifier = Modifier
+                        .clip(
+                            ListItemDefaults.segmentedShapes(
+                                index = index,
+                                count = items.size
+                            ).shape
+                        )
                         .clickable {
                             onPronunciationLanguageChanged(item)
                         },
@@ -825,6 +927,12 @@ private fun PreviewCantonesePhoneticOptions(
                         count = items.size
                     ),
                     modifier = Modifier
+                        .clip(
+                            ListItemDefaults.segmentedShapes(
+                                index = index,
+                                count = items.size
+                            ).shape
+                        )
                         .clickable {
                             onPreviewCantonesePhoneticOptionsChanged(item)
                         },
@@ -881,6 +989,12 @@ private fun PreviewMandarinPhoneticOptions(
                         count = items.size
                     ),
                     modifier = Modifier
+                        .clip(
+                            ListItemDefaults.segmentedShapes(
+                                index = index,
+                                count = items.size
+                            ).shape
+                        )
                         .clickable {
                             onPreviewMandarinPhoneticOptionsChanged(item)
                         },
@@ -1002,6 +1116,52 @@ private fun ColourPickerDialog(
     }
 }
 
+@Composable
+private fun Advanced(
+    navController: NavController,
+    onResetSettings: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var text by remember { mutableStateOf("Reset all settings") }
+
+    Column(
+        modifier = modifier
+            .padding(dimensionResource(R.dimen.content_padding)),
+        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing)),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            IconButton(onClick = {
+                navController.popBackStack()
+            }) {
+                Icon(
+                    imageVector = Icons.Filled.ArrowBackIosNew,
+                    contentDescription = "Return to all settings",
+                )
+            }
+        }
+
+        SegmentedListItem(
+            shapes = ListItemDefaults.segmentedShapes(
+                index = 0,
+                count = 1
+            ),
+            modifier = Modifier
+                .clip(
+                    ListItemDefaults.segmentedShapes(
+                        index = 0,
+                        count = 1
+                    ).shape
+                )
+                .clickable {
+                    onResetSettings()
+                    text = "Settings reset!"
+                },
+        ) {
+            Text(text)
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview(showBackground = true)
 @Composable
@@ -1017,7 +1177,8 @@ fun SettingsListPreview() {
             onEntryCantonesePhoneticOptionsChanged = { _, _ -> },
             onEntryMandarinPhoneticOptionsChanged = { _, _ -> },
             onShowCantoneseColourPicker = { _, _ -> },
-            onShowMandarinColourPicker = { _, _ -> }
+            onShowMandarinColourPicker = { _, _ -> },
+            onNavToAdvanced = {},
         )
     }
 }

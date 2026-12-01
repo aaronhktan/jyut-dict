@@ -157,6 +157,11 @@ fun HomeScreen(
                     settingsScreenViewModel.setPinyinToneColours(colours)
                 }
             },
+            onResetSettings = {
+                coroutineScope.launch {
+                    settingsScreenViewModel.resetSettings()
+                }
+            },
             onDismissRequest = {
                 settingsScreenViewModel.hideSheet()
             },

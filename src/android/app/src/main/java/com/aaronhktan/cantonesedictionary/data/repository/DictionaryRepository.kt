@@ -185,6 +185,12 @@ class DictionaryRepository(private val _context: Context) {
         }
     }
 
+    suspend fun resetSettings() {
+        _context.dataStore.updateData { _ ->
+            Settings()
+        }
+    }
+
     fun clearTTSError() {
         _ttsError.value = null
     }
