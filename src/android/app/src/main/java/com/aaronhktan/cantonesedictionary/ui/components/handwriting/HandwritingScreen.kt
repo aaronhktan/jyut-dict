@@ -12,26 +12,33 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
@@ -55,6 +62,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.window.Dialog
 import com.aaronhktan.cantonesedictionary.R
 import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
 
@@ -62,7 +70,6 @@ import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
 @Composable
 fun HandwritingScreen(
     handwritingScreenUiState: HandwritingScreenUiState,
-    isSinglePane: Boolean,
     onDismissRequest: () -> Unit,
     onDragStart: (Offset) -> Unit,
     onDrag: (PointerInputChange, Offset) -> Unit,
@@ -70,6 +77,7 @@ fun HandwritingScreen(
     onRemoveAllStrokes: () -> Unit,
     onRemoveLastStroke: () -> Unit,
     onDeleteLastCharacter: () -> Unit,
+    onCandidateSelected: (String) -> Unit,
     onSearch: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -100,18 +108,27 @@ fun HandwritingScreen(
             onRemoveAllStrokes,
             onRemoveLastStroke,
             onDeleteLastCharacter,
+            onCandidateSelected,
             onSearch,
-            modifier = Modifier.fillMaxHeight(if (isSinglePane) 0.75f else 0.95f)
+            modifier = Modifier.fillMaxHeight(0.95f)
         )
     }
 
     AnimatedVisibility(
         handwritingScreenUiState.handwritingError != null
     ) {
-        TranscriptionError(
-            handwritingScreenUiState.handwritingError,
-            onDismissRequest = onDismissRequest
-        )
+        if (handwritingScreenUiState.handwritingError != null) {
+            HandwritingError(
+                handwritingScreenUiState.handwritingError,
+                onDismissRequest = onDismissRequest
+            )
+        }
+    }
+
+    AnimatedVisibility(
+        handwritingScreenUiState.downloadingModel
+    ) {
+        HandwritingDownloadingModel()
     }
 }
 
@@ -125,9 +142,15 @@ private fun HandwritingScreenContent(
     onRemoveAllStrokes: () -> Unit,
     onRemoveLastStroke: () -> Unit,
     onDeleteLastCharacter: () -> Unit,
+    onCandidateSelected: (String) -> Unit,
     onSearch: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(handwritingScreenUiState.candidates) {
+        listState.scrollToItem(0)
+    }
+
     Column(
         modifier = modifier
             .padding(dimensionResource(R.dimen.content_padding)),
@@ -245,15 +268,26 @@ private fun HandwritingScreenContent(
                     modifier = Modifier
                         .size(IconButtonDefaults.extraSmallContainerSize())
                 ) {
-                    Icon(Icons.Filled.Undo, contentDescription = "Remove last stroke")
+                    Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Remove last stroke")
                 }
             }
         }
 
-        Spacer(modifier = Modifier.weight(1f))
-
-        if (!handwritingScreenUiState.candidates.isNullOrEmpty()) {
-            Text(handwritingScreenUiState.candidates[0])
+        LazyRow(
+            state = listState,
+            contentPadding = PaddingValues(vertical = dimensionResource(R.dimen.content_padding)),
+            horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing))
+        ) {
+            if (!handwritingScreenUiState.candidates.isNullOrEmpty()) {
+                items(handwritingScreenUiState.candidates) { candidate ->
+                    Button(
+                        onClick = { onCandidateSelected(candidate) },
+                        shape = ButtonDefaults.shape
+                    ) {
+                        Text(text = candidate)
+                    }
+                }
+            }
         }
 
         Spacer(modifier = Modifier.weight(1f))
@@ -303,18 +337,33 @@ private fun HandwritingScreenContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun TranscriptionError(
-    error: Int?,
+private fun HandwritingDownloadingModel(modifier: Modifier = Modifier) {
+    Dialog(
+        onDismissRequest = {},
+    ) {
+        Card(
+            modifier = modifier,
+            shape = CardDefaults.elevatedShape,
+        ) {
+            Row(
+                modifier = Modifier.padding(dimensionResource(R.dimen.content_padding)),
+                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing))
+            ) {
+                LoadingIndicator()
+                Text("Downloading handwriting model...")
+            }
+        }
+    }
+}
+
+@Composable
+private fun HandwritingError(
+    error: String,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val text = when (error) {
-        else -> {
-            ""
-        }
-    }
-
     AlertDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = { TextButton(onClick = onDismissRequest) { Text("OK") } },
@@ -327,7 +376,7 @@ private fun TranscriptionError(
             )
         },
         title = { Text(text = "Couldn't recognize handwriting!") },
-        text = { Text(text = text) },
+        text = { Text(text = error) },
     )
 }
 
@@ -337,7 +386,17 @@ private fun TranscriptionError(
 fun HandwritingContentPreview() {
     CantoneseDictionaryTheme {
         HandwritingScreenContent(
-            HandwritingScreenUiState(),
+            HandwritingScreenUiState(
+                candidates = listOf(
+                    "你",
+                    "佢哋",
+                    "婆婆媽媽",
+                    "聽日",
+                    "嗱嗱聲",
+                    "明顯",
+                    "邊牧犬"
+                )
+            ),
             onDismissRequest = {},
             onDragStart = { _ -> },
             onDrag = { _, _ -> },
@@ -345,6 +404,7 @@ fun HandwritingContentPreview() {
             onRemoveAllStrokes = {},
             onRemoveLastStroke = {},
             onDeleteLastCharacter = {},
+            onCandidateSelected = { _ -> },
             onSearch = { _ -> })
     }
 }

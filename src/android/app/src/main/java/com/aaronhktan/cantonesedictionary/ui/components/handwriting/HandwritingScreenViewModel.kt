@@ -18,6 +18,7 @@ import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModel
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizer
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizerOptions
 import com.google.mlkit.vision.digitalink.recognition.Ink
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,6 +35,12 @@ class HandwritingScreenViewModel(application: Application) : AndroidViewModel(ap
     @OptIn(ExperimentalMaterial3Api::class)
     val sheetState = _sheetStateValue.asStateFlow()
 
+    private var _downloadingModel = MutableStateFlow(false)
+    var downloadingModel = _downloadingModel.asStateFlow()
+
+    private var _handwritingError = MutableStateFlow<String?>(null)
+    var handwritingError = _handwritingError.asStateFlow()
+
     private var _strokes: MutableStateFlow<List<List<Offset>>> =
         MutableStateFlow(listOf())
     val strokes = _strokes.asStateFlow()
@@ -41,7 +48,7 @@ class HandwritingScreenViewModel(application: Application) : AndroidViewModel(ap
     private var _inkBuilder = Ink.builder()
     private lateinit var _strokeBuilder: Ink.Stroke.Builder
     private var _modelIdentifier: DigitalInkRecognitionModelIdentifier? = null
-    private lateinit var _model: DigitalInkRecognitionModel
+    private var _model: DigitalInkRecognitionModel
     private lateinit var _recognizer: DigitalInkRecognizer
 
     private var _candidates: MutableStateFlow<List<String>> = MutableStateFlow(listOf())
@@ -72,12 +79,16 @@ class HandwritingScreenViewModel(application: Application) : AndroidViewModel(ap
         viewModelScope.launch {
             val modelDownloaded = remoteModelManager.isModelDownloaded(_model).await()
             if (!modelDownloaded) {
+                _downloadingModel.value = true
                 remoteModelManager.download(_model, DownloadConditions.Builder().build())
                     .addOnSuccessListener {
                         Log.i(LOG_TAG, "Model downloaded")
+                        _downloadingModel.value = false
                     }
                     .addOnFailureListener { e: Exception ->
                         Log.e(LOG_TAG, "Error while downloading a model: $e")
+                        _downloadingModel.value = false
+                        _handwritingError.value = "Failed to download handwriting model!"
                     }
             }
             _recognizer =
@@ -93,6 +104,28 @@ class HandwritingScreenViewModel(application: Application) : AndroidViewModel(ap
                     _uiState.update {
                         it.copy(
                             sheetStateValue = value
+                        )
+                    }
+                }
+        }
+
+        viewModelScope.launch {
+            downloadingModel
+                .collect { value ->
+                    _uiState.update {
+                        it.copy(
+                            downloadingModel = value
+                        )
+                    }
+                }
+        }
+
+        viewModelScope.launch {
+           handwritingError
+                .collect { value ->
+                    _uiState.update {
+                        it.copy(
+                            handwritingError = value
                         )
                     }
                 }
@@ -165,20 +198,22 @@ class HandwritingScreenViewModel(application: Application) : AndroidViewModel(ap
         _inkBuilder.addStroke(_strokeBuilder.build())
         val ink = _inkBuilder.build()
 
-        _recognizer.recognize(ink)
-            .addOnSuccessListener { result: RecognitionResult ->
-                Log.i(LOG_TAG, result.candidates[0].text)
-                val candidates: MutableList<String> = mutableListOf()
-                for (i in 0..9) {
-                    if (i < result.candidates.size) {
-                        candidates.add(result.candidates[i].text)
+        viewModelScope.launch(Dispatchers.Default) {
+            _recognizer.recognize(ink)
+                .addOnSuccessListener { result: RecognitionResult ->
+                    Log.i(LOG_TAG, result.candidates[0].text)
+                    val candidates: MutableList<String> = mutableListOf()
+                    for (i in 0..9) {
+                        if (i < result.candidates.size) {
+                            candidates.add(result.candidates[i].text)
+                        }
                     }
+                    _candidates.value = candidates
                 }
-                _candidates.value = candidates
-            }
-            .addOnFailureListener { e: Exception ->
-                Log.e(LOG_TAG, "Error during recognition: $e")
-            }
+                .addOnFailureListener { e: Exception ->
+                    Log.e(LOG_TAG, "Error during recognition: $e")
+                }
+        }
     }
 
     fun removeAllStrokes() {
@@ -192,42 +227,53 @@ class HandwritingScreenViewModel(application: Application) : AndroidViewModel(ap
             strokes.dropLast(1)
         }
 
-        _inkBuilder = Ink.builder()
-        for (stroke in _strokes.value) {
-            _strokeBuilder = Ink.Stroke.builder()
-            for (point in stroke) {
-                _strokeBuilder.addPoint(Ink.Point.create(point.x, point.y))
-            }
-            _inkBuilder.addStroke(_strokeBuilder.build())
-        }
-
-        val ink = _inkBuilder.build()
-        _recognizer.recognize(ink)
-            .addOnSuccessListener { result: RecognitionResult ->
-                Log.i(LOG_TAG, result.candidates[0].text)
-                val candidates: MutableList<String> = mutableListOf()
-                for (i in 0..9) {
-                    if (i < result.candidates.size) {
-                        candidates.add(result.candidates[i].text)
-                    }
+        viewModelScope.launch(Dispatchers.Default) {
+            _inkBuilder = Ink.builder()
+            for (stroke in _strokes.value) {
+                _strokeBuilder = Ink.Stroke.builder()
+                for (point in stroke) {
+                    _strokeBuilder.addPoint(Ink.Point.create(point.x, point.y))
                 }
-                _candidates.value = candidates
+                _inkBuilder.addStroke(_strokeBuilder.build())
             }
-            .addOnFailureListener { e: Exception ->
-                Log.e(LOG_TAG, "Error during recognition: $e")
-            }
+
+            val ink = _inkBuilder.build()
+            _recognizer.recognize(ink)
+                .addOnSuccessListener { result: RecognitionResult ->
+                    Log.i(LOG_TAG, result.candidates[0].text)
+                    val candidates: MutableList<String> = mutableListOf()
+                    for (i in 0..9) {
+                        if (i < result.candidates.size) {
+                            candidates.add(result.candidates[i].text)
+                        }
+                    }
+                    _candidates.value = candidates
+                }
+                .addOnFailureListener { e: Exception ->
+                    Log.e(LOG_TAG, "Error during recognition: $e")
+                }
+        }
     }
 
     fun deleteLastCharacter() {
         _searchText.value = _searchText.value.dropLast(1)
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
-    fun reset() {
+    fun appendCharacter(text: String) {
+        _searchText.value += text
+
         _strokes.value = listOf()
         _candidates.value = listOf()
         _inkBuilder = Ink.builder()
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    fun reset() {
         _searchText.value = ""
+
+        _strokes.value = listOf()
+        _candidates.value = listOf()
+        _inkBuilder = Ink.builder()
 
         _uiState.update { HandwritingScreenUiState() }
     }

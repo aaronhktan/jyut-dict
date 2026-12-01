@@ -9,7 +9,8 @@ data class HandwritingScreenUiState @OptIn(ExperimentalMaterial3Api::class) cons
 
     val strokes: List<List<Offset>>? = null,
 
-    val handwritingError: Int? = null,
+    val downloadingModel: Boolean = false,
+    val handwritingError: String? = null,
 
     val candidates: List<String>? = null,
     val searchText: String = "",

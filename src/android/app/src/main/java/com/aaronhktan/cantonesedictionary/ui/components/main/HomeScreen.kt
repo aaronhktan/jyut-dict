@@ -202,7 +202,6 @@ fun HomeScreen(
     if (handwritingScreenUiState.sheetStateValue == SheetValue.Expanded) {
         HandwritingScreen(
             handwritingScreenUiState,
-            isSinglePane,
             onDismissRequest = {
                 handwritingScreenViewModel.hideSheet()
                 handwritingScreenViewModel.reset()
@@ -224,6 +223,9 @@ fun HomeScreen(
             },
             onDeleteLastCharacter = {
                 handwritingScreenViewModel.deleteLastCharacter()
+            },
+            onCandidateSelected = { text ->
+                handwritingScreenViewModel.appendCharacter(text)
             },
             onSearch = { searchTerm ->
                 searchScreenViewModel.setSearchInputText(searchTerm)
