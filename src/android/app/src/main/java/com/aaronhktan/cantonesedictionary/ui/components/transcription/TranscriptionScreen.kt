@@ -19,15 +19,20 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -223,131 +228,139 @@ private fun TranscriptionScreenContent(
         onTranscriptionStart(transcriptionScreenUiState.speechLocale)
     }
 
-    Column(
+    BoxWithConstraints(
         modifier = modifier
-            .padding(dimensionResource(R.dimen.content_padding)),
-        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing)),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .fillMaxSize(),
     ) {
-        Box(
+        Column(
             modifier = Modifier
-                .wrapContentSize()
-        ) {
-            LanguageSelector(
-                transcriptionScreenUiState = transcriptionScreenUiState,
-                languageSelectorExpanded = transcriptionLanguageSelectorExpanded,
-                onLanguageSelectorToggled = onTranscriptionLanguageSelectorToggled,
-                onLanguageChanged = onTranscriptionLanguageChanged
-            )
-        }
-
-        Spacer(modifier = Modifier.weight(1f))
-
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
+                .padding(dimensionResource(R.dimen.content_padding))
+                .fillMaxWidth()
+                .heightIn(min = maxHeight)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing)),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
                 modifier = Modifier
-                    .padding(dimensionResource(R.dimen.microphone_circle_padding))
-                    .size(140.dp)
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        transformOrigin = TransformOrigin.Center
-                    }
-                    .animateContentSize(),
-                contentAlignment = Alignment.Center
+                    .wrapContentSize()
+            ) {
+                LanguageSelector(
+                    transcriptionScreenUiState = transcriptionScreenUiState,
+                    languageSelectorExpanded = transcriptionLanguageSelectorExpanded,
+                    onLanguageSelectorToggled = onTranscriptionLanguageSelectorToggled,
+                    onLanguageChanged = onTranscriptionLanguageChanged
+                )
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
             ) {
                 Box(
                     modifier = Modifier
-                        .matchParentSize()
-                        .clip(CircleShape)
-                        .background(
-                            color = if (transcriptionScreenUiState.isTranscribing) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                            CircleShape
-                        )
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {
-                                if (!transcriptionScreenUiState.isTranscribing) {
-                                    onTranscriptionStart(transcriptionScreenUiState.speechLocale)
-                                }
-                            }
-                        )
-                )
-            }
-
-            Image(
-                imageVector = Icons.Filled.Mic,
-                contentDescription = "Microphone icon",
-                modifier = Modifier
-                    .size(90.dp)
-                    .focusable(false)
-            )
-        }
-
-        Spacer(modifier = Modifier.weight(1f))
-
-        Button(
-            onClick = {
-                scope.launch {
-                    clipboardManager.setClipEntry(
-                        ClipEntry(
-                            ClipData.newPlainText(
-                                "",
-                                transcriptionScreenUiState.transcript
+                        .padding(dimensionResource(R.dimen.microphone_circle_padding))
+                        .size(140.dp)
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                            transformOrigin = TransformOrigin.Center
+                        }
+                        .animateContentSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clip(CircleShape)
+                            .background(
+                                color = if (transcriptionScreenUiState.isTranscribing) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                                CircleShape
                             )
-                        )
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {
+                                    if (!transcriptionScreenUiState.isTranscribing) {
+                                        onTranscriptionStart(transcriptionScreenUiState.speechLocale)
+                                    }
+                                }
+                            )
                     )
                 }
-            },
-            modifier = Modifier
-                .fillMaxWidth(),
-            enabled = transcriptionScreenUiState.transcript.isNotEmpty(),
-            shape = ButtonDefaults.shape,
-            colors = ButtonDefaults.filledTonalButtonColors(),
-            contentPadding = PaddingValues(dimensionResource(R.dimen.wide_button_padding)),
-        ) {
-            AnimatedContent(
-                targetState = "Copy: ${transcriptionScreenUiState.transcript}",
-                label = "Copy button text",
-            ) { text ->
-                Text(
-                    text = text,
-                    overflow = TextOverflow.Ellipsis,
-                    maxLines = 1,
-                    style = MaterialTheme.typography.bodyLarge,
+
+                Image(
+                    imageVector = Icons.Filled.Mic,
+                    contentDescription = "Microphone icon",
+                    modifier = Modifier
+                        .size(90.dp)
+                        .focusable(false)
                 )
             }
-        }
 
-        Button(
-            onClick = {
-                onDismissRequest()
-                onSearch(
-                    transcriptionScreenUiState.speechLocale,
-                    transcriptionScreenUiState.transcript
-                )
-            },
-            modifier = Modifier
-                .fillMaxWidth(),
-            enabled = transcriptionScreenUiState.transcript.isNotEmpty(),
-            shape = ButtonDefaults.shape,
-            colors = ButtonDefaults.filledTonalButtonColors(),
-            contentPadding = PaddingValues(dimensionResource(R.dimen.wide_button_padding)),
-        ) {
-            AnimatedContent(
-                targetState = "Search for: ${transcriptionScreenUiState.transcript}",
-                label = "Search button text",
-            ) { text ->
-                Text(
-                    text = text,
-                    overflow = TextOverflow.Ellipsis,
-                    maxLines = 1,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+            Spacer(modifier = Modifier.weight(1f))
+
+            Button(
+                onClick = {
+                    scope.launch {
+                        clipboardManager.setClipEntry(
+                            ClipEntry(
+                                ClipData.newPlainText(
+                                    "",
+                                    transcriptionScreenUiState.transcript
+                                )
+                            )
+                        )
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth(),
+                enabled = transcriptionScreenUiState.transcript.isNotEmpty(),
+                shape = ButtonDefaults.shape,
+                colors = ButtonDefaults.filledTonalButtonColors(),
+                contentPadding = PaddingValues(dimensionResource(R.dimen.wide_button_padding)),
+            ) {
+                AnimatedContent(
+                    targetState = "Copy: ${transcriptionScreenUiState.transcript}",
+                    label = "Copy button text",
+                ) { text ->
+                    Text(
+                        text = text,
+                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 1,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+            }
+
+            Button(
+                onClick = {
+                    onDismissRequest()
+                    onSearch(
+                        transcriptionScreenUiState.speechLocale,
+                        transcriptionScreenUiState.transcript
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth(),
+                enabled = transcriptionScreenUiState.transcript.isNotEmpty(),
+                shape = ButtonDefaults.shape,
+                colors = ButtonDefaults.filledTonalButtonColors(),
+                contentPadding = PaddingValues(dimensionResource(R.dimen.wide_button_padding)),
+            ) {
+                AnimatedContent(
+                    targetState = "Search for: ${transcriptionScreenUiState.transcript}",
+                    label = "Search button text",
+                ) { text ->
+                    Text(
+                        text = text,
+                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 1,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
             }
         }
     }

@@ -16,12 +16,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.automirrored.filled.Undo
@@ -151,187 +155,198 @@ private fun HandwritingScreenContent(
         listState.scrollToItem(0)
     }
 
-    Column(
+    BoxWithConstraints(
         modifier = modifier
-            .padding(dimensionResource(R.dimen.content_padding)),
-        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing)),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .fillMaxSize(),
     ) {
-        val strokeColour = MaterialTheme.colorScheme.onSurface
+        Column(
+            modifier = Modifier
+                .padding(dimensionResource(R.dimen.content_padding))
+                .fillMaxWidth()
+                .heightIn(min = maxHeight)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing)),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            val strokeColour = MaterialTheme.colorScheme.onSurface
 
-        Box {
-            BoxWithConstraints {
-                val canvasSize = minOf(maxWidth, maxHeight / 2)
-                Canvas(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .size(canvasSize)
-                        .aspectRatio(1.0f)
-                        .clip(CardDefaults.shape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                        .pointerInput(Unit) {
-                            detectTapGestures(
-                                onTap = { offset ->
-                                    onDragStart(
-                                        Offset(
-                                            offset.x / size.width,
-                                            offset.y / size.height
+            Box {
+                BoxWithConstraints {
+                    val canvasSize = minOf(maxWidth * 0.8f, maxHeight / 3)
+                    Canvas(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .size(canvasSize)
+                            .aspectRatio(1.0f)
+                            .clip(CardDefaults.shape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                            .pointerInput(Unit) {
+                                detectTapGestures(
+                                    onTap = { offset ->
+                                        onDragStart(
+                                            Offset(
+                                                offset.x / size.width,
+                                                offset.y / size.height
+                                            )
                                         )
-                                    )
-                                    onDragEnd()
-                                },
-                            )
-                        }
-                        .pointerInput(Unit) {
-                            detectDragGestures(
-                                onDragStart = { offset ->
-                                    onDragStart(
-                                        Offset(
-                                            offset.x / size.width,
-                                            offset.y / size.height
+                                        onDragEnd()
+                                    },
+                                )
+                            }
+                            .pointerInput(Unit) {
+                                detectDragGestures(
+                                    onDragStart = { offset ->
+                                        onDragStart(
+                                            Offset(
+                                                offset.x / size.width,
+                                                offset.y / size.height
+                                            )
                                         )
-                                    )
-                                },
-                                onDrag = { change, _ ->
-                                    val normalizedPosition =
+                                    },
+                                    onDrag = { change, _ ->
+                                        val normalizedPosition =
+                                            Offset(
+                                                change.position.x / size.width,
+                                                change.position.y / size.height
+                                            )
+                                        onDrag(change, normalizedPosition)
+                                    },
+                                    onDragEnd = onDragEnd,
+                                )
+                            }
+                    ) {
+                        handwritingScreenUiState.strokes?.forEach { points ->
+                            if (points.size == 1) {
+                                drawPoints(
+                                    points = listOf(
                                         Offset(
-                                            change.position.x / size.width,
-                                            change.position.y / size.height
+                                            points.first().x * size.width,
+                                            points.first().y * size.height
                                         )
-                                    onDrag(change, normalizedPosition)
-                                },
-                                onDragEnd = onDragEnd,
-                            )
-                        }
-                ) {
-                    handwritingScreenUiState.strokes?.forEach { points ->
-                        if (points.size == 1) {
-                            drawPoints(
-                                points = listOf(
-                                    Offset(
+                                    ),
+                                    pointMode = PointMode.Points,
+                                    color = strokeColour,
+                                    strokeWidth = 8f,
+                                    cap = StrokeCap.Round,
+                                )
+                            } else {
+                                val path = Path().apply {
+                                    moveTo(
                                         points.first().x * size.width,
                                         points.first().y * size.height
                                     )
-                                ),
-                                pointMode = PointMode.Points,
-                                color = strokeColour,
-                                strokeWidth = 8f,
-                                cap = StrokeCap.Round,
-                            )
-                        } else {
-                            val path = Path().apply {
-                                moveTo(
-                                    points.first().x * size.width,
-                                    points.first().y * size.height
-                                )
-                                for (i in 1..<points.size) {
-                                    lineTo(points[i].x * size.width, points[i].y * size.height)
+                                    for (i in 1..<points.size) {
+                                        lineTo(points[i].x * size.width, points[i].y * size.height)
+                                    }
                                 }
-                            }
-                            drawPath(
-                                path = path,
-                                color = strokeColour,
-                                style = Stroke(
-                                    width = 8f,
-                                    cap = StrokeCap.Round,
-                                    join = StrokeJoin.Round
+                                drawPath(
+                                    path = path,
+                                    color = strokeColour,
+                                    style = Stroke(
+                                        width = 8f,
+                                        cap = StrokeCap.Round,
+                                        join = StrokeJoin.Round
+                                    )
                                 )
-                            )
+                            }
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .padding(dimensionResource(R.dimen.content_padding))
+                        .align(Alignment.TopStart)
+                ) {
+                    FilledIconButton(
+                        onClick = onRemoveAllStrokes,
+                        shape = IconButtonDefaults.extraSmallSquareShape,
+                        modifier = Modifier
+                            .size(IconButtonDefaults.extraSmallContainerSize())
+                    ) {
+                        Icon(Icons.Filled.Delete, contentDescription = "Remove all strokes")
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .padding(dimensionResource(R.dimen.content_padding))
+                        .align(Alignment.TopEnd)
+                ) {
+                    FilledIconButton(
+                        onClick = onRemoveLastStroke,
+                        shape = IconButtonDefaults.extraSmallSquareShape,
+                        modifier = Modifier
+                            .size(IconButtonDefaults.extraSmallContainerSize())
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.Undo,
+                            contentDescription = "Remove last stroke"
+                        )
+                    }
+                }
+            }
+
+            LazyRow(
+                state = listState,
+                contentPadding = PaddingValues(vertical = dimensionResource(R.dimen.content_padding)),
+                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing))
+            ) {
+                if (!handwritingScreenUiState.candidates.isNullOrEmpty()) {
+                    items(handwritingScreenUiState.candidates) { candidate ->
+                        Button(
+                            onClick = { onCandidateSelected(candidate) },
+                            shape = ButtonDefaults.shape
+                        ) {
+                            Text(text = candidate)
                         }
                     }
                 }
             }
 
-            Box(
+            Spacer(modifier = Modifier.weight(1f))
+
+            Button(
+                onClick = onDeleteLastCharacter,
                 modifier = Modifier
-                    .padding(dimensionResource(R.dimen.content_padding))
-                    .align(Alignment.TopStart)
+                    .fillMaxWidth(),
+                enabled = handwritingScreenUiState.searchText.isNotEmpty(),
+                shape = ButtonDefaults.shape,
+                colors = ButtonDefaults.filledTonalButtonColors(),
+                contentPadding = PaddingValues(dimensionResource(R.dimen.wide_button_padding)),
             ) {
-                FilledIconButton(
-                    onClick = onRemoveAllStrokes,
-                    shape = IconButtonDefaults.extraSmallSquareShape,
-                    modifier = Modifier
-                        .size(IconButtonDefaults.extraSmallContainerSize())
-                ) {
-                    Icon(Icons.Filled.Delete, contentDescription = "Remove all strokes")
-                }
+                Image(
+                    imageVector = Icons.AutoMirrored.Filled.Backspace,
+                    contentDescription = "Backspace",
+                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurfaceVariant),
+                )
             }
 
-            Box(
+            Button(
+                onClick = {
+                    onDismissRequest()
+                    onSearch(
+                        handwritingScreenUiState.searchText
+                    )
+                },
                 modifier = Modifier
-                    .padding(dimensionResource(R.dimen.content_padding))
-                    .align(Alignment.TopEnd)
+                    .fillMaxWidth(),
+                enabled = handwritingScreenUiState.searchText.isNotEmpty(),
+                shape = ButtonDefaults.shape,
+                colors = ButtonDefaults.filledTonalButtonColors(),
+                contentPadding = PaddingValues(dimensionResource(R.dimen.wide_button_padding)),
             ) {
-                FilledIconButton(
-                    onClick = onRemoveLastStroke,
-                    shape = IconButtonDefaults.extraSmallSquareShape,
-                    modifier = Modifier
-                        .size(IconButtonDefaults.extraSmallContainerSize())
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Remove last stroke")
+                AnimatedContent(
+                    targetState = "Search for: ${handwritingScreenUiState.searchText}",
+                    label = "Search button text",
+                ) { text ->
+                    Text(
+                        text = text,
+                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 1,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
                 }
-            }
-        }
-
-        LazyRow(
-            state = listState,
-            contentPadding = PaddingValues(vertical = dimensionResource(R.dimen.content_padding)),
-            horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing))
-        ) {
-            if (!handwritingScreenUiState.candidates.isNullOrEmpty()) {
-                items(handwritingScreenUiState.candidates) { candidate ->
-                    Button(
-                        onClick = { onCandidateSelected(candidate) },
-                        shape = ButtonDefaults.shape
-                    ) {
-                        Text(text = candidate)
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.weight(1f))
-
-        Button(
-            onClick = onDeleteLastCharacter,
-            modifier = Modifier
-                .fillMaxWidth(),
-            enabled = handwritingScreenUiState.searchText.isNotEmpty(),
-            shape = ButtonDefaults.shape,
-            colors = ButtonDefaults.filledTonalButtonColors(),
-            contentPadding = PaddingValues(dimensionResource(R.dimen.wide_button_padding)),
-        ) {
-            Image(
-                imageVector = Icons.AutoMirrored.Filled.Backspace,
-                contentDescription = "Backspace",
-                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurfaceVariant),
-            )
-        }
-
-        Button(
-            onClick = {
-                onDismissRequest()
-                onSearch(
-                    handwritingScreenUiState.searchText
-                )
-            },
-            modifier = Modifier
-                .fillMaxWidth(),
-            enabled = handwritingScreenUiState.searchText.isNotEmpty(),
-            shape = ButtonDefaults.shape,
-            colors = ButtonDefaults.filledTonalButtonColors(),
-            contentPadding = PaddingValues(dimensionResource(R.dimen.wide_button_padding)),
-        ) {
-            AnimatedContent(
-                targetState = "Search for: ${handwritingScreenUiState.searchText}",
-                label = "Search button text",
-            ) { text ->
-                Text(
-                    text = text,
-                    overflow = TextOverflow.Ellipsis,
-                    maxLines = 1,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
             }
         }
     }

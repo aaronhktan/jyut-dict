@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material.icons.filled.Code
@@ -58,142 +59,150 @@ fun AboutScreen(navController: NavController, modifier: Modifier = Modifier) {
         }
 
 
-        Column(
+        LazyColumn(
             verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing)),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Image(
-                    painter = painterResource(R.drawable.icon),
-                    contentDescription = "App icon",
-                    modifier = Modifier.width(150.dp)
-                )
-                Spacer(Modifier.size(16.dp))
-                Text(
-                    text = "Jyut Dictionary",
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.displaySmall,
-                )
-                Text(
-                    text = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                    color = MaterialTheme.colorScheme.secondary,
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Text(
-                    text = "A free, open-source, offline-first Cantonese dictionary.",
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelLarge,
-                )
+            item {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Image(
+                        painter = painterResource(R.drawable.icon),
+                        contentDescription = "App icon",
+                        modifier = Modifier.width(150.dp)
+                    )
+                    Spacer(Modifier.size(16.dp))
+                    Text(
+                        text = "Jyut Dictionary",
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.displaySmall,
+                    )
+                    Text(
+                        text = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                        color = MaterialTheme.colorScheme.secondary,
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Text(
+                        text = "A free, open-source, offline-first Cantonese dictionary.",
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
             }
 
-            Spacer(Modifier.size(4.dp))
+            item {
+                Spacer(Modifier.size(4.dp))
+            }
 
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-            ) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(dimensionResource(R.dimen.content_padding)),
+                        horizontalArrangement = Arrangement.spacedBy(
+                            dimensionResource(R.dimen.row_spacing),
+                        ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Spacer(Modifier.weight(1f))
+                        Image(
+                            painter = painterResource(R.drawable.personal_icon),
+                            contentDescription = "Developer icon",
+                            modifier = Modifier.width(75.dp)
+                        )
+                        Text(text = "Made with ❤︎ by Aaron Tan")
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+
+            item {
+                Spacer(Modifier.size(4.dp))
+            }
+
+            item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(dimensionResource(R.dimen.content_padding)),
-                    horizontalArrangement = Arrangement.spacedBy(
-                        dimensionResource(R.dimen.row_spacing),
-                    ),
-                    verticalAlignment = Alignment.CenterVertically
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing))
                 ) {
-                    Spacer(Modifier.weight(1f))
-                    Image(
-                        painter = painterResource(R.drawable.personal_icon),
-                        contentDescription = "Developer icon",
-                        modifier = Modifier.width(75.dp)
-                    )
-                    Text(text = "Made with ❤︎ by Aaron Tan")
-                    Spacer(Modifier.weight(1f))
-                }
-            }
-
-            Spacer(Modifier.size(4.dp))
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing))
-            ) {
-                val uriHandler = LocalUriHandler.current
-                Button(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    onClick = { uriHandler.openUri("https://jyutdictionary.com") },
-                    shape = ButtonDefaults.squareShape
-                ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing)),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                    val uriHandler = LocalUriHandler.current
+                    Button(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        onClick = { uriHandler.openUri("https://jyutdictionary.com") },
+                        shape = ButtonDefaults.squareShape
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Language,
-                            contentDescription = "Globe icon",
-                            tint = MaterialTheme.colorScheme.onPrimary
-                        )
-                        Text(
-                            text = "Visit website",
-                            textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing)),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Language,
+                                contentDescription = "Globe icon",
+                                tint = MaterialTheme.colorScheme.onPrimary
+                            )
+                            Text(
+                                text = "Visit website",
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                     }
-                }
-                Button(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    onClick = { uriHandler.openUri("https://github.com/aaronhktan/jyut-dict") },
-                    shape = ButtonDefaults.squareShape
-                ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing)),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                    Button(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        onClick = { uriHandler.openUri("https://github.com/aaronhktan/jyut-dict") },
+                        shape = ButtonDefaults.squareShape
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Code,
-                            contentDescription = "Code icon",
-                            tint = MaterialTheme.colorScheme.onPrimary
-                        )
-                        Text(
-                            text = "GitHub repo",
-                            textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing)),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Code,
+                                contentDescription = "Code icon",
+                                tint = MaterialTheme.colorScheme.onPrimary
+                            )
+                            Text(
+                                text = "GitHub repo",
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                     }
-                }
-                Button(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    onClick = { uriHandler.openUri("mailto:help@jyutdictionary.com") },
-                    shape = ButtonDefaults.squareShape
-                ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing)),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                    Button(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        onClick = { uriHandler.openUri("mailto:help@jyutdictionary.com") },
+                        shape = ButtonDefaults.squareShape
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.MailOutline,
-                            contentDescription = "Mail icon",
-                            tint = MaterialTheme.colorScheme.onPrimary
-                        )
-                        Text(
-                            text = "Say hi!",
-                            textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing)),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.MailOutline,
+                                contentDescription = "Mail icon",
+                                tint = MaterialTheme.colorScheme.onPrimary
+                            )
+                            Text(
+                                text = "Say hi!",
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                     }
                 }
             }
-
-            Spacer(Modifier.weight(1f))
         }
     }
 }
