@@ -1,11 +1,18 @@
 package com.aaronhktan.cantonesedictionary.ui.components
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
@@ -15,17 +22,24 @@ import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaf
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.rememberNavController
 import com.aaronhktan.cantonesedictionary.MainApplication
 import com.aaronhktan.cantonesedictionary.R
 import com.aaronhktan.cantonesedictionary.data.datastore.DictionaryRepository
+import com.aaronhktan.cantonesedictionary.logic.database.DatabaseManager
 import com.aaronhktan.cantonesedictionary.logic.utils.InputMethod
 import com.aaronhktan.cantonesedictionary.ui.components.entry.EntryDetailViewModel
 import com.aaronhktan.cantonesedictionary.ui.components.handwriting.HandwritingScreen
@@ -36,7 +50,9 @@ import com.aaronhktan.cantonesedictionary.ui.components.settings.SettingsScreen
 import com.aaronhktan.cantonesedictionary.ui.components.settings.SettingsScreenViewModel
 import com.aaronhktan.cantonesedictionary.ui.components.transcription.TranscriptionScreen
 import com.aaronhktan.cantonesedictionary.ui.components.transcription.TranscriptionScreenViewModel
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -74,6 +90,12 @@ fun HomeScreen(
     val settingsNavController = rememberNavController()
     val detailNavController = rememberNavController()
 
+    val databaseManager: Deferred<DatabaseManager> =
+        (application).container.databaseManager
+    var isDatabaseReady by remember(databaseManager) {
+        mutableStateOf(databaseManager.isCompleted && !databaseManager.isCancelled)
+    }
+
     LaunchedEffect(scaffoldNavigator.scaffoldValue) {
         val isDetailVisible =
             scaffoldNavigator.scaffoldValue[ListDetailPaneScaffoldRole.Detail] ==
@@ -81,6 +103,21 @@ fun HomeScreen(
         if (!isDetailVisible) {
             repository.selectEntry(null)
         }
+    }
+
+    LaunchedEffect(databaseManager) {
+        try {
+            databaseManager.await()
+            isDatabaseReady = true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            isDatabaseReady = false
+        }
+    }
+
+    if (!isDatabaseReady) {
+        PreparingDatabase()
     }
 
     if (settingsScreenUiState.sheetStateValue == SheetValue.Expanded) {
@@ -311,4 +348,26 @@ fun HomeScreen(
             }
         },
     )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PreparingDatabase(modifier: Modifier = Modifier) {
+    Dialog(
+        onDismissRequest = {},
+    ) {
+        Card(
+            modifier = modifier,
+            shape = CardDefaults.elevatedShape,
+        ) {
+            Row(
+                modifier = Modifier.padding(dimensionResource(R.dimen.content_padding)),
+                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LoadingIndicator()
+                Text("Preparing database for first launch...")
+            }
+        }
+    }
 }

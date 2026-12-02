@@ -77,7 +77,7 @@ fun AboutScreen(navController: NavController, modifier: Modifier = Modifier) {
                         style = MaterialTheme.typography.displaySmall,
                     )
                     Text(
-                        text = "Version ${BuildConfig.VERSION_CODE} (${BuildConfig.VERSION_NAME})",
+                        text = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                         color = MaterialTheme.colorScheme.secondary,
                         textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.labelLarge,

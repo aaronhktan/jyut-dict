@@ -370,7 +370,8 @@ private fun HandwritingValidatingModel(modifier: Modifier = Modifier) {
         ) {
             Row(
                 modifier = Modifier.padding(dimensionResource(R.dimen.content_padding)),
-                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing))
+                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 LoadingIndicator()
                 Text("Preparing handwriting model...")
@@ -391,7 +392,8 @@ private fun HandwritingDownloadingModel(modifier: Modifier = Modifier) {
         ) {
             Row(
                 modifier = Modifier.padding(dimensionResource(R.dimen.content_padding)),
-                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing))
+                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 LoadingIndicator()
                 Text("Downloading handwriting model...")

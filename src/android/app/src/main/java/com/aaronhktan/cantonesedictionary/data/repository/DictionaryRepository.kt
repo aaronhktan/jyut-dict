@@ -48,9 +48,12 @@ class DictionaryRepository(private val _context: Context) {
                 return
             }
             if ((_tts.voice.locale.toString() == "zho_HKG" && locale.toString() == "zh_TW")
-                || (_tts.voice.locale.toString() == "zho_TWN" && locale.toString() == "zh_HK")
+                || (listOf(
+                    "zho_TWN",
+                    "zh_CN"
+                ).contains(_tts.voice.locale.toString()) && locale.toString() == "zh_HK")
             ) {
-                // Resolved to the wrong version of Chinese! (Mostly happens on Samsung devices)
+                // Resolved to the wrong version of Chinese! (Mostly happens on Samsung, Xiaomi devices)
                 _ttsError.value = TextToSpeech.LANG_NOT_SUPPORTED
                 return
             }
