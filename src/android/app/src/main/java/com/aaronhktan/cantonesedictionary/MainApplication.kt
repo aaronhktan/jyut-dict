@@ -2,7 +2,6 @@ package com.aaronhktan.cantonesedictionary
 
 import android.app.Application
 import android.content.Context
-import androidx.lifecycle.viewModelScope
 import com.aaronhktan.cantonesedictionary.data.datastore.DictionaryRepository
 import com.aaronhktan.cantonesedictionary.logic.database.DatabaseManager
 import kotlinx.coroutines.CoroutineScope

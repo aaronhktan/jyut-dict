@@ -134,6 +134,12 @@ fun HandwritingScreen(
     ) {
         HandwritingDownloadingModel()
     }
+
+    AnimatedVisibility(
+        handwritingScreenUiState.validatingModel
+    ) {
+        HandwritingValidatingModel()
+    }
 }
 
 @Composable
@@ -347,6 +353,27 @@ private fun HandwritingScreenContent(
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun HandwritingValidatingModel(modifier: Modifier = Modifier) {
+    Dialog(
+        onDismissRequest = {},
+    ) {
+        Card(
+            modifier = modifier,
+            shape = CardDefaults.elevatedShape,
+        ) {
+            Row(
+                modifier = Modifier.padding(dimensionResource(R.dimen.content_padding)),
+                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing))
+            ) {
+                LoadingIndicator()
+                Text("Preparing handwriting model...")
             }
         }
     }

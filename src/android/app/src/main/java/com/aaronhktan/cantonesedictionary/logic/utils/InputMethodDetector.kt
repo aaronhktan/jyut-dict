@@ -1118,8 +1118,6 @@ val traditionalChineseCharacters: Set<Char> = setOf(
     '\u9F9C', '\u9FAD', '\u9FAF',
 )
 
-val hanRegex = Regex("\\p{IsHan}")
-
 enum class InputMethod(val idx: Int) {
     SIMPLIFIED(0),
     TRADITIONAL(1),
@@ -1195,7 +1193,10 @@ class InputMethodDetector {
     }
 
     fun hasHanCharacters(text: String): Boolean {
-        return hanRegex.containsMatchIn(text)
+        return text.any { character ->
+            Character.UnicodeScript.of(character.code) ==
+                    Character.UnicodeScript.HAN
+        }
     }
 
     suspend fun hasJyutping(text: String, unsafeFuzzyJyutping: Boolean): InputMethod? =

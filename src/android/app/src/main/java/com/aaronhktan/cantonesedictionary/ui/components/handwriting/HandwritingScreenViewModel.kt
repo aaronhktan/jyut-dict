@@ -8,7 +8,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.mlkit.common.MlKitException
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.common.model.RemoteModelManager
 import com.google.mlkit.vision.digitalink.common.RecognitionResult
@@ -35,6 +34,9 @@ class HandwritingScreenViewModel(application: Application) : AndroidViewModel(ap
     @OptIn(ExperimentalMaterial3Api::class)
     val sheetState = _sheetStateValue.asStateFlow()
 
+    private var _validatingModel = MutableStateFlow(false)
+    var validatingModel = _validatingModel.asStateFlow()
+
     private var _downloadingModel = MutableStateFlow(false)
     var downloadingModel = _downloadingModel.asStateFlow()
 
@@ -48,7 +50,7 @@ class HandwritingScreenViewModel(application: Application) : AndroidViewModel(ap
     private var _inkBuilder = Ink.builder()
     private lateinit var _strokeBuilder: Ink.Stroke.Builder
     private var _modelIdentifier: DigitalInkRecognitionModelIdentifier? = null
-    private var _model: DigitalInkRecognitionModel
+    private lateinit var _model: DigitalInkRecognitionModel
     private lateinit var _recognizer: DigitalInkRecognizer
 
     private var _candidates: MutableStateFlow<List<String>> = MutableStateFlow(listOf())
@@ -65,34 +67,50 @@ class HandwritingScreenViewModel(application: Application) : AndroidViewModel(ap
         initializeUiState()
 
         try {
-            _modelIdentifier = DigitalInkRecognitionModelIdentifier.fromLanguageTag("zh-HK")
-        } catch (e: MlKitException) {
-            Log.e(LOG_TAG, "Failed to create model identifier, error: ${e.message}")
-        }
-        if (_modelIdentifier == null) {
-            Log.e(LOG_TAG, "No model was found!")
-        }
+            val modelIdentifier =
+                DigitalInkRecognitionModelIdentifier.fromLanguageTag("zh-HK")
+                    ?: throw IllegalStateException(
+                        "No Digital Ink model identifier for zh-HK"
+                    )
 
-        _model = DigitalInkRecognitionModel.builder(_modelIdentifier!!).build()
-        val remoteModelManager = RemoteModelManager.getInstance()
+            _modelIdentifier = modelIdentifier
 
-        viewModelScope.launch {
-            val modelDownloaded = remoteModelManager.isModelDownloaded(_model).await()
-            if (!modelDownloaded) {
-                _downloadingModel.value = true
-                remoteModelManager.download(_model, DownloadConditions.Builder().build())
-                    .addOnSuccessListener {
-                        Log.i(LOG_TAG, "Model downloaded")
-                        _downloadingModel.value = false
-                    }
-                    .addOnFailureListener { e: Exception ->
-                        Log.e(LOG_TAG, "Error while downloading a model: $e")
-                        _downloadingModel.value = false
-                        _handwritingError.value = "Failed to download handwriting model!"
-                    }
+            val model = DigitalInkRecognitionModel.builder(modelIdentifier).build()
+            _model = model
+
+            val remoteModelManager: RemoteModelManager? =
+                RemoteModelManager.getInstance()
+            if (remoteModelManager == null) {
+                throw IllegalStateException("remoteModelManager is null")
             }
-            _recognizer =
-                DigitalInkRecognition.getClient(DigitalInkRecognizerOptions.builder(_model).build())
+
+            viewModelScope.launch {
+                _validatingModel.value = true
+                val modelDownloaded = remoteModelManager.isModelDownloaded(_model).await()
+                _validatingModel.value = false
+                if (!modelDownloaded) {
+                    _downloadingModel.value = true
+                    remoteModelManager.download(_model, DownloadConditions.Builder().build())
+                        .addOnSuccessListener {
+                            Log.i(LOG_TAG, "Model downloaded")
+                            _downloadingModel.value = false
+                        }
+                        .addOnFailureListener { e: Exception ->
+                            Log.e(LOG_TAG, "Error while downloading a model: $e")
+                            _downloadingModel.value = false
+                            _handwritingError.value = "Failed to download handwriting model!"
+                        }
+                }
+                _recognizer =
+                    DigitalInkRecognition.getClient(
+                        DigitalInkRecognizerOptions.builder(_model).build()
+                    )
+            }
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Failed to initialize handwriting recognition", e)
+            _downloadingModel.value = false
+            _handwritingError.value =
+                "Failed to initialize handwriting recognition: ${e.message}"
         }
     }
 
@@ -110,6 +128,17 @@ class HandwritingScreenViewModel(application: Application) : AndroidViewModel(ap
         }
 
         viewModelScope.launch {
+            validatingModel
+                .collect { value ->
+                    _uiState.update {
+                        it.copy(
+                            validatingModel = value
+                        )
+                    }
+                }
+        }
+
+        viewModelScope.launch {
             downloadingModel
                 .collect { value ->
                     _uiState.update {
@@ -121,7 +150,7 @@ class HandwritingScreenViewModel(application: Application) : AndroidViewModel(ap
         }
 
         viewModelScope.launch {
-           handwritingError
+            handwritingError
                 .collect { value ->
                     _uiState.update {
                         it.copy(

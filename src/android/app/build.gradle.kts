@@ -8,6 +8,17 @@ plugins {
 }
 
 android {
+    signingConfigs {
+        create("release") {
+            storeFile = file(
+                providers.gradleProperty("KEYSTORE_FILE").get()
+            )
+            storePassword = providers.gradleProperty("KEYSTORE_PASSWORD").get()
+            keyAlias = providers.gradleProperty("KEY_ALIAS").get()
+            keyPassword = providers.gradleProperty("KEY_PASSWORD").get()
+        }
+    }
+
     namespace = "com.aaronhktan.cantonesedictionary"
     compileSdk {
         version = release(37) {
@@ -19,8 +30,8 @@ android {
         applicationId = "com.aaronhktan.cantonesedictionary"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.26.1201"
+        versionCode = 4
+        versionName = "1.26.1202"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild {
@@ -48,10 +59,13 @@ android {
 
     buildTypes {
         release {
-            optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
-            }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("release")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
     compileOptions {
