@@ -1,5 +1,5 @@
 [versions]
-agp = "9.5.2"
+agp = "9.5.3"
 colorpickerCompose = "1.3.0"
 coreKtx = "1.19.1"
 coreSplashscreen = "1.2.0"
