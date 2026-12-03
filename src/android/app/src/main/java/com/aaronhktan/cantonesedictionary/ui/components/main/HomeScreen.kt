@@ -2,6 +2,7 @@ package com.aaronhktan.cantonesedictionary.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
@@ -38,7 +39,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.rememberNavController
 import com.aaronhktan.cantonesedictionary.MainApplication
 import com.aaronhktan.cantonesedictionary.R
-import com.aaronhktan.cantonesedictionary.data.datastore.DictionaryRepository
+import com.aaronhktan.cantonesedictionary.data.repository.DictionaryRepository
 import com.aaronhktan.cantonesedictionary.logic.database.DatabaseManager
 import com.aaronhktan.cantonesedictionary.logic.utils.InputMethod
 import com.aaronhktan.cantonesedictionary.ui.components.entry.EntryDetailViewModel
@@ -356,17 +357,18 @@ private fun PreparingDatabase(modifier: Modifier = Modifier) {
     Dialog(
         onDismissRequest = {},
     ) {
-        Card(
-            modifier = modifier,
-            shape = CardDefaults.elevatedShape,
-        ) {
-            Row(
-                modifier = Modifier.padding(dimensionResource(R.dimen.content_padding)),
-                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
-                verticalAlignment = Alignment.CenterVertically,
+        Box(modifier = modifier.padding(horizontal = dimensionResource(R.dimen.content_padding))) {
+            Card(
+                shape = CardDefaults.elevatedShape,
             ) {
-                LoadingIndicator()
-                Text("Preparing database for first launch...")
+                Row(
+                    modifier = Modifier.padding(dimensionResource(R.dimen.content_padding)),
+                    horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LoadingIndicator()
+                    Text("Preparing database for first launch...")
+                }
             }
         }
     }

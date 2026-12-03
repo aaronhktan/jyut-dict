@@ -9,14 +9,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.aaronhktan.cantonesedictionary.MainApplication
-import com.aaronhktan.cantonesedictionary.data.datastore.DictionaryRepository
+import com.aaronhktan.cantonesedictionary.data.repository.DictionaryRepository
 import com.aaronhktan.cantonesedictionary.logic.database.DatabaseManager
-import com.aaronhktan.cantonesedictionary.logic.entry.CantoneseOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.Entry
-import com.aaronhktan.cantonesedictionary.logic.entry.EntryCharactersOptions
-import com.aaronhktan.cantonesedictionary.logic.entry.EntryColourPhoneticType
-import com.aaronhktan.cantonesedictionary.logic.entry.EntryPhoneticOptions
-import com.aaronhktan.cantonesedictionary.logic.entry.MandarinOptions
 import com.aaronhktan.cantonesedictionary.logic.search.SQLSearch
 import com.aaronhktan.cantonesedictionary.logic.utils.InputMethod
 import com.aaronhktan.cantonesedictionary.logic.utils.InputMethodDetector
@@ -28,18 +23,15 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.collections.listOf
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val LOG_TAG = "SearchScreenViewModel"

@@ -1,12 +1,17 @@
 package com.aaronhktan.cantonesedictionary.ui.components.transcription
 
 import android.app.Application
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionListener
+import android.speech.RecognitionService
 import android.speech.RecognizerIntent
 import android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH
 import android.speech.SpeechRecognizer
+import android.util.Log
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetValue
 import androidx.lifecycle.AndroidViewModel
@@ -22,6 +27,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
+private const val LOG_TAG = "TranscriptionScreenViewModel"
 private val window = 100.milliseconds
 
 class TranscriptionScreenViewModel(application: Application) : AndroidViewModel(application) {
@@ -133,7 +139,7 @@ class TranscriptionScreenViewModel(application: Application) : AndroidViewModel(
         _sheetStateValue.value = SheetValue.Hidden
     }
 
-    private fun listenerForSession(id: Int) = object: RecognitionListener {
+    private fun listenerForSession(id: Int) = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {
             if (id != _sessionId) {
                 return
@@ -193,6 +199,26 @@ class TranscriptionScreenViewModel(application: Application) : AndroidViewModel(
         override fun onEvent(eventType: Int, params: Bundle?) {}
     }
 
+    private fun googleRecognitionComponent(): ComponentName? {
+        val googlePackage = "com.google.android.googlequicksearchbox"
+        val serviceIntent = Intent(RecognitionService.SERVICE_INTERFACE).apply {
+            setPackage(googlePackage)
+        }
+
+        val services = getApplication<Application>().packageManager.queryIntentServices(
+            serviceIntent,
+            PackageManager.MATCH_DEFAULT_ONLY
+        )
+
+        for (info in services) {
+            if (info.serviceInfo.name == "com.google.android.voicesearch.serviceapi.GoogleRecognitionService") {
+                return ComponentName(info.serviceInfo.packageName, info.serviceInfo.name)
+            }
+        }
+
+        return null
+    }
+
     fun transcribe(locale: Locale) {
         stopTranscription()
 
@@ -213,9 +239,26 @@ class TranscriptionScreenViewModel(application: Application) : AndroidViewModel(
             }
 
             val sessionId = ++_sessionId
-            _speechRecognizer = SpeechRecognizer.createSpeechRecognizer(getApplication())
-            _speechRecognizer?.setRecognitionListener(listenerForSession(sessionId))
-            _speechRecognizer?.startListening(intent)
+            Log.d(LOG_TAG, "Querying for Google speech recognition service")
+            val googleRecognizer = googleRecognitionComponent()
+            if (googleRecognizer != null) {
+                Log.d(LOG_TAG, "Got Google speech recognition service")
+                _speechRecognizer = SpeechRecognizer.createSpeechRecognizer(
+                    getApplication(),
+                    googleRecognizer
+                )
+                Log.d(LOG_TAG, "Created speech recognizer")
+                _speechRecognizer?.setRecognitionListener(listenerForSession(sessionId))
+                _speechRecognizer?.startListening(intent)
+                Log.d(LOG_TAG, "Started transcription")
+            } else {
+                Log.e(LOG_TAG, "Couldn't locate Google speech recognition service")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    _speechRecognizerError.value = SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT
+                } else {
+                    _speechRecognizerError.value = 14
+                }
+            }
         }
     }
 
@@ -225,7 +268,7 @@ class TranscriptionScreenViewModel(application: Application) : AndroidViewModel(
         _speechRecognizer?.destroy()
         _speechRecognizer = null
     }
-    
+
     @OptIn(ExperimentalMaterial3Api::class)
     fun setSpeechLocale(locale: Locale) {
         _uiState.update {

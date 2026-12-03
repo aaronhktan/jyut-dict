@@ -484,6 +484,7 @@ private fun SearchResults(
                 .align(Alignment.BottomCenter)
                 .imePadding()
                 .padding(bottom = dimensionResource(R.dimen.content_padding))
+                .padding(horizontal = dimensionResource(R.dimen.content_padding))
                 .onSizeChanged {
                     buttonHeight = it.height
                 }

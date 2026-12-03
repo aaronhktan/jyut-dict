@@ -3,6 +3,7 @@ package com.aaronhktan.cantonesedictionary.ui.components.transcription
 import android.Manifest
 import android.content.ClipData
 import android.content.pm.PackageManager
+import android.os.Build
 import android.speech.SpeechRecognizer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -77,6 +78,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -138,10 +140,12 @@ fun TranscriptionScreen(
                 ) == PackageManager.PERMISSION_GRANTED
             )
         }
+        var audioPermissionRequested by remember { mutableStateOf(false) }
 
         val permissionLauncher = rememberLauncherForActivityResult(
             contract = ActivityResultContracts.RequestPermission()
         ) { isGranted ->
+            audioPermissionRequested = true
             hasAudioPermission = isGranted
         }
 
@@ -150,12 +154,16 @@ fun TranscriptionScreen(
                 permissionLauncher.launch(
                     Manifest.permission.RECORD_AUDIO
                 )
+            } else {
+                audioPermissionRequested = true
             }
         }
 
         TranscriptionScreenContent(
             transcriptionScreenUiState,
             transcriptionLanguageSelectorExpanded,
+            audioPermissionRequested,
+            hasAudioPermission,
             onDismissRequest,
             onTranscriptionStart,
             onTranscriptionLanguageSelectorToggled = { value ->
@@ -170,28 +178,42 @@ fun TranscriptionScreen(
         )
     }
 
+    val speechErrors = mutableSetOf(
+        SpeechRecognizer.ERROR_NETWORK,
+        SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+        SpeechRecognizer.ERROR_AUDIO,
+        SpeechRecognizer.ERROR_SERVER,
+        SpeechRecognizer.ERROR_CLIENT,
+        SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
+        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS,
+    )
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        speechErrors.addAll(
+            listOf(
+                SpeechRecognizer.ERROR_SERVER_DISCONNECTED,
+                SpeechRecognizer.ERROR_TOO_MANY_REQUESTS,
+                SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
+                SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE,
+            )
+        )
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        speechErrors.add(SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT)
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        speechErrors.add(SpeechRecognizer.ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS)
+    }
+
     AnimatedVisibility(
         transcriptionScreenUiState.speechRecognizerError != null &&
-                setOf(
-                    SpeechRecognizer.ERROR_NETWORK,
-                    SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
-                    SpeechRecognizer.ERROR_AUDIO,
-                    SpeechRecognizer.ERROR_SERVER,
-                    SpeechRecognizer.ERROR_SERVER_DISCONNECTED,
-                    SpeechRecognizer.ERROR_TOO_MANY_REQUESTS,
-                    SpeechRecognizer.ERROR_CLIENT,
-                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS,
-                    SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT,
-                    SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
-                    SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE,
-                    SpeechRecognizer.ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS
-                ).contains(transcriptionScreenUiState.speechRecognizerError)
+                speechErrors.contains(transcriptionScreenUiState.speechRecognizerError)
     ) {
-        TranscriptionError(
-            transcriptionScreenUiState.speechRecognizerError,
-            onDismissRequest = onDismissRequest
-        )
+        Box(modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.content_padding))) {
+            TranscriptionError(
+                transcriptionScreenUiState.speechRecognizerError,
+                onDismissRequest = onDismissRequest
+            )
+        }
     }
 }
 
@@ -199,6 +221,8 @@ fun TranscriptionScreen(
 private fun TranscriptionScreenContent(
     transcriptionScreenUiState: TranscriptionScreenUiState,
     transcriptionLanguageSelectorExpanded: Boolean,
+    audioPermissionRequested: Boolean,
+    hasAudioPermission: Boolean,
     onDismissRequest: () -> Unit,
     onTranscriptionStart: (Locale) -> Unit,
     onTranscriptionLanguageSelectorToggled: (Boolean) -> Unit,
@@ -213,15 +237,15 @@ private fun TranscriptionScreenContent(
 
     val circleSize = (transcriptionScreenUiState.micDB + 2 / 15f).coerceIn(0f, 1f)
     val scale by animateFloatAsState(
-        targetValue = circleSize + 1,
+        targetValue = circleSize + 0.75f,
         animationSpec = tween(
             durationMillis = 100,
             easing = EaseOut
         ),
     )
 
-    LaunchedEffect(Unit) {
-        if (transcriptionScreenUiState.isTranscribing || seen) {
+    LaunchedEffect(hasAudioPermission, audioPermissionRequested) {
+        if (!audioPermissionRequested || transcriptionScreenUiState.isTranscribing || seen) {
             return@LaunchedEffect
         }
         seen = true
@@ -478,6 +502,8 @@ private fun TranscriptionError(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val uriHandler = LocalUriHandler.current
+
     val text = when (error) {
         SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> {
             "Speech Recognizer couldn't establish a network connection."
@@ -511,6 +537,10 @@ private fun TranscriptionError(
             "Speech Recognizer cannot get the recognition model."
         }
 
+        SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT, 14 -> {
+            "Google Speech Recognizer couldn't be located on your device. Please verify that you have the Google app installed."
+        }
+
         else -> {
             ""
         }
@@ -520,6 +550,13 @@ private fun TranscriptionError(
         onDismissRequest = onDismissRequest,
         confirmButton = { TextButton(onClick = onDismissRequest) { Text("OK") } },
         modifier = modifier,
+        dismissButton = {
+            if (error == 14 || error == SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT) {
+                TextButton(onClick = {
+                    uriHandler.openUri("https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox")
+                }) { Text("Open Google Play") }
+            }
+        },
         icon = {
             Icon(
                 Icons.Filled.ErrorOutline,
@@ -540,6 +577,8 @@ fun TranscriptionContentPreview() {
         TranscriptionScreenContent(
             TranscriptionScreenUiState(),
             transcriptionLanguageSelectorExpanded = false,
+            audioPermissionRequested = false,
+            hasAudioPermission = false,
             onDismissRequest = {},
             onTranscriptionStart = {},
             onTranscriptionLanguageSelectorToggled = {},

@@ -72,7 +72,6 @@ class HandwritingScreenViewModel(application: Application) : AndroidViewModel(ap
                     ?: throw IllegalStateException(
                         "No Digital Ink model identifier for zh-HK"
                     )
-
             _modelIdentifier = modelIdentifier
 
             val model = DigitalInkRecognitionModel.builder(modelIdentifier).build()

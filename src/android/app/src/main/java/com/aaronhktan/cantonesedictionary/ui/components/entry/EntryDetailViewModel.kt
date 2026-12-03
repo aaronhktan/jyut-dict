@@ -2,15 +2,11 @@ package com.aaronhktan.cantonesedictionary.ui.components.entry
 
 import android.app.Application
 import android.speech.tts.TextToSpeech
-import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.aaronhktan.cantonesedictionary.MainApplication
-import com.aaronhktan.cantonesedictionary.data.datastore.DictionaryRepository
+import com.aaronhktan.cantonesedictionary.data.repository.DictionaryRepository
 import com.aaronhktan.cantonesedictionary.logic.database.DatabaseManager
-import com.aaronhktan.cantonesedictionary.logic.entry.Entry
-import com.aaronhktan.cantonesedictionary.logic.entry.EntryCharactersOptions
-import com.aaronhktan.cantonesedictionary.logic.entry.EntryColourPhoneticType
 import com.aaronhktan.cantonesedictionary.logic.example.Example
 import com.aaronhktan.cantonesedictionary.logic.search.SQLSearch
 import kotlinx.coroutines.Deferred
@@ -19,17 +15,12 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.yield
-import java.util.Locale
-import kotlin.collections.listOf
 import kotlin.collections.mutableListOf
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -240,6 +231,10 @@ class EntryDetailViewModel(application: Application) : AndroidViewModel(applicat
                             "Language is not supported!"
                         }
 
+                        TextToSpeech.ERROR_SERVICE -> {
+                            "Text-to-speech engine failed to init. Please verify that you have Google Speech Recognition and Synthesis installed."
+                        }
+
                         else -> {
                             "An unknown error occurred."
                         }
@@ -247,6 +242,7 @@ class EntryDetailViewModel(application: Application) : AndroidViewModel(applicat
 
                     _uiState.update {
                         it.copy(
+                            ttsError = value,
                             ttsFailure = error
                         )
                     }

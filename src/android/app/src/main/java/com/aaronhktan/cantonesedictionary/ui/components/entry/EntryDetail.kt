@@ -1,6 +1,7 @@
 package com.aaronhktan.cantonesedictionary.ui.components.entry
 
 import android.content.ClipData
+import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -44,6 +45,7 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
@@ -211,10 +213,13 @@ fun EntryDetail(
         entryDetailUiState.ttsFailure != null
     ) {
         if (entryDetailUiState.ttsFailure != null) {
-            PronunciationError(
-                error = entryDetailUiState.ttsFailure,
-                onDismissRequest = onSpeakErrorDismissed,
-            )
+            Box(modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.content_padding))) {
+                PronunciationError(
+                    error = entryDetailUiState.ttsError!!,
+                    failureString = entryDetailUiState.ttsFailure,
+                    onDismissRequest = onSpeakErrorDismissed,
+                )
+            }
         }
     }
 }
@@ -239,6 +244,7 @@ fun CantonesePronunciationView(
         if (options.isNotEmpty()) {
             FilledIconButton(
                 onClick = {
+                    // Weirdly, it seems like passing Jyutping only sometimes works for TTS on Android...
                     val romanization = entry.getPhonetic(
                         EntryPhoneticOptions.ONLY_CANTONESE,
                         CantoneseOptions.RAW_JYUTPING,
@@ -251,7 +257,7 @@ fun CantonesePronunciationView(
                         jyutpingToneColours = Defaults.jyutpingToneColours,
                         pinyinToneColours = Defaults.pinyinToneColours
                     ).toString()
-                    onSpeak(romanization, characters, Locale.forLanguageTag("zh-HK"))
+                    onSpeak(romanization, characters, Locale.forLanguageTag("yue-HK"))
                 },
                 shape = IconButtonDefaults.extraSmallSquareShape,
                 modifier = Modifier
@@ -375,7 +381,7 @@ fun MandarinPronunciationView(
             FilledIconButton(
                 onClick = {
                     // Weirdly, it seems like passing Pinyin doesn't work for TTS on Android...
-                    var romanization = entry.getPhonetic(
+                    val romanization = entry.getPhonetic(
                         EntryPhoneticOptions.ONLY_MANDARIN,
                         CantoneseOptions.RAW_JYUTPING,
                         MandarinOptions.RAW_PINYIN_WITH_V
@@ -515,14 +521,24 @@ fun MandarinPronunciationView(
 
 @Composable
 private fun PronunciationError(
-    error: String,
+    error: Int,
+    failureString: String,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val uriHandler = LocalUriHandler.current
+
     AlertDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = { TextButton(onClick = onDismissRequest) { Text("OK") } },
         modifier = modifier,
+        dismissButton = {
+            if (error == TextToSpeech.ERROR_SERVICE) {
+                TextButton(onClick = {
+                    uriHandler.openUri("https://play.google.com/store/apps/details?id=com.google.android.tts")
+                }) { Text("Open Google Play") }
+            }
+        },
         icon = {
             Icon(
                 Icons.Filled.ErrorOutline,
@@ -531,7 +547,7 @@ private fun PronunciationError(
             )
         },
         title = { Text(text = "Text to speech failed!") },
-        text = { Text(text = error) },
+        text = { Text(text = failureString) },
     )
 }
 

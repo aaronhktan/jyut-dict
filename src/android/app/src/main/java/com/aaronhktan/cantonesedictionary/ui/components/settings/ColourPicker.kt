@@ -1,6 +1,7 @@
 package com.aaronhktan.cantonesedictionary.ui.components.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,7 +52,9 @@ fun ColourPickerDialog(
     Dialog(
         onDismissRequest = onDismissRequest,
     ) {
-        ColourPickerContent(controller, initialColor, onDismissRequest, onFinish, modifier)
+        Box(modifier = modifier.padding(horizontal = dimensionResource(R.dimen.content_padding))) {
+            ColourPickerContent(controller, initialColor, onDismissRequest, onFinish)
+        }
     }
 }
 

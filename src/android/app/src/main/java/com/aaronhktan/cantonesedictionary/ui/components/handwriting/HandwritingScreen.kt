@@ -122,10 +122,12 @@ fun HandwritingScreen(
         handwritingScreenUiState.handwritingError != null
     ) {
         if (handwritingScreenUiState.handwritingError != null) {
-            HandwritingError(
-                handwritingScreenUiState.handwritingError,
-                onDismissRequest = onDismissRequest
-            )
+            Box(modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.content_padding))) {
+                HandwritingError(
+                    handwritingScreenUiState.handwritingError,
+                    onDismissRequest = onDismissRequest
+                )
+            }
         }
     }
 
@@ -364,17 +366,18 @@ private fun HandwritingValidatingModel(modifier: Modifier = Modifier) {
     Dialog(
         onDismissRequest = {},
     ) {
-        Card(
-            modifier = modifier,
-            shape = CardDefaults.elevatedShape,
-        ) {
-            Row(
-                modifier = Modifier.padding(dimensionResource(R.dimen.content_padding)),
-                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
-                verticalAlignment = Alignment.CenterVertically,
+        Box(modifier = modifier.padding(horizontal = dimensionResource(R.dimen.content_padding))) {
+            Card(
+                shape = CardDefaults.elevatedShape,
             ) {
-                LoadingIndicator()
-                Text("Preparing handwriting model...")
+                Row(
+                    modifier = Modifier.padding(dimensionResource(R.dimen.content_padding)),
+                    horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LoadingIndicator()
+                    Text("Preparing handwriting model...")
+                }
             }
         }
     }
@@ -386,17 +389,18 @@ private fun HandwritingDownloadingModel(modifier: Modifier = Modifier) {
     Dialog(
         onDismissRequest = {},
     ) {
-        Card(
-            modifier = modifier,
-            shape = CardDefaults.elevatedShape,
-        ) {
-            Row(
-                modifier = Modifier.padding(dimensionResource(R.dimen.content_padding)),
-                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
-                verticalAlignment = Alignment.CenterVertically,
+        Box(modifier = modifier.padding(horizontal = dimensionResource(R.dimen.content_padding))) {
+            Card(
+                shape = CardDefaults.elevatedShape,
             ) {
-                LoadingIndicator()
-                Text("Downloading handwriting model...")
+                Row(
+                    modifier = Modifier.padding(dimensionResource(R.dimen.content_padding)),
+                    horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LoadingIndicator()
+                    Text("Downloading handwriting model...")
+                }
             }
         }
     }

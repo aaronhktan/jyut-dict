@@ -1,16 +1,12 @@
-package com.aaronhktan.cantonesedictionary.data.datastore
+package com.aaronhktan.cantonesedictionary.data.repository
 
 import android.content.Context
-import android.content.Intent
-import android.os.Bundle
-import android.speech.RecognitionListener
-import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.util.Log
 import androidx.compose.ui.graphics.Color
 import androidx.datastore.core.CorruptionException
-import androidx.datastore.dataStore
-import androidx.datastore.preferences.core.emptyPreferences
+import com.aaronhktan.cantonesedictionary.data.datastore.Settings
+import com.aaronhktan.cantonesedictionary.data.datastore.dataStore
 import com.aaronhktan.cantonesedictionary.logic.entry.CantoneseOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.Entry
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryCharactersOptions
@@ -25,6 +21,8 @@ import kotlinx.coroutines.flow.map
 import java.util.EnumSet
 import java.util.Locale
 
+private const val LOG_TAG = "DictionaryRepository"
+
 class DictionaryRepository(private val _context: Context) {
     private val _selectedEntryID = MutableStateFlow<Int?>(null)
     val selectedEntryId = _selectedEntryID.asStateFlow()
@@ -33,9 +31,13 @@ class DictionaryRepository(private val _context: Context) {
     val ttsReady = _ttsReady.asStateFlow()
     private var _ttsError = MutableStateFlow<Int?>(null)
     val ttsError = _ttsError.asStateFlow()
-    private val _tts = TextToSpeech(_context) { status ->
-        _ttsReady.value = status == TextToSpeech.SUCCESS
-    }
+    private val _tts = TextToSpeech(
+        _context,
+        { status ->
+            _ttsReady.value = status == TextToSpeech.SUCCESS
+        },
+        "com.google.android.tts"
+    )
 
     fun speak(romanization: String, characters: String, locale: Locale) {
         if (_ttsReady.value != null && _ttsReady.value == true) {
@@ -44,33 +46,15 @@ class DictionaryRepository(private val _context: Context) {
                     languageStatus
                 )
             ) {
+                Log.e(LOG_TAG, "Couldn't load language for locale $locale")
                 _ttsError.value = languageStatus
                 return
             }
-            if ((_tts.voice.locale.toString() == "zho_HKG" && locale.toString() == "zh_TW")
-                || (listOf(
-                    "zho_TWN",
-                    "zh_CN"
-                ).contains(_tts.voice.locale.toString()) && locale.toString() == "zh_HK")
-            ) {
-                // Resolved to the wrong version of Chinese! (Mostly happens on Samsung, Xiaomi devices)
-                _ttsError.value = TextToSpeech.LANG_NOT_SUPPORTED
-                return
-            }
 
-            var text = romanization
-            if (romanization.isEmpty() || setOf(
-                    "zho_HKG",
-                    "zho_TWN",
-                    "zh_CN",
-                    "zh_TW",
-                ).contains(_tts.voice.locale.toString())
-            ) {
-                // zho_HKG is returned by Samsung's text-to-speech engine, which doesn't support Jyutping
-                // zh_CN and zh_TW are returned by Google's Chinese TTS, which seems to not support Pinyin
-                text = characters
-            }
-            _tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, text)
+            Log.i(LOG_TAG, "Speaking $characters in locale $locale")
+            _tts.speak(characters, TextToSpeech.QUEUE_FLUSH, null, characters)
+        } else {
+            _ttsError.value = TextToSpeech.ERROR_SERVICE
         }
     }
 

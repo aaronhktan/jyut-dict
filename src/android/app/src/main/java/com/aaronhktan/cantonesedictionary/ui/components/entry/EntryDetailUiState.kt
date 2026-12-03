@@ -33,5 +33,6 @@ data class EntryDetailUiState(
 
     val copyMenuVisible: Boolean = false,
 
+    val ttsError: Int? = null,
     val ttsFailure: String? = null,
 )
