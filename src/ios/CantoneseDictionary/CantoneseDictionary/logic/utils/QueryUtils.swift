@@ -44,7 +44,8 @@ nonisolated func prepareJyutpingBindValues(
   var correctedTerm = jyutping
   if !searchExactMatch && useFuzzyJyutping {
     if appendWildcard {
-      correctedTerm = jyutpingAutocorrect(text: correctedTerm, unsafeSubstitutions: unsafeFuzzyJyutping)
+      correctedTerm = jyutpingAutocorrect(
+        text: correctedTerm, unsafeSubstitutions: unsafeFuzzyJyutping)
     } else {
       correctedTerm = jyutpingAutocorrect(
         text: String(jyutping.prefix(jyutping.count - 1)),
@@ -312,11 +313,11 @@ nonisolated func parseReturnedEntryRecords(rows: [Row]) -> [Entry] {
 nonisolated func parseReturnedExampleRecords(rows: [Row]) -> [Example] {
   var results: [Example] = []
   for row in rows {
-    let traditional = row["traditional"] as! String
-    let simplified = row["simplified"] as! String
-    let pinyin = row["pinyin"] as! String
-    let jyutping = row["jyutping"] as! String
-    let language = row["language"] as! String
+    let traditional = row["traditional"] as? String ?? ""
+    let simplified = row["simplified"] as? String ?? ""
+    let pinyin = row["pinyin"] as? String ?? ""
+    let jyutping = row["jyutping"] as? String ?? ""
+    let language = row["language"] as? String ?? ""
 
     var translationSets: [TranslationSet] = []
     do {
