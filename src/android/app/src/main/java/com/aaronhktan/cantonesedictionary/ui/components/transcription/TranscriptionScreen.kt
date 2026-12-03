@@ -525,7 +525,7 @@ private fun TranscriptionError(
             "Speech Recognizer was busy."
         }
 
-        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS, SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT -> {
+        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
             "Speech Recognizer did not have sufficient permissions to run."
         }
 

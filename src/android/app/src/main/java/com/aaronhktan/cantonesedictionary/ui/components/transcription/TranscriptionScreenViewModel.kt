@@ -200,19 +200,19 @@ class TranscriptionScreenViewModel(application: Application) : AndroidViewModel(
     }
 
     private fun googleRecognitionComponent(): ComponentName? {
-        val googlePackage = "com.google.android.googlequicksearchbox"
-        val serviceIntent = Intent(RecognitionService.SERVICE_INTERFACE).apply {
-            setPackage(googlePackage)
-        }
+        val serviceIntent = Intent(RecognitionService.SERVICE_INTERFACE)
 
-        val services = getApplication<Application>().packageManager.queryIntentServices(
-            serviceIntent,
-            PackageManager.MATCH_DEFAULT_ONLY
+        val services = getApplication<Application>().packageManager
+            .queryIntentServices(serviceIntent, 0)
+
+        val preferredPackages = listOf(
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.tts"
         )
 
-        for (info in services) {
-            if (info.serviceInfo.name == "com.google.android.voicesearch.serviceapi.GoogleRecognitionService") {
-                return ComponentName(info.serviceInfo.packageName, info.serviceInfo.name)
+        for (s in services) {
+            if (s.serviceInfo.packageName in preferredPackages) {
+                return ComponentName(s.serviceInfo.packageName, s.serviceInfo.name)
             }
         }
 
