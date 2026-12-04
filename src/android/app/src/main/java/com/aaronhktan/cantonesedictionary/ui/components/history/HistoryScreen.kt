@@ -7,18 +7,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BookmarkRemove
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.HistoryToggleOff
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
@@ -34,11 +40,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.aaronhktan.cantonesedictionary.R
@@ -119,7 +127,7 @@ private fun HistoryScreenContent(
     val haptics = LocalHapticFeedback.current
 
     Box(
-        modifier = modifier.fillMaxHeight(0.95f)
+        modifier = modifier
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -154,7 +162,7 @@ private fun HistoryScreenContent(
 
             when (historySelectedIndex) {
                 0 -> {
-                    if (historyScreenUiState.searchHistory != null) {
+                    if (!historyScreenUiState.searchHistory.isNullOrEmpty()) {
                         LazyColumn(
                             state = searchListState
                         ) {
@@ -177,11 +185,15 @@ private fun HistoryScreenContent(
                                 )
                             }
                         }
+                    } else if (historyScreenUiState.searchHistory != null && historyScreenUiState.searchHistory.isEmpty()) {
+                        NoHistoryScreen("No search history was found...")
+                    } else {
+                        LoadingHistoryScreen()
                     }
                 }
 
                 1 -> {
-                    if (historyScreenUiState.viewHistory != null) {
+                    if (!historyScreenUiState.viewHistory.isNullOrEmpty()) {
                         LazyColumn(
                             state = viewListState,
                         ) {
@@ -229,10 +241,61 @@ private fun HistoryScreenContent(
                                 }
                             }
                         }
+                    } else if (historyScreenUiState.viewHistory != null && historyScreenUiState.viewHistory.isEmpty()) {
+                        NoHistoryScreen("No viewed entries were found...")
+                    } else {
+                        LoadingHistoryScreen()
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun NoHistoryScreen(text: String, modifier: Modifier = Modifier) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.content_padding)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .fillMaxWidth()
+    ) {
+        Spacer(Modifier.weight(1f))
+        Icon(
+            imageVector = Icons.Filled.HistoryToggleOff,
+            contentDescription = "No history icon",
+            modifier = Modifier
+                .size(with(LocalDensity.current) { MaterialTheme.typography.displayLarge.fontSize.toDp() }),
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+        Text(
+            text = text,
+            color = MaterialTheme.colorScheme.secondary,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Spacer(Modifier.weight(1f))
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LoadingHistoryScreen(modifier: Modifier = Modifier) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.content_padding)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .fillMaxWidth()
+    ) {
+        Spacer(Modifier.weight(1f))
+        LoadingIndicator()
+        Text(
+            text = "Loading history...",
+            color = MaterialTheme.colorScheme.secondary,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Spacer(Modifier.weight(1f))
     }
 }
 

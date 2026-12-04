@@ -109,6 +109,7 @@ fun SettingsScreen(
             NavHost(
                 navController = settingsNavController,
                 startDestination = "settingsList",
+                modifier = Modifier.fillMaxHeight(),
                 enterTransition = {
                     slideInHorizontally { it }
                 },
@@ -275,6 +276,7 @@ private fun SettingsList(
         with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.fontSize.toDp() }
 
     LazyColumn(
+        modifier = modifier,
         contentPadding = PaddingValues(dimensionResource(R.dimen.content_padding)),
     ) {
         item {

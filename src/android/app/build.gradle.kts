@@ -30,7 +30,7 @@ android {
         applicationId = "com.aaronhktan.cantonesedictionary"
         minSdk = 24
         targetSdk = 37
-        versionCode = 7
+        versionCode = 8
         versionName = "1.26.1204"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

@@ -101,7 +101,9 @@ import com.aaronhktan.cantonesedictionary.ui.components.SearchScreenUiState
 import com.aaronhktan.cantonesedictionary.ui.components.entry.EntryRow
 import com.aaronhktan.cantonesedictionary.ui.components.shared.CopyMenu
 import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val LOG_TAG = "SearchScreen"
 
@@ -140,8 +142,11 @@ fun SearchScreenContents(
 
     LaunchedEffect(Unit) {
         if (shouldReexpand && isSinglePane) {
-            searchBarState.animateToExpanded()
-            shouldReexpand = false
+            scope.launch {
+                delay(200.milliseconds)
+                searchBarState.animateToExpanded()
+                shouldReexpand = false
+            }
         }
     }
 

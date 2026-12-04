@@ -6,17 +6,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkRemove
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
@@ -31,13 +35,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import com.aaronhktan.cantonesedictionary.R
 import com.aaronhktan.cantonesedictionary.logic.entry.Entry
 import com.aaronhktan.cantonesedictionary.ui.components.shared.CopyMenu
+import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,7 +101,7 @@ private fun SavedScreenContent(
 ) {
     val haptics = LocalHapticFeedback.current
 
-    if (savedScreenUiState.saved != null) {
+    if (!savedScreenUiState.saved.isNullOrEmpty()) {
         LazyColumn(
             state = savedListState,
             modifier = modifier
@@ -133,6 +141,57 @@ private fun SavedScreenContent(
                 }
             }
         }
+    } else if (savedScreenUiState.saved != null && savedScreenUiState.saved.isEmpty()) {
+        NothingSavedScreen(modifier)
+    } else {
+        LoadingSavedScreen(modifier)
+    }
+}
+
+@Composable
+private fun NothingSavedScreen(modifier: Modifier = Modifier) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.content_padding)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .fillMaxWidth()
+    ) {
+        Spacer(Modifier.weight(1f))
+        Icon(
+            imageVector = Icons.Filled.BookmarkRemove,
+            contentDescription = "No saved entries icon",
+            modifier = Modifier
+                .size(with(LocalDensity.current) { MaterialTheme.typography.displayLarge.fontSize.toDp() }),
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+        Text(
+            text = "No entries have been saved yet!",
+            color = MaterialTheme.colorScheme.secondary,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Spacer(Modifier.weight(1f))
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LoadingSavedScreen(modifier: Modifier = Modifier) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.content_padding)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .fillMaxWidth()
+    ) {
+        Spacer(Modifier.weight(1f))
+        LoadingIndicator()
+        Text(
+            text = "Loading saved entries...",
+            color = MaterialTheme.colorScheme.secondary,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Spacer(Modifier.weight(1f))
     }
 }
 
@@ -211,5 +270,21 @@ private fun EntryRow(
                 maxLines = 1,
             )
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun NothingSavedPreview() {
+    CantoneseDictionaryTheme {
+        NothingSavedScreen()
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun LoadingSavedPreview() {
+    CantoneseDictionaryTheme {
+        LoadingSavedScreen()
     }
 }
