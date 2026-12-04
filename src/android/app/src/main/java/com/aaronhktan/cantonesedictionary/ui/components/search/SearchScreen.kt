@@ -176,6 +176,7 @@ fun SearchScreenContents(
                 listState = listState,
                 languageSelectorExpanded = inputMethodSelectorExpanded,
                 isSinglePane = isSinglePane,
+                shouldReexpand = shouldReexpand,
                 onInputMethodChanged = onInputMethodChanged,
                 onEntrySelected = { result ->
                     focusManager.clearFocus()
@@ -244,6 +245,7 @@ fun SearchScreenContents(
                 listState = listState,
                 languageSelectorExpanded = inputMethodSelectorExpanded,
                 isSinglePane = isSinglePane,
+                shouldReexpand = shouldReexpand,
                 onInputMethodChanged = onInputMethodChanged,
                 onEntrySelected = { result ->
                     onEntrySelected(result)
@@ -389,6 +391,7 @@ private fun SearchResults(
     listState: LazyListState,
     languageSelectorExpanded: Boolean,
     isSinglePane: Boolean,
+    shouldReexpand: Boolean,
     onLanguageSelectorToggled: (Boolean) -> Unit,
     onInputMethodChanged: (InputMethod) -> Unit,
     onEntrySelected: (Entry) -> Unit,
@@ -429,7 +432,11 @@ private fun SearchResults(
 
     LaunchedEffect(searchResults) {
         if (!searchResults.isNullOrEmpty()) {
-            listState.scrollToItem(0)
+            // We have new results...
+            // but if the results are from re-expanding the search result list, don't reset the scroll position
+            if (!isSinglePane || !shouldReexpand) {
+                listState.scrollToItem(0)
+            }
 
             if (!isSinglePane) {
                 onEntrySelected(searchResults.first())
