@@ -435,7 +435,6 @@ fun parseExistenceRecords(statement: SQLiteStatement): Boolean {
 }
 
 fun parseReturnedSearchHistoryRecords(statement: SQLiteStatement): List<SearchHistoryItem> {
-    Log.d(LOG_TAG, "parsing returned search history records")
     val results: MutableList<SearchHistoryItem> = mutableListOf()
 
     val columnIndices = statement.columnIndices()

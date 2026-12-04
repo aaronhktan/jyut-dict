@@ -1,9 +1,11 @@
 package com.aaronhktan.cantonesedictionary.ui.components.settings
 
 import android.app.Application
+import android.util.Log
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.aaronhktan.cantonesedictionary.MainApplication
@@ -18,7 +20,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
 import java.util.EnumSet
+
+private const val LOG_TAG = "SettingsScreenViewModel"
 
 class SettingsScreenViewModel(application: Application) : AndroidViewModel(application) {
     private val _repository: DictionaryRepository =
@@ -29,6 +34,14 @@ class SettingsScreenViewModel(application: Application) : AndroidViewModel(appli
 
     @OptIn(ExperimentalMaterial3Api::class)
     val sheetState = _sheetStateValue.asStateFlow()
+
+    private var process: Process? = null
+
+    private val _loggingStarted = MutableStateFlow(false)
+    val loggingStarted = _loggingStarted.asStateFlow()
+
+    private val _logFile = MutableStateFlow<File?>(null)
+    val logFile = _logFile.asStateFlow()
 
     @OptIn(ExperimentalMaterial3Api::class)
     private val _uiState = MutableStateFlow(SettingsScreenUiState())
@@ -174,6 +187,28 @@ class SettingsScreenViewModel(application: Application) : AndroidViewModel(appli
                     }
                 }
         }
+
+        viewModelScope.launch {
+            loggingStarted
+                .collect { value ->
+                    _uiState.update {
+                        it.copy(
+                            loggingStarted = value
+                        )
+                    }
+                }
+        }
+
+        viewModelScope.launch {
+            logFile
+                .collect { value ->
+                    _uiState.update {
+                        it.copy(
+                            logFile = value
+                        )
+                    }
+                }
+        }
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -251,6 +286,28 @@ class SettingsScreenViewModel(application: Application) : AndroidViewModel(appli
 
     suspend fun resetSettings() {
         _repository.resetSettings()
+    }
+
+    fun startLogging() {
+        val context = getApplication<MainApplication>()
+        val filename = "logcat.txt"
+        val logDirectory = File(context.cacheDir, "logs")
+        logDirectory.mkdirs()
+        _logFile.value = File(logDirectory, filename)
+
+        val pid = android.os.Process.myPid()
+        process = ProcessBuilder(
+            "logcat", "-v", "threadtime", "--pid=$pid", "-f", _logFile.value!!.absolutePath
+        ).start()
+        Log.d(LOG_TAG, "Started logging to file ${_logFile.value!!.absolutePath}")
+        _loggingStarted.value = true
+    }
+
+    fun stopLogging() {
+        process?.destroy()
+        process = null
+        _loggingStarted.value = false
+        Log.d(LOG_TAG, "Stopped logging to file ${_logFile.value!!.absolutePath}")
     }
 
     suspend fun setCheckForUpdates(value: Boolean) {

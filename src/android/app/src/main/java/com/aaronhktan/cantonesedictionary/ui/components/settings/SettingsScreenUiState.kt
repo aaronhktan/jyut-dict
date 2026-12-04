@@ -9,6 +9,7 @@ import com.aaronhktan.cantonesedictionary.logic.entry.EntryCharactersOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryColourPhoneticType
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryPhoneticOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.MandarinOptions
+import java.io.File
 import java.util.EnumSet
 
 data class SettingsScreenUiState @OptIn(ExperimentalMaterial3Api::class) constructor(
@@ -34,4 +35,7 @@ data class SettingsScreenUiState @OptIn(ExperimentalMaterial3Api::class) constru
     val pinyinToneColours: List<Color> = Defaults.pinyinToneColours,
 
     val checkForUpdates: Boolean = false,
+
+    val loggingStarted: Boolean = false,
+    val logFile: File? = null,
 )

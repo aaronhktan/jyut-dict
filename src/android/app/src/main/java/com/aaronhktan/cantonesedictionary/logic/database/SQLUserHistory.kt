@@ -168,7 +168,6 @@ class SQLUserHistory {
             }
         }
 
-        Log.d(LOG_TAG, "Results: $results")
         return results
     }
 

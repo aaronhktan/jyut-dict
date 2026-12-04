@@ -92,7 +92,6 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
                             val userHistory = SQLUserHistory(_databaseManager.await())
                             val mostRecentSearch = userHistory.fetchMostRecentSearch()
                             if (mostRecentSearch != null) {
-                                Log.d(LOG_TAG, "Got most recent search, $mostRecentSearch, compared to $query/$method")
                                 if (mostRecentSearch.searchTerm != query || mostRecentSearch.inputMethod != method) {
                                     userHistory.addSearchToHistory(query, method)
                                 }

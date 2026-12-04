@@ -211,6 +211,10 @@ class TranscriptionScreenViewModel(application: Application) : AndroidViewModel(
         )
 
         for (s in services) {
+            Log.d(
+                LOG_TAG,
+                "For serviceIntent, found ${s.serviceInfo.packageName}, ${s.serviceInfo.name}"
+            )
             if (s.serviceInfo.packageName in preferredPackages) {
                 return ComponentName(s.serviceInfo.packageName, s.serviceInfo.name)
             }

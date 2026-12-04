@@ -39,8 +39,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -80,6 +78,8 @@ fun SettingsScreen(
     onJyutpingColoursChanged: (Color, Int) -> Unit,
     onPinyinColoursChanged: (Color, Int) -> Unit,
     onResetSettings: () -> Unit,
+    onStartLogging: () -> Unit,
+    onStopLogging: () -> Unit,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -222,9 +222,12 @@ fun SettingsScreen(
                 composable(
                     route = "advanced"
                 ) {
-                    Advanced(
+                    AdvancedScreen(
+                        settingsScreenUiState,
                         navController = settingsNavController,
-                        onResetSettings,
+                        onResetSettings = onResetSettings,
+                        onStartLogging = onStartLogging,
+                        onStopLogging = onStopLogging,
                     )
                 }
             }
@@ -1007,52 +1010,6 @@ private fun PreviewMandarinPhoneticOptions(
                     Text(item.descriptionString())
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun Advanced(
-    navController: NavController,
-    onResetSettings: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var text by remember { mutableStateOf("Reset all settings") }
-
-    Column(
-        modifier = modifier
-            .padding(dimensionResource(R.dimen.content_padding)),
-        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing)),
-    ) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            IconButton(onClick = {
-                navController.popBackStack()
-            }) {
-                Icon(
-                    imageVector = Icons.Filled.ArrowBackIosNew,
-                    contentDescription = "Return to all settings",
-                )
-            }
-        }
-
-        SegmentedListItem(
-            shapes = ListItemDefaults.segmentedShapes(
-                index = 0,
-                count = 1
-            ),
-            modifier = Modifier
-                .clip(
-                    ListItemDefaults.segmentedShapes(
-                        index = 0,
-                        count = 1
-                    ).shape
-                )
-                .clickable {
-                    onResetSettings()
-                    text = "Settings reset!"
-                },
-        ) {
-            Text(text)
         }
     }
 }

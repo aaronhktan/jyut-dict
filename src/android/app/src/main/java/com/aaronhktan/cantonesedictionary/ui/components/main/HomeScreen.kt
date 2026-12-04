@@ -58,6 +58,7 @@ import com.aaronhktan.cantonesedictionary.ui.components.settings.SettingsScreenV
 import com.aaronhktan.cantonesedictionary.ui.components.transcription.TranscriptionScreen
 import com.aaronhktan.cantonesedictionary.ui.components.transcription.TranscriptionScreenViewModel
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -293,6 +294,16 @@ fun HomeScreen(
             onResetSettings = {
                 coroutineScope.launch {
                     settingsScreenViewModel.resetSettings()
+                }
+            },
+            onStartLogging = {
+                coroutineScope.launch(Dispatchers.IO) {
+                    settingsScreenViewModel.startLogging()
+                }
+            },
+            onStopLogging = {
+                coroutineScope.launch(Dispatchers.IO) {
+                    settingsScreenViewModel.stopLogging()
                 }
             },
             onDismissRequest = {
