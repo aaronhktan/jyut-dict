@@ -1,6 +1,5 @@
 package com.aaronhktan.cantonesedictionary.ui.components.entry
 
-import android.view.RoundedCorner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,11 +21,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.aaronhktan.cantonesedictionary.R
 import com.aaronhktan.cantonesedictionary.data.local.LocalLanguageDataProvider
-import com.aaronhktan.cantonesedictionary.logic.entry.CantoneseOptions
-import com.aaronhktan.cantonesedictionary.logic.entry.Entry
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryCharactersOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryPhoneticOptions
-import com.aaronhktan.cantonesedictionary.logic.entry.MandarinOptions
 import com.aaronhktan.cantonesedictionary.logic.example.Example
 import com.aaronhktan.cantonesedictionary.logic.example.Translation
 import com.aaronhktan.cantonesedictionary.logic.example.TranslationSet
@@ -124,32 +121,40 @@ private fun ExampleView(
 
         when (entryDetailUiState.entryCharactersOptions) {
             EntryCharactersOptions.ONLY_SIMPLIFIED, EntryCharactersOptions.PREFER_SIMPLIFIED -> {
-                Text(
-                    text = example.simplified,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                SelectionContainer {
+                    Text(
+                        text = example.simplified,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
 
             EntryCharactersOptions.ONLY_TRADITIONAL, EntryCharactersOptions.PREFER_TRADITIONAL -> {
-                Text(
-                    text = example.traditional,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                SelectionContainer {
+                    Text(
+                        text = example.traditional,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
         }
         when (entryDetailUiState.entryCharactersOptions) {
             EntryCharactersOptions.PREFER_SIMPLIFIED -> {
-                Text(
-                    text = example.traditional,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                SelectionContainer {
+                    Text(
+                        text = example.traditional,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
 
             EntryCharactersOptions.PREFER_TRADITIONAL -> {
-                Text(
-                    text = example.simplified,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                SelectionContainer {
+                    Text(
+                        text = example.simplified,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
 
             else -> {
@@ -162,11 +167,13 @@ private fun ExampleView(
                 val cantonese =
                     example.getCantonesePhonetic(entryDetailUiState.previewCantonesePhoneticOptions)
                 if (cantonese.isNotEmpty()) {
-                    Text(
-                        text = cantonese,
-                        color = MaterialTheme.colorScheme.secondary,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                    SelectionContainer {
+                        Text(
+                            text = cantonese,
+                            color = MaterialTheme.colorScheme.secondary,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
             }
 
@@ -174,11 +181,13 @@ private fun ExampleView(
                 val mandarin =
                     example.getMandarinPhonetic(entryDetailUiState.previewMandarinPhoneticOptions)
                 if (mandarin.isNotEmpty()) {
-                    Text(
-                        text = mandarin,
-                        color = MaterialTheme.colorScheme.secondary,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                    SelectionContainer {
+                        Text(
+                            text = mandarin,
+                            color = MaterialTheme.colorScheme.secondary,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
             }
         }
@@ -188,11 +197,13 @@ private fun ExampleView(
                 val mandarin =
                     example.getMandarinPhonetic(entryDetailUiState.previewMandarinPhoneticOptions)
                 if (mandarin.isNotEmpty()) {
-                    Text(
-                        text = mandarin,
-                        color = MaterialTheme.colorScheme.secondary,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                    SelectionContainer {
+                        Text(
+                            text = mandarin,
+                            color = MaterialTheme.colorScheme.secondary,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
             }
 
@@ -200,11 +211,13 @@ private fun ExampleView(
                 val cantonese =
                     example.getCantonesePhonetic(entryDetailUiState.previewCantonesePhoneticOptions)
                 if (cantonese.isNotEmpty()) {
-                    Text(
-                        text = cantonese,
-                        color = MaterialTheme.colorScheme.secondary,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                    SelectionContainer {
+                        Text(
+                            text = cantonese,
+                            color = MaterialTheme.colorScheme.secondary,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
             }
 
@@ -216,10 +229,12 @@ private fun ExampleView(
         example.getTranslationSets().forEach { translationSet ->
             val first = translationSet.translations.firstOrNull()
             if (first != null) {
-                Text(
-                    text = first.content,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                SelectionContainer {
+                    Text(
+                        text = first.content,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
         }
     }

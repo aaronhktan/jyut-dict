@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ArrowBackIosNew
@@ -171,16 +172,18 @@ fun EntryDetail(
                 verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing)),
             ) {
                 item {
-                    Text(
-                        text = entry.getCharacters(
-                            options = entryDetailUiState.entryCharactersOptions,
-                            useColours = true,
-                            colourPhoneticType = entryDetailUiState.entryColourPhoneticType,
-                            jyutpingToneColours = entryDetailUiState.jyutpingToneColours,
-                            pinyinToneColours = entryDetailUiState.pinyinToneColours,
-                        ),
-                        style = MaterialTheme.typography.displayMedium,
-                    )
+                    SelectionContainer {
+                        Text(
+                            text = entry.getCharacters(
+                                options = entryDetailUiState.entryCharactersOptions,
+                                useColours = true,
+                                colourPhoneticType = entryDetailUiState.entryColourPhoneticType,
+                                jyutpingToneColours = entryDetailUiState.jyutpingToneColours,
+                                pinyinToneColours = entryDetailUiState.pinyinToneColours,
+                            ),
+                            style = MaterialTheme.typography.displayMedium,
+                        )
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing))) {
                         CantonesePronunciationView(entry, entryDetailUiState, onSpeak)
                         MandarinPronunciationView(entry, entryDetailUiState, onSpeak)
@@ -298,14 +301,16 @@ fun CantonesePronunciationView(
                     color = MaterialTheme.colorScheme.secondary,
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Text(
-                    text = entry.getPhonetic(
-                        EntryPhoneticOptions.ONLY_CANTONESE,
-                        CantoneseOptions.RAW_JYUTPING,
-                        MandarinOptions.RAW_PINYIN
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                SelectionContainer {
+                    Text(
+                        text = entry.getPhonetic(
+                            EntryPhoneticOptions.ONLY_CANTONESE,
+                            CantoneseOptions.RAW_JYUTPING,
+                            MandarinOptions.RAW_PINYIN
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
         }
         if (options.contains(CantoneseOptions.PRETTY_YALE)) {
@@ -326,14 +331,16 @@ fun CantonesePronunciationView(
                     color = MaterialTheme.colorScheme.secondary,
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Text(
-                    text = entry.getPhonetic(
-                        EntryPhoneticOptions.ONLY_CANTONESE,
-                        CantoneseOptions.PRETTY_YALE,
-                        MandarinOptions.RAW_PINYIN
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                SelectionContainer {
+                    Text(
+                        text = entry.getPhonetic(
+                            EntryPhoneticOptions.ONLY_CANTONESE,
+                            CantoneseOptions.PRETTY_YALE,
+                            MandarinOptions.RAW_PINYIN
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
         }
         if (options.contains(CantoneseOptions.CANTONESE_IPA)) {
@@ -354,14 +361,16 @@ fun CantonesePronunciationView(
                     color = MaterialTheme.colorScheme.secondary,
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Text(
-                    text = entry.getPhonetic(
-                        EntryPhoneticOptions.ONLY_CANTONESE,
-                        CantoneseOptions.CANTONESE_IPA,
-                        MandarinOptions.RAW_PINYIN
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                SelectionContainer {
+                    Text(
+                        text = entry.getPhonetic(
+                            EntryPhoneticOptions.ONLY_CANTONESE,
+                            CantoneseOptions.CANTONESE_IPA,
+                            MandarinOptions.RAW_PINYIN
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
         }
     }
@@ -429,14 +438,16 @@ fun MandarinPronunciationView(
                     color = MaterialTheme.colorScheme.secondary,
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Text(
-                    text = entry.getPhonetic(
-                        EntryPhoneticOptions.ONLY_MANDARIN,
-                        CantoneseOptions.RAW_JYUTPING,
-                        MandarinOptions.PRETTY_PINYIN
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                SelectionContainer {
+                    Text(
+                        text = entry.getPhonetic(
+                            EntryPhoneticOptions.ONLY_MANDARIN,
+                            CantoneseOptions.RAW_JYUTPING,
+                            MandarinOptions.PRETTY_PINYIN
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
         }
         if (options.contains(MandarinOptions.NUMBERED_PINYIN)) {
@@ -457,14 +468,16 @@ fun MandarinPronunciationView(
                     color = MaterialTheme.colorScheme.secondary,
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Text(
-                    text = entry.getPhonetic(
-                        EntryPhoneticOptions.ONLY_MANDARIN,
-                        CantoneseOptions.RAW_JYUTPING,
-                        MandarinOptions.NUMBERED_PINYIN,
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                SelectionContainer {
+                    Text(
+                        text = entry.getPhonetic(
+                            EntryPhoneticOptions.ONLY_MANDARIN,
+                            CantoneseOptions.RAW_JYUTPING,
+                            MandarinOptions.NUMBERED_PINYIN,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
         }
         if (options.contains(MandarinOptions.ZHUYIN)) {
@@ -485,14 +498,16 @@ fun MandarinPronunciationView(
                     color = MaterialTheme.colorScheme.secondary,
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Text(
-                    text = entry.getPhonetic(
-                        EntryPhoneticOptions.ONLY_MANDARIN,
-                        CantoneseOptions.RAW_JYUTPING,
-                        MandarinOptions.ZHUYIN
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                SelectionContainer {
+                    Text(
+                        text = entry.getPhonetic(
+                            EntryPhoneticOptions.ONLY_MANDARIN,
+                            CantoneseOptions.RAW_JYUTPING,
+                            MandarinOptions.ZHUYIN
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
         }
         if (options.contains(MandarinOptions.MANDARIN_IPA)) {
@@ -513,14 +528,16 @@ fun MandarinPronunciationView(
                     color = MaterialTheme.colorScheme.secondary,
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Text(
-                    text = entry.getPhonetic(
-                        EntryPhoneticOptions.ONLY_MANDARIN,
-                        CantoneseOptions.RAW_JYUTPING,
-                        MandarinOptions.MANDARIN_IPA
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                SelectionContainer {
+                    Text(
+                        text = entry.getPhonetic(
+                            EntryPhoneticOptions.ONLY_MANDARIN,
+                            CantoneseOptions.RAW_JYUTPING,
+                            MandarinOptions.MANDARIN_IPA
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
         }
     }
