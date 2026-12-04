@@ -28,9 +28,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.core.content.FileProvider
 import androidx.navigation.NavController
+import com.aaronhktan.cantonesedictionary.MainApplication
 import com.aaronhktan.cantonesedictionary.R
+import com.aaronhktan.cantonesedictionary.logic.database.DatabaseManager
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.io.File
 
 @Composable
 fun AdvancedScreen(
@@ -42,6 +46,9 @@ fun AdvancedScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val application = context.applicationContext as MainApplication
+    val databaseManager: Deferred<DatabaseManager> =
+        application.container.databaseManager
 
     val scope = rememberCoroutineScope()
     var resetSettingsText by remember { mutableStateOf("Reset all settings") }
@@ -119,6 +126,62 @@ fun AdvancedScreen(
                 },
         ) {
             Text(loggingText)
+        }
+
+        SegmentedListItem(
+            shapes = ListItemDefaults.segmentedShapes(
+                index = 0,
+                count = 1
+            ),
+            modifier = Modifier
+                .clip(
+                    ListItemDefaults.segmentedShapes(
+                        index = 0,
+                        count = 1
+                    ).shape
+                )
+                .clickable {
+                    scope.launch(Dispatchers.IO) {
+                        val file = File(databaseManager.await().localFilePath)
+                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/vnd.sqlite3"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(Intent.createChooser(intent, "Export dictionary database"))
+                    }
+                },
+        ) {
+            Text("Export dictionary database")
+        }
+
+        SegmentedListItem(
+            shapes = ListItemDefaults.segmentedShapes(
+                index = 0,
+                count = 1
+            ),
+            modifier = Modifier
+                .clip(
+                    ListItemDefaults.segmentedShapes(
+                        index = 0,
+                        count = 1
+                    ).shape
+                )
+                .clickable {
+                    scope.launch(Dispatchers.IO) {
+                        val file = File(databaseManager.await().localUserFilePath)
+                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/vnd.sqlite3"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(Intent.createChooser(intent, "Export history and saved entries"))
+                    }
+                },
+        ) {
+            Text("Export history and saved entries")
         }
     }
 }

@@ -1,8 +1,6 @@
 package com.aaronhktan.cantonesedictionary.logic.database
 
 import android.content.Context
-import android.os.Build
-import android.util.Log
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
@@ -20,20 +18,18 @@ private const val LOG_TAG = "DatabaseManager"
 
 class DatabaseManager {
     private val _dbFileName = "dict.db"
-    private lateinit var _localFilePath: String
+    lateinit var localFilePath: String
     private val _userFileName = "user.db"
-    private lateinit var _localUserFilePath: String
+    lateinit var localUserFilePath: String
 
     private lateinit var _writer: SQLiteConnection
     private val mutex = Mutex()
     private lateinit var _readers: List<SQLiteConnection>
     private lateinit var _readerChannel: Channel<SQLiteConnection>
 
-    private constructor() {}
-
     private suspend fun copyDatabaseFromBundle(context: Context) = withContext(Dispatchers.IO) {
         val localFile = File(context.filesDir, "dictionaries/$_dbFileName")
-        _localFilePath = localFile.absolutePath
+        localFilePath = localFile.absolutePath
         if (localFile.exists()) {
             return@withContext
         }
@@ -57,7 +53,7 @@ class DatabaseManager {
 
     private suspend fun copyUserDatabaseFromBundle(context: Context) = withContext(Dispatchers.IO) {
         val localFile = File(context.filesDir, "dictionaries/$_userFileName")
-        _localUserFilePath = localFile.absolutePath
+        localUserFilePath = localFile.absolutePath
         if (localFile.exists()) {
             return@withContext
         }
@@ -94,9 +90,9 @@ class DatabaseManager {
 
         _readerChannel = Channel(Runtime.getRuntime().availableProcessors())
 
-        _writer = driver.open(_localFilePath).apply {
+        _writer = driver.open(localFilePath).apply {
             prepare("ATTACH DATABASE ? AS user").use { statement ->
-                statement.bindText(1, _localUserFilePath)
+                statement.bindText(1, localUserFilePath)
                 statement.step()
             }
             execSQL("PRAGMA cache_size = -64000")
@@ -108,9 +104,9 @@ class DatabaseManager {
         }
 
         _readers = List(Runtime.getRuntime().availableProcessors()) {
-            driver.open(_localFilePath).apply {
+            driver.open(localFilePath).apply {
                 prepare("ATTACH DATABASE ? AS user").use { statement ->
-                    statement.bindText(1, _localUserFilePath)
+                    statement.bindText(1, localUserFilePath)
                     statement.step()
                 }
                 execSQL("PRAGMA cache_size = -64000")
