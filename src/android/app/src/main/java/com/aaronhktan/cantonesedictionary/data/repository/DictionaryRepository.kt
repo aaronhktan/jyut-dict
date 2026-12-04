@@ -62,6 +62,10 @@ class DictionaryRepository(private val _context: Context) {
         _selectedEntryID.value = entry?.id
     }
 
+    fun selectEntryId(id: Int) {
+        _selectedEntryID.value = id
+    }
+
     val entryCharactersOptions: Flow<EntryCharactersOptions> = _context.dataStore.data
         .catch { if (it is CorruptionException) emit(Settings()) else throw it }
         .map { settings -> settings.entryCharactersOptions }

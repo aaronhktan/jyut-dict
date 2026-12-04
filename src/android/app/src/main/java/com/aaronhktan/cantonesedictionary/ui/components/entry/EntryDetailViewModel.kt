@@ -7,15 +7,20 @@ import androidx.lifecycle.viewModelScope
 import com.aaronhktan.cantonesedictionary.MainApplication
 import com.aaronhktan.cantonesedictionary.data.repository.DictionaryRepository
 import com.aaronhktan.cantonesedictionary.logic.database.DatabaseManager
+import com.aaronhktan.cantonesedictionary.logic.database.SQLUserData
+import com.aaronhktan.cantonesedictionary.logic.database.SQLUserHistory
+import com.aaronhktan.cantonesedictionary.logic.entry.Entry
 import com.aaronhktan.cantonesedictionary.logic.example.Example
 import com.aaronhktan.cantonesedictionary.logic.search.SQLSearch
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onEach
@@ -32,6 +37,12 @@ class EntryDetailViewModel(application: Application) : AndroidViewModel(applicat
 
     private val _uiState = MutableStateFlow(EntryDetailUiState())
     val uiState: StateFlow<EntryDetailUiState> = _uiState
+
+    private val _currentEntry = MutableStateFlow<Entry?>(null)
+    private val currentEntry = _currentEntry.asStateFlow()
+
+    private val _entrySaved = MutableStateFlow(false)
+    private val entrySaved = _entrySaved.asStateFlow()
 
     init {
         initializeUIState()
@@ -72,11 +83,12 @@ class EntryDetailViewModel(application: Application) : AndroidViewModel(applicat
                         delay(300.milliseconds)
                         currentCoroutineContext().ensureActive()
 
-                        _uiState.update {
-                            it.copy(
-                                currentEntry = entry
-                            )
+                        viewModelScope.launch(Dispatchers.IO) {
+                            val userHistory = SQLUserHistory(_databaseManager.await())
+                            userHistory.addViewToHistory(entry)
                         }
+
+                        _currentEntry.value = entry
 
                         val examples = searcher.searchExamplesByTraditional(entry.traditional)
                         val examplesBySource: MutableMap<String, MutableList<Example>> =
@@ -107,6 +119,17 @@ class EntryDetailViewModel(application: Application) : AndroidViewModel(applicat
                 }
                 .collect {
                     Unit
+                }
+        }
+
+        viewModelScope.launch {
+            currentEntry
+                .collect { value ->
+                    _uiState.update {
+                        it.copy(
+                            currentEntry = value
+                        )
+                    }
                 }
         }
 
@@ -210,6 +233,17 @@ class EntryDetailViewModel(application: Application) : AndroidViewModel(applicat
         }
 
         viewModelScope.launch {
+            entrySaved
+                .collect { value ->
+                    _uiState.update {
+                        it.copy(
+                            entrySaved = value
+                        )
+                    }
+                }
+        }
+
+        viewModelScope.launch {
             _repository.ttsError
                 .collect { value ->
                     if (value == null) {
@@ -256,5 +290,46 @@ class EntryDetailViewModel(application: Application) : AndroidViewModel(applicat
                 copyMenuVisible = visible
             )
         }
+    }
+
+    suspend fun saveEntry() {
+        if (_currentEntry.value == null) {
+            return
+        }
+        val userData = SQLUserData(_databaseManager.await())
+        userData.addSaved(
+            traditional = _currentEntry.value!!.traditional,
+            simplified = _currentEntry.value!!.simplified,
+            jyutping = _currentEntry.value!!.jyutping,
+            pinyin = _currentEntry.value!!.pinyin
+        )
+
+        _entrySaved.value = userData.fetchSavedByUnique(
+            traditional = _currentEntry.value!!.traditional,
+            simplified = _currentEntry.value!!.simplified,
+            jyutping = _currentEntry.value!!.jyutping,
+            pinyin = _currentEntry.value!!.pinyin
+        )
+    }
+
+    suspend fun removeSavedEntry() {
+        if (_currentEntry.value == null) {
+            return
+        }
+
+        val userData = SQLUserData(_databaseManager.await())
+        userData.removeSaved(
+            traditional = _currentEntry.value!!.traditional,
+            simplified = _currentEntry.value!!.simplified,
+            jyutping = _currentEntry.value!!.jyutping,
+            pinyin = _currentEntry.value!!.pinyin
+        )
+
+        _entrySaved.value = userData.fetchSavedByUnique(
+            traditional = _currentEntry.value!!.traditional,
+            simplified = _currentEntry.value!!.simplified,
+            jyutping = _currentEntry.value!!.jyutping,
+            pinyin = _currentEntry.value!!.pinyin
+        )
     }
 }

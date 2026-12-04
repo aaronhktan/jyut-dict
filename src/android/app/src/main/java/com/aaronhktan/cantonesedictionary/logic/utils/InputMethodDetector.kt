@@ -1171,6 +1171,13 @@ enum class InputMethod(val idx: Int) {
             }
         }
     }
+
+    companion object {
+        fun fromValue(value: Int): InputMethod? =
+            entries.firstOrNull { it.idx == value }
+
+
+    }
 }
 
 class InputMethodDetector {

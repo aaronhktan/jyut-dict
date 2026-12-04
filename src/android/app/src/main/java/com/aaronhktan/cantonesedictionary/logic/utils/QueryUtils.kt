@@ -2,6 +2,7 @@ package com.aaronhktan.cantonesedictionary.logic.utils
 
 import android.util.Log
 import androidx.sqlite.SQLiteStatement
+import com.aaronhktan.cantonesedictionary.logic.database.SearchHistoryItem
 import com.aaronhktan.cantonesedictionary.logic.entry.Definition
 import com.aaronhktan.cantonesedictionary.logic.entry.DefinitionsSet
 import com.aaronhktan.cantonesedictionary.logic.entry.Entry
@@ -431,4 +432,26 @@ fun parseExistenceRecords(statement: SQLiteStatement): Boolean {
         return statement.getInt(0) == 1
     }
     return false
+}
+
+fun parseReturnedSearchHistoryRecords(statement: SQLiteStatement): List<SearchHistoryItem> {
+    Log.d(LOG_TAG, "parsing returned search history records")
+    val results: MutableList<SearchHistoryItem> = mutableListOf()
+
+    val columnIndices = statement.columnIndices()
+    val searchTermIdx = columnIndices["text"]!!
+    val methodIdx = columnIndices["options"]!!
+    val timestampIdx = columnIndices["timestamp"]!!
+
+    while (statement.step()) {
+        results.add(
+            SearchHistoryItem(
+                searchTerm = statement.getText(searchTermIdx),
+                inputMethod = InputMethod.fromValue(statement.getInt(methodIdx))!!,
+                timestamp = statement.getText(timestampIdx)
+            )
+        )
+    }
+
+    return results
 }

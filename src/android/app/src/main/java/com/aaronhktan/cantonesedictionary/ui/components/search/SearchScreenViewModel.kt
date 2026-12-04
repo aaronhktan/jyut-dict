@@ -11,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import com.aaronhktan.cantonesedictionary.MainApplication
 import com.aaronhktan.cantonesedictionary.data.repository.DictionaryRepository
 import com.aaronhktan.cantonesedictionary.logic.database.DatabaseManager
+import com.aaronhktan.cantonesedictionary.logic.database.SQLUserHistory
 import com.aaronhktan.cantonesedictionary.logic.entry.Entry
 import com.aaronhktan.cantonesedictionary.logic.search.SQLSearch
 import com.aaronhktan.cantonesedictionary.logic.utils.InputMethod
@@ -81,6 +82,18 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
                         if (result.isEmpty()) {
                             delay(300.milliseconds)
                             currentCoroutineContext().ensureActive()
+                        }
+                        viewModelScope.launch(Dispatchers.IO) {
+                            val userHistory = SQLUserHistory(_databaseManager.await())
+                            val mostRecentSearch = userHistory.fetchMostRecentSearch()
+                            if (mostRecentSearch != null) {
+                                Log.d(LOG_TAG, "Got most recent search, $mostRecentSearch, compared to $query/$method")
+                                if (mostRecentSearch.searchTerm != query || mostRecentSearch.inputMethod != method) {
+                                    userHistory.addSearchToHistory(query, method)
+                                }
+                            } else {
+                                userHistory.addSearchToHistory(query, method)
+                            }
                         }
                         emit(result)
                     }

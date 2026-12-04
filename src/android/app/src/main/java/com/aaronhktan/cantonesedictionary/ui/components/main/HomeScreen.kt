@@ -1,12 +1,12 @@
 package com.aaronhktan.cantonesedictionary.ui.components
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -24,9 +24,11 @@ import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +47,8 @@ import com.aaronhktan.cantonesedictionary.logic.utils.InputMethod
 import com.aaronhktan.cantonesedictionary.ui.components.entry.EntryDetailViewModel
 import com.aaronhktan.cantonesedictionary.ui.components.handwriting.HandwritingScreen
 import com.aaronhktan.cantonesedictionary.ui.components.handwriting.HandwritingScreenViewModel
+import com.aaronhktan.cantonesedictionary.ui.components.history.HistoryScreen
+import com.aaronhktan.cantonesedictionary.ui.components.history.HistoryScreenViewModel
 import com.aaronhktan.cantonesedictionary.ui.components.main.DetailScreen
 import com.aaronhktan.cantonesedictionary.ui.components.main.ListScreen
 import com.aaronhktan.cantonesedictionary.ui.components.settings.SettingsScreen
@@ -72,6 +76,12 @@ fun HomeScreen(
 
     val entryDetailViewModel: EntryDetailViewModel = viewModel()
     val entryDetailUiState = entryDetailViewModel.uiState.collectAsStateWithLifecycle().value
+
+    val historyScreenViewModel: HistoryScreenViewModel = viewModel()
+    val historyScreenUiState = historyScreenViewModel.uiState.collectAsStateWithLifecycle().value
+    val searchListState = rememberLazyListState()
+    val viewListState = rememberLazyListState()
+    var historySelectedIndex by rememberSaveable { mutableIntStateOf(0) }
 
     val settingsScreenViewModel: SettingsScreenViewModel = viewModel()
     val settingsScreenUiState = settingsScreenViewModel.uiState.collectAsStateWithLifecycle().value
@@ -119,6 +129,37 @@ fun HomeScreen(
 
     if (!isDatabaseReady) {
         PreparingDatabase()
+    }
+
+    if (historyScreenUiState.sheetStateValue == SheetValue.Expanded) {
+        HistoryScreen(
+            historyScreenUiState,
+            historySelectedIndex,
+            searchListState,
+            viewListState,
+            onSelectedIndexChanged = { index ->
+                historySelectedIndex = index
+            },
+            onNavToEntry = { id ->
+                repository.selectEntryId(id)
+                coroutineScope.launch {
+                    scaffoldNavigator.navigateTo(
+                        pane = ListDetailPaneScaffoldRole.Detail,
+                        contentKey = id
+                    )
+                }
+            },
+            onDismissRequest = {
+                historyScreenViewModel.hideSheet()
+            },
+            onSearch = { searchTerm, inputMethod ->
+                searchScreenViewModel.updateInputMethod(inputMethod)
+                searchScreenViewModel.setSearchInputText(searchTerm)
+                coroutineScope.launch {
+                    searchBarState.animateToExpanded()
+                }
+            },
+        )
     }
 
     if (settingsScreenUiState.sheetStateValue == SheetValue.Expanded) {
@@ -294,6 +335,10 @@ fun HomeScreen(
                     searchScreenUiState = searchScreenUiState,
                     searchBarState = searchBarState,
                     isSinglePane = isSinglePane,
+                    onShowHistory = {
+                        historyScreenViewModel.showSheet()
+                    },
+                    onShowSaved = {},
                     onShowSettings = {
                         settingsScreenViewModel.showSheet()
                     },
@@ -325,19 +370,25 @@ fun HomeScreen(
             }
         },
         detailPane = {
-            BackHandler(
-                enabled = detailNavController.previousBackStackEntry != null
-            ) {
-                detailNavController.popBackStack()
-            }
-
             AnimatedPane {
                 DetailScreen(
                     entryDetailUiState,
                     detailNavController,
+                    onBack = {
+                        detailNavController.popBackStack()
+                    },
                     isSinglePane,
                     onCopyVisibilityChange = { value ->
                         entryDetailViewModel.setCopyMenuVisible(value)
+                    },
+                    onEntrySaved = { save ->
+                        coroutineScope.launch {
+                            if (save) {
+                                entryDetailViewModel.saveEntry()
+                            } else {
+                                entryDetailViewModel.removeSavedEntry()
+                            }
+                        }
                     },
                     onSpeak = { romanization, characters, locale ->
                         repository.speak(romanization, characters, locale)

@@ -54,6 +54,8 @@ fun ListScreen(
     searchScreenUiState: SearchScreenUiState,
     searchBarState: SearchBarState,
     isSinglePane: Boolean,
+    onShowHistory: () -> Unit,
+    onShowSaved: () -> Unit,
     onShowSettings: () -> Unit,
     onClearText: () -> Unit,
     onShowTranscription: () -> Unit,
@@ -129,13 +131,19 @@ fun ListScreen(
         Column(
             modifier = Modifier.padding(innerPadding),
         ) {
-            WelcomeScreen(onShowSettings = onShowSettings)
+            WelcomeScreen(
+                onShowHistory = onShowHistory,
+                onShowSaved = onShowSaved,
+                onShowSettings = onShowSettings
+            )
         }
     }
 }
 
 @Composable
 private fun WelcomeScreen(
+    onShowHistory: () -> Unit,
+    onShowSaved: () -> Unit,
     onShowSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -186,13 +194,19 @@ private fun WelcomeScreen(
                     canFocus = false
                 }
         ) {
-            NavigationToolbar(onShowSettings = onShowSettings)
+            NavigationToolbar(
+                onShowHistory = onShowHistory,
+                onShowSaved = onShowSaved,
+                onShowSettings = onShowSettings
+            )
         }
     }
 }
 
 @Composable
 private fun NavigationToolbar(
+    onShowHistory: () -> Unit,
+    onShowSaved: () -> Unit,
     onShowSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -202,12 +216,12 @@ private fun NavigationToolbar(
         colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
     ) {
         IconButton(
-            onClick = {},
+            onClick = onShowHistory,
         ) {
             Icon(Icons.Filled.History, contentDescription = "History")
         }
         IconButton(
-            onClick = {},
+            onClick = onShowSaved,
         ) {
             Icon(Icons.Filled.Star, contentDescription = "Saved")
         }
@@ -227,6 +241,8 @@ fun SearchScreenPreviewSinglePane() {
             searchScreenUiState = SearchScreenUiState(),
             searchBarState = rememberSearchBarState(),
             isSinglePane = true,
+            onShowHistory = {},
+            onShowSaved = {},
             onShowSettings = {},
             onClearText = {},
             onShowTranscription = {},
@@ -246,6 +262,8 @@ fun SearchScreenPreviewDoublePane() {
             searchScreenUiState = SearchScreenUiState(),
             searchBarState = rememberSearchBarState(),
             isSinglePane = false,
+            onShowHistory = {},
+            onShowSaved = {},
             onShowSettings = {},
             onClearText = {},
             onShowTranscription = {},

@@ -3,6 +3,7 @@ package com.aaronhktan.cantonesedictionary.ui.components.entry
 import android.content.ClipData
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
@@ -70,7 +72,9 @@ import java.util.Locale
 fun EntryDetail(
     entryDetailUiState: EntryDetailUiState,
     showBackButton: Boolean,
+    onBack: () -> Unit,
     onCopyVisibilityChange: (Boolean) -> Unit,
+    onEntrySaved: (Boolean) -> Unit,
     onSpeak: (String, String, Locale) -> Unit,
     onSpeakErrorDismissed: () -> Unit,
     modifier: Modifier = Modifier,
@@ -92,7 +96,7 @@ fun EntryDetail(
                     title = {},
                     navigationIcon = {
                         if (showBackButton) {
-                            IconButton(onClick = { activity?.onBackPressedDispatcher?.onBackPressed() }) {
+                            IconButton(onClick = onBack) {
                                 Icon(
                                     imageVector = Icons.Filled.ArrowBackIosNew,
                                     contentDescription = "Return to search results",
@@ -104,7 +108,7 @@ fun EntryDetail(
                         Box {
                             Icon(
                                 imageVector = Icons.Filled.ContentCopy,
-                                contentDescription = "Save entry",
+                                contentDescription = "Copy entry",
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .combinedClickable(
@@ -141,12 +145,16 @@ fun EntryDetail(
                             )
                         }
                         IconButton(onClick = {
-                            // TODO: Implement favouriting an entry
+                            onEntrySaved(!entryDetailUiState.entrySaved)
                         }) {
-                            Icon(
-                                imageVector = Icons.Filled.StarBorder,
-                                contentDescription = "Save entry",
-                            )
+                            AnimatedContent(
+                                targetState = entryDetailUiState.entrySaved
+                            ) { saved ->
+                                Icon(
+                                    imageVector = if (saved) Icons.Filled.Star else Icons.Filled.StarBorder,
+                                    contentDescription = if (saved) "Unsave entry" else "Save entry",
+                                )
+                            }
                         }
                     },
                 )
@@ -591,7 +599,9 @@ fun EntryDetailPreview() {
         EntryDetail(
             entryDetailUiState = entryDetailUiState,
             showBackButton = true,
+            onBack = {},
             onCopyVisibilityChange = { _ -> },
+            onEntrySaved = { _ -> },
             onSpeak = { _, _, _ -> },
             onSpeakErrorDismissed = {}
         )
