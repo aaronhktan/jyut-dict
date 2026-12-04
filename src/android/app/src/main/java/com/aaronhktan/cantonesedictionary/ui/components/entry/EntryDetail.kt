@@ -22,10 +22,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ArrowBackIosNew
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.FilledIconButton
@@ -72,7 +72,6 @@ import java.util.Locale
 fun EntryDetail(
     entryDetailUiState: EntryDetailUiState,
     showBackButton: Boolean,
-    onBack: () -> Unit,
     onCopyVisibilityChange: (Boolean) -> Unit,
     onEntrySaved: (Boolean) -> Unit,
     onSpeak: (String, String, Locale) -> Unit,
@@ -96,7 +95,7 @@ fun EntryDetail(
                     title = {},
                     navigationIcon = {
                         if (showBackButton) {
-                            IconButton(onClick = onBack) {
+                            IconButton(onClick = { activity?.onBackPressedDispatcher?.onBackPressed() }) {
                                 Icon(
                                     imageVector = Icons.Filled.ArrowBackIosNew,
                                     contentDescription = "Return to search results",
@@ -151,7 +150,7 @@ fun EntryDetail(
                                 targetState = entryDetailUiState.entrySaved
                             ) { saved ->
                                 Icon(
-                                    imageVector = if (saved) Icons.Filled.Star else Icons.Filled.StarBorder,
+                                    imageVector = if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
                                     contentDescription = if (saved) "Unsave entry" else "Save entry",
                                 )
                             }
@@ -599,7 +598,6 @@ fun EntryDetailPreview() {
         EntryDetail(
             entryDetailUiState = entryDetailUiState,
             showBackButton = true,
-            onBack = {},
             onCopyVisibilityChange = { _ -> },
             onEntrySaved = { _ -> },
             onSpeak = { _, _, _ -> },

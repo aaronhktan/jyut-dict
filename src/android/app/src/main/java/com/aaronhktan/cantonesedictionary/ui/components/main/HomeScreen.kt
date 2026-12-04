@@ -1,5 +1,6 @@
-package com.aaronhktan.cantonesedictionary.ui.components
+package com.aaronhktan.cantonesedictionary.ui.components.main
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -44,13 +45,14 @@ import com.aaronhktan.cantonesedictionary.R
 import com.aaronhktan.cantonesedictionary.data.repository.DictionaryRepository
 import com.aaronhktan.cantonesedictionary.logic.database.DatabaseManager
 import com.aaronhktan.cantonesedictionary.logic.utils.InputMethod
+import com.aaronhktan.cantonesedictionary.ui.components.search.SearchScreenViewModel
 import com.aaronhktan.cantonesedictionary.ui.components.entry.EntryDetailViewModel
 import com.aaronhktan.cantonesedictionary.ui.components.handwriting.HandwritingScreen
 import com.aaronhktan.cantonesedictionary.ui.components.handwriting.HandwritingScreenViewModel
 import com.aaronhktan.cantonesedictionary.ui.components.history.HistoryScreen
 import com.aaronhktan.cantonesedictionary.ui.components.history.HistoryScreenViewModel
-import com.aaronhktan.cantonesedictionary.ui.components.main.DetailScreen
-import com.aaronhktan.cantonesedictionary.ui.components.main.ListScreen
+import com.aaronhktan.cantonesedictionary.ui.components.saved.SavedScreen
+import com.aaronhktan.cantonesedictionary.ui.components.saved.SavedScreenViewModel
 import com.aaronhktan.cantonesedictionary.ui.components.settings.SettingsScreen
 import com.aaronhktan.cantonesedictionary.ui.components.settings.SettingsScreenViewModel
 import com.aaronhktan.cantonesedictionary.ui.components.transcription.TranscriptionScreen
@@ -82,6 +84,10 @@ fun HomeScreen(
     val searchListState = rememberLazyListState()
     val viewListState = rememberLazyListState()
     var historySelectedIndex by rememberSaveable { mutableIntStateOf(0) }
+
+    val savedScreenViewModel: SavedScreenViewModel = viewModel()
+    val savedScreenUiState = savedScreenViewModel.uiState.collectAsStateWithLifecycle().value
+    val savedListState = rememberLazyListState()
 
     val settingsScreenViewModel: SettingsScreenViewModel = viewModel()
     val settingsScreenUiState = settingsScreenViewModel.uiState.collectAsStateWithLifecycle().value
@@ -149,6 +155,21 @@ fun HomeScreen(
                     )
                 }
             },
+            onCopyVisibilityChange = { id, value ->
+                historyScreenViewModel.setCopyMenuVisible(id, value)
+            },
+            onRemoveSearch = { item ->
+                coroutineScope.launch {
+                    historyScreenViewModel.removeSearch(item)
+                    historyScreenViewModel.refreshSearchHistory()
+                }
+            },
+            onRemoveView = { entry ->
+                coroutineScope.launch {
+                    historyScreenViewModel.removeView(entry)
+                    historyScreenViewModel.refreshViewHistory()
+                }
+            },
             onDismissRequest = {
                 historyScreenViewModel.hideSheet()
             },
@@ -158,6 +179,39 @@ fun HomeScreen(
                 coroutineScope.launch {
                     searchBarState.animateToExpanded()
                 }
+            },
+        )
+    }
+
+    if (savedScreenUiState.sheetStateValue == SheetValue.Expanded) {
+        SavedScreen(
+            savedScreenUiState,
+            savedListState,
+            onNavToEntry = { id ->
+                repository.selectEntryId(id)
+                coroutineScope.launch {
+                    scaffoldNavigator.navigateTo(
+                        pane = ListDetailPaneScaffoldRole.Detail,
+                        contentKey = id
+                    )
+                }
+            },
+            onCopyVisibilityChange = { id, value ->
+                savedScreenViewModel.setCopyMenuVisible(id, value)
+            },
+            onSaveEntry = { entry, save ->
+                coroutineScope.launch {
+                    if (save) {
+                        savedScreenViewModel.saveEntry(entry)
+                    } else {
+                        savedScreenViewModel.removeSavedEntry(entry)
+                    }
+                    savedScreenViewModel.refreshSaved()
+                    entryDetailViewModel.refreshEntrySaved()
+                }
+            },
+            onDismissRequest = {
+                savedScreenViewModel.hideSheet()
             },
         )
     }
@@ -338,7 +392,9 @@ fun HomeScreen(
                     onShowHistory = {
                         historyScreenViewModel.showSheet()
                     },
-                    onShowSaved = {},
+                    onShowSaved = {
+                        savedScreenViewModel.showSheet()
+                    },
                     onShowSettings = {
                         settingsScreenViewModel.showSheet()
                     },
@@ -363,6 +419,16 @@ fun HomeScreen(
                             )
                         }
                     },
+                    onSaveEntry = { entry, save ->
+                        coroutineScope.launch {
+                            if (save) {
+                                searchScreenViewModel.saveEntry(entry)
+                            } else {
+                                searchScreenViewModel.removeSavedEntry(entry)
+                            }
+                            entryDetailViewModel.refreshEntrySaved()
+                        }
+                    },
                     onCopyVisibilityChange = { id, value ->
                         searchScreenViewModel.setCopyMenuVisible(id, value)
                     },
@@ -370,13 +436,16 @@ fun HomeScreen(
             }
         },
         detailPane = {
+            BackHandler(
+                enabled = detailNavController.previousBackStackEntry != null
+            ) {
+                detailNavController.popBackStack()
+            }
+
             AnimatedPane {
                 DetailScreen(
                     entryDetailUiState,
                     detailNavController,
-                    onBack = {
-                        detailNavController.popBackStack()
-                    },
                     isSinglePane,
                     onCopyVisibilityChange = { value ->
                         entryDetailViewModel.setCopyMenuVisible(value)

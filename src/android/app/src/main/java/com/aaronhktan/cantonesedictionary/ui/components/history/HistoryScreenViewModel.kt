@@ -5,7 +5,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aaronhktan.cantonesedictionary.MainApplication
 import com.aaronhktan.cantonesedictionary.data.repository.DictionaryRepository
 import com.aaronhktan.cantonesedictionary.logic.database.DatabaseManager
@@ -182,9 +181,34 @@ class HistoryScreenViewModel(application: Application) : AndroidViewModel(applic
         _searchHistory.value = userHistory.fetchSearchHistory()
     }
 
+    suspend fun removeSearch(item: SearchHistoryItem) {
+        val userHistory = SQLUserHistory(_databaseManager.await())
+        userHistory.removeSearchFromHistory(item)
+    }
+
     suspend fun refreshViewHistory() {
         val userHistory = SQLUserHistory(_databaseManager.await())
         _viewHistory.value = userHistory.fetchViewHistory()
+    }
+
+    suspend fun removeView(entry: Entry) {
+        val userHistory = SQLUserHistory(_databaseManager.await())
+        userHistory.removeViewFromHistory(entry)
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    fun setCopyMenuVisible(id: Int, visible: Boolean) {
+        _uiState.update {
+            val tmp = _uiState.value.copyMenuVisible.toMutableMap()
+            if (visible) {
+                tmp[id] = true
+            } else {
+                tmp.remove(id)
+            }
+            it.copy(
+                copyMenuVisible = tmp.toMap()
+            )
+        }
     }
 
     @OptIn(ExperimentalMaterial3Api::class)

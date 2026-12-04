@@ -5,7 +5,6 @@ import com.aaronhktan.cantonesedictionary.logic.entry.Entry
 import com.aaronhktan.cantonesedictionary.logic.utils.InputMethod
 import com.aaronhktan.cantonesedictionary.logic.utils.parseReturnedEntryRecords
 import com.aaronhktan.cantonesedictionary.logic.utils.parseReturnedSearchHistoryRecords
-import kotlin.uuid.Uuid
 
 private const val LOG_TAG = "SQLUserHistory"
 
@@ -103,7 +102,6 @@ private const val fetchViewsSQL: String = """
   """
 
 data class SearchHistoryItem(
-    val id: Uuid = Uuid.random(),
     val searchTerm: String,
     val inputMethod: InputMethod,
     val timestamp: String

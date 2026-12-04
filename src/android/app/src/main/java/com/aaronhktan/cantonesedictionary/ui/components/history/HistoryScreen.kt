@@ -1,40 +1,39 @@
 package com.aaronhktan.cantonesedictionary.ui.components.history
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.Role
@@ -42,22 +41,13 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import com.aaronhktan.cantonesedictionary.MainApplication
 import com.aaronhktan.cantonesedictionary.R
-import com.aaronhktan.cantonesedictionary.data.repository.DictionaryRepository
 import com.aaronhktan.cantonesedictionary.logic.database.SearchHistoryItem
 import com.aaronhktan.cantonesedictionary.logic.entry.Entry
 import com.aaronhktan.cantonesedictionary.logic.utils.InputMethod
-import com.aaronhktan.cantonesedictionary.ui.components.entry.EntryDetail
-import com.aaronhktan.cantonesedictionary.ui.components.entry.EntryDetailViewModel
+import com.aaronhktan.cantonesedictionary.ui.components.shared.CopyMenu
 import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
-import kotlinx.coroutines.launch
+import java.util.Objects
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,6 +58,9 @@ fun HistoryScreen(
     viewListState: LazyListState,
     onSelectedIndexChanged: (Int) -> Unit,
     onNavToEntry: (Int) -> Unit,
+    onCopyVisibilityChange: (Int, Boolean) -> Unit,
+    onRemoveSearch: (SearchHistoryItem) -> Unit,
+    onRemoveView: (Entry) -> Unit,
     onDismissRequest: () -> Unit,
     onSearch: (String, InputMethod) -> Unit,
     modifier: Modifier = Modifier
@@ -98,6 +91,9 @@ fun HistoryScreen(
             viewListState,
             onSelectedIndexChanged,
             onNavToEntry,
+            onCopyVisibilityChange,
+            onRemoveSearch,
+            onRemoveView,
             onDismissRequest,
             onSearch,
             modifier = Modifier.fillMaxHeight(0.95f)
@@ -113,6 +109,9 @@ private fun HistoryScreenContent(
     viewListState: LazyListState,
     onSelectedIndexChanged: (Int) -> Unit,
     onNavToEntry: (Int) -> Unit,
+    onCopyVisibilityChange: (Int, Boolean) -> Unit,
+    onRemoveSearch: (SearchHistoryItem) -> Unit,
+    onRemoveView: (Entry) -> Unit,
     onDismissRequest: () -> Unit,
     onSearch: (String, InputMethod) -> Unit,
     modifier: Modifier = Modifier
@@ -161,22 +160,18 @@ private fun HistoryScreenContent(
                         ) {
                             items(
                                 historyScreenUiState.searchHistory,
-                                key = { item -> item.id }) { item ->
+                                key = { item -> Objects.hash(item) }) { item ->
                                 SearchHistoryRow(
                                     item = item,
+                                    onRemoveSearch,
                                     modifier = Modifier
+                                        .animateItem()
                                         .fillMaxWidth()
                                         .combinedClickable(
                                             role = Role.Button,
                                             onClick = {
                                                 onDismissRequest()
                                                 onSearch(item.searchTerm, item.inputMethod)
-                                            },
-                                            onLongClick = {
-                                                haptics.performHapticFeedback(
-                                                    HapticFeedbackType.LongPress
-                                                )
-                                                /* TODO: Implement deleting from search history */
                                             }
                                         )
                                 )
@@ -192,26 +187,46 @@ private fun HistoryScreenContent(
                         ) {
                             items(
                                 historyScreenUiState.viewHistory,
-                                key = { item -> item.id }) { item ->
-                                EntryRow(
-                                    item,
-                                    historyScreenUiState,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .combinedClickable(
-                                            role = Role.Button,
-                                            onClick = {
-                                                onDismissRequest()
-                                                onNavToEntry(item.id)
-                                            },
-                                            onLongClick = {
-                                                haptics.performHapticFeedback(
-                                                    HapticFeedbackType.LongPress
-                                                )
-                                                /* TODO: Implement deleting from search history */
-                                            }
-                                        )
-                                )
+                                key = { item -> item.id }) { entry ->
+
+                                Box(
+                                    modifier = Modifier.animateItem()
+                                ) {
+                                    EntryRow(
+                                        entry,
+                                        historyScreenUiState,
+                                        onRemoveView,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .combinedClickable(
+                                                role = Role.Button,
+                                                onClick = {
+                                                    onDismissRequest()
+                                                    onNavToEntry(entry.id)
+                                                },
+                                                onLongClick = {
+                                                    haptics.performHapticFeedback(
+                                                        HapticFeedbackType.LongPress
+                                                    )
+                                                    onCopyVisibilityChange(entry.id, true)
+                                                }
+                                            )
+                                    )
+
+                                    CopyMenu(
+                                        entry,
+                                        historyScreenUiState.copyMenuVisible.getOrDefault(
+                                            entry.id,
+                                            false
+                                        ),
+                                        onCopyMenuDismissed = {
+                                            onCopyVisibilityChange(
+                                                entry.id,
+                                                false
+                                            )
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
@@ -222,66 +237,141 @@ private fun HistoryScreenContent(
 }
 
 @Composable
-private fun SearchHistoryRow(item: SearchHistoryItem, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .padding(dimensionResource(R.dimen.content_padding))
+private fun SearchHistoryRow(
+    item: SearchHistoryItem,
+    onRemoveSearch: (SearchHistoryItem) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val dismissState = rememberSwipeToDismissBoxState()
+
+    SwipeToDismissBox(
+        state = dismissState,
+        backgroundContent = {
+            val direction = dismissState.dismissDirection
+            val color =
+                if (direction == SwipeToDismissBoxValue.EndToStart) MaterialTheme.colorScheme.errorContainer else Color.Transparent
+            val icon =
+                if (direction == SwipeToDismissBoxValue.EndToStart) Icons.Default.Delete else null
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(color)
+                    .padding(horizontal = dimensionResource(R.dimen.content_padding)),
+                horizontalArrangement = if (
+                    direction == SwipeToDismissBoxValue.StartToEnd
+                ) Arrangement.Start else Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
+        },
+        enableDismissFromStartToEnd = false,
+        enableDismissFromEndToStart = true,
+        modifier = modifier,
+        onDismiss = { onRemoveSearch(item) }
     ) {
-        Text(
-            text = item.searchTerm,
-            style = MaterialTheme.typography.headlineSmall,
-            overflow = TextOverflow.Ellipsis,
-            maxLines = 1,
-        )
-        Text(
-            text = item.inputMethod.descriptionString(),
-            color = MaterialTheme.colorScheme.secondary,
-            style = MaterialTheme.typography.bodyMedium,
-            overflow = TextOverflow.Ellipsis,
-            maxLines = 1,
-        )
+        Column(
+            modifier = modifier
+                .padding(dimensionResource(R.dimen.content_padding))
+        ) {
+            Text(
+                text = item.searchTerm,
+                style = MaterialTheme.typography.headlineSmall,
+                overflow = TextOverflow.Ellipsis,
+                maxLines = 1,
+            )
+            Text(
+                text = item.inputMethod.descriptionString(),
+                color = MaterialTheme.colorScheme.secondary,
+                style = MaterialTheme.typography.bodyMedium,
+                overflow = TextOverflow.Ellipsis,
+                maxLines = 1,
+            )
+        }
     }
 }
 
 @Composable
-fun EntryRow(
+private fun EntryRow(
     entry: Entry,
     historyScreenUiState: HistoryScreenUiState,
+    onRemoveView: (Entry) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .padding(dimensionResource(R.dimen.content_padding))
+    val dismissState = rememberSwipeToDismissBoxState()
+
+    SwipeToDismissBox(
+        state = dismissState,
+        backgroundContent = {
+            val direction = dismissState.dismissDirection
+            val color =
+                if (direction == SwipeToDismissBoxValue.EndToStart) MaterialTheme.colorScheme.errorContainer else Color.Transparent
+            val icon =
+                if (direction == SwipeToDismissBoxValue.EndToStart) Icons.Default.Delete else null
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(color)
+                    .padding(horizontal = dimensionResource(R.dimen.content_padding)),
+                horizontalArrangement = if (
+                    direction == SwipeToDismissBoxValue.StartToEnd
+                ) Arrangement.Start else Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
+        },
+        enableDismissFromStartToEnd = false,
+        enableDismissFromEndToStart = true,
+        modifier = modifier,
+        onDismiss = { onRemoveView(entry) }
     ) {
-        Text(
-            text = entry.getCharacters(
-                options = historyScreenUiState.entryCharactersOptions,
-                useColours = true,
-                colourPhoneticType = historyScreenUiState.entryColourPhoneticType,
-                jyutpingToneColours = historyScreenUiState.jyutpingToneColours,
-                pinyinToneColours = historyScreenUiState.pinyinToneColours,
-            ),
-            style = MaterialTheme.typography.headlineSmall,
-            overflow = TextOverflow.Ellipsis,
-            maxLines = 1,
-        )
-        Text(
-            text = entry.getPhonetic(
-                options = historyScreenUiState.previewPhoneticOptions,
-                cantoneseOptions = historyScreenUiState.previewCantonesePhoneticOptions,
-                mandarinOptions = historyScreenUiState.previewMandarinPhoneticOptions,
-            ),
-            color = MaterialTheme.colorScheme.secondary,
-            style = MaterialTheme.typography.bodyMedium,
-            overflow = TextOverflow.Ellipsis,
-            maxLines = 1,
-        )
-        Text(
-            text = entry.getDefinitionSnippet(),
-            style = MaterialTheme.typography.bodyMedium,
-            overflow = TextOverflow.Ellipsis,
-            maxLines = 1,
-        )
+        Column(
+            modifier = modifier
+                .padding(dimensionResource(R.dimen.content_padding))
+        ) {
+            Text(
+                text = entry.getCharacters(
+                    options = historyScreenUiState.entryCharactersOptions,
+                    useColours = true,
+                    colourPhoneticType = historyScreenUiState.entryColourPhoneticType,
+                    jyutpingToneColours = historyScreenUiState.jyutpingToneColours,
+                    pinyinToneColours = historyScreenUiState.pinyinToneColours,
+                ),
+                style = MaterialTheme.typography.headlineSmall,
+                overflow = TextOverflow.Ellipsis,
+                maxLines = 1,
+            )
+            Text(
+                text = entry.getPhonetic(
+                    options = historyScreenUiState.previewPhoneticOptions,
+                    cantoneseOptions = historyScreenUiState.previewCantonesePhoneticOptions,
+                    mandarinOptions = historyScreenUiState.previewMandarinPhoneticOptions,
+                ),
+                color = MaterialTheme.colorScheme.secondary,
+                style = MaterialTheme.typography.bodyMedium,
+                overflow = TextOverflow.Ellipsis,
+                maxLines = 1,
+            )
+            Text(
+                text = entry.getDefinitionSnippet(),
+                style = MaterialTheme.typography.bodyMedium,
+                overflow = TextOverflow.Ellipsis,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -294,7 +384,8 @@ fun SearchHistoryRowPreview() {
                 searchTerm = "Hello",
                 inputMethod = InputMethod.AUTO_DETECT,
                 timestamp = ""
-            )
+            ),
+            onRemoveSearch = {}
         )
     }
 }

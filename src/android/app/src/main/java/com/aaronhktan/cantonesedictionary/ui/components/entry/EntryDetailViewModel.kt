@@ -80,12 +80,22 @@ class EntryDetailViewModel(application: Application) : AndroidViewModel(applicat
                             return@onEach
                         }
 
-                        delay(300.milliseconds)
+                        delay(150.milliseconds)
                         currentCoroutineContext().ensureActive()
 
                         viewModelScope.launch(Dispatchers.IO) {
                             val userHistory = SQLUserHistory(_databaseManager.await())
                             userHistory.addViewToHistory(entry)
+                        }
+
+                        viewModelScope.launch(Dispatchers.IO) {
+                            val userData = SQLUserData(_databaseManager.await())
+                            _entrySaved.value = userData.fetchSavedByUnique(
+                                traditional = entry.traditional,
+                                simplified = entry.simplified,
+                                jyutping = entry.jyutping,
+                                pinyin = entry.pinyin
+                            )
                         }
 
                         _currentEntry.value = entry
@@ -284,6 +294,8 @@ class EntryDetailViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+
+
     fun setCopyMenuVisible(visible: Boolean) {
         _uiState.update {
             it.copy(
@@ -324,6 +336,21 @@ class EntryDetailViewModel(application: Application) : AndroidViewModel(applicat
             jyutping = _currentEntry.value!!.jyutping,
             pinyin = _currentEntry.value!!.pinyin
         )
+
+        _entrySaved.value = userData.fetchSavedByUnique(
+            traditional = _currentEntry.value!!.traditional,
+            simplified = _currentEntry.value!!.simplified,
+            jyutping = _currentEntry.value!!.jyutping,
+            pinyin = _currentEntry.value!!.pinyin
+        )
+    }
+
+    suspend fun refreshEntrySaved() {
+        if (_currentEntry.value == null) {
+            return
+        }
+
+        val userData = SQLUserData(_databaseManager.await())
 
         _entrySaved.value = userData.fetchSavedByUnique(
             traditional = _currentEntry.value!!.traditional,

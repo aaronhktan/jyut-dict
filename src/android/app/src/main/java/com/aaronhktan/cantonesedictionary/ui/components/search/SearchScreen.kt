@@ -1,6 +1,5 @@
 package com.aaronhktan.cantonesedictionary.ui.components.search
 
-import android.content.ClipData
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -31,7 +30,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowBackIosNew
-import androidx.compose.material.icons.filled.BorderColor
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DriveFileRenameOutline
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -78,7 +76,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -132,6 +129,7 @@ fun SearchScreenContents(
     onInputMethodSelectorToggled: (Boolean) -> Unit,
     onInputMethodChanged: (InputMethod) -> Unit,
     onEntrySelected: (Entry) -> Unit,
+    onSaveEntry: (Entry, Boolean) -> Unit,
     onCopyVisibilityChange: (Int, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -183,6 +181,7 @@ fun SearchScreenContents(
                     }
                 },
                 onLanguageSelectorToggled = onInputMethodSelectorToggled,
+                onSaveEntry = onSaveEntry,
                 onCopyVisibilityChange = onCopyVisibilityChange,
                 modifier = Modifier
                     .fillMaxWidth(),
@@ -245,6 +244,7 @@ fun SearchScreenContents(
                     onEntrySelected(result)
                 },
                 onLanguageSelectorToggled = onInputMethodSelectorToggled,
+                onSaveEntry = onSaveEntry,
                 onCopyVisibilityChange = onCopyVisibilityChange,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -387,6 +387,7 @@ private fun SearchResults(
     onLanguageSelectorToggled: (Boolean) -> Unit,
     onInputMethodChanged: (InputMethod) -> Unit,
     onEntrySelected: (Entry) -> Unit,
+    onSaveEntry: (Entry, Boolean) -> Unit,
     onCopyVisibilityChange: (Int, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -454,6 +455,7 @@ private fun SearchResults(
                         EntryRow(
                             entry,
                             searchScreenUiState,
+                            onSaveEntry,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .combinedClickable(

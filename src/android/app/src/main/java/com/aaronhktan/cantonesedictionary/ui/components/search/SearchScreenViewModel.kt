@@ -1,4 +1,4 @@
-package com.aaronhktan.cantonesedictionary.ui.components
+package com.aaronhktan.cantonesedictionary.ui.components.search
 
 import android.app.Application
 import android.util.Log
@@ -11,11 +11,13 @@ import androidx.lifecycle.viewModelScope
 import com.aaronhktan.cantonesedictionary.MainApplication
 import com.aaronhktan.cantonesedictionary.data.repository.DictionaryRepository
 import com.aaronhktan.cantonesedictionary.logic.database.DatabaseManager
+import com.aaronhktan.cantonesedictionary.logic.database.SQLUserData
 import com.aaronhktan.cantonesedictionary.logic.database.SQLUserHistory
 import com.aaronhktan.cantonesedictionary.logic.entry.Entry
 import com.aaronhktan.cantonesedictionary.logic.search.SQLSearch
 import com.aaronhktan.cantonesedictionary.logic.utils.InputMethod
 import com.aaronhktan.cantonesedictionary.logic.utils.InputMethodDetector
+import com.aaronhktan.cantonesedictionary.ui.components.SearchScreenUiState
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -83,7 +85,10 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
                             delay(300.milliseconds)
                             currentCoroutineContext().ensureActive()
                         }
+
                         viewModelScope.launch(Dispatchers.IO) {
+                            delay(200.milliseconds)
+                            currentCoroutineContext().ensureActive()
                             val userHistory = SQLUserHistory(_databaseManager.await())
                             val mostRecentSearch = userHistory.fetchMostRecentSearch()
                             if (mostRecentSearch != null) {
@@ -95,6 +100,7 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
                                 userHistory.addSearchToHistory(query, method)
                             }
                         }
+
                         emit(result)
                     }
                 }
@@ -342,6 +348,26 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
                 selectedInputMethod = method
             )
         }
+    }
+
+    suspend fun saveEntry(entry: Entry) {
+        val userData = SQLUserData(_databaseManager.await())
+        userData.addSaved(
+            traditional = entry.traditional,
+            simplified = entry.simplified,
+            jyutping = entry.jyutping,
+            pinyin = entry.pinyin
+        )
+    }
+
+    suspend fun removeSavedEntry(entry: Entry) {
+        val userData = SQLUserData(_databaseManager.await())
+        userData.removeSaved(
+            traditional = entry.traditional,
+            simplified = entry.simplified,
+            jyutping = entry.jyutping,
+            pinyin = entry.pinyin
+        )
     }
 
     fun setCopyMenuVisible(id: Int, visible: Boolean) {

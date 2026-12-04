@@ -28,4 +28,6 @@ data class HistoryScreenUiState @OptIn(ExperimentalMaterial3Api::class) construc
 
     val jyutpingToneColours: List<Color> = Defaults.jyutpingToneColours,
     val pinyinToneColours: List<Color> = Defaults.pinyinToneColours,
+
+    val copyMenuVisible: Map<Int, Boolean> = mapOf(),
 )

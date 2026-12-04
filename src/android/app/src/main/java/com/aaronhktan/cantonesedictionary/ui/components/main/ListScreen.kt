@@ -17,9 +17,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
@@ -62,6 +62,7 @@ fun ListScreen(
     onShowHandwriting: () -> Unit,
     onInputMethodChanged: (InputMethod) -> Unit,
     onEntrySelected: (Entry) -> Unit,
+    onSaveEntry: (Entry, Boolean) -> Unit,
     onCopyVisibilityChange: (Int, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -88,6 +89,7 @@ fun ListScreen(
                         inputMethodSelectorExpanded = false
                     },
                     onEntrySelected = onEntrySelected,
+                    onSaveEntry = onSaveEntry,
                     onCopyVisibilityChange = onCopyVisibilityChange,
                     Modifier
                         .padding(
@@ -116,6 +118,7 @@ fun ListScreen(
                         inputMethodSelectorExpanded = false
                     },
                     onEntrySelected = onEntrySelected,
+                    onSaveEntry = onSaveEntry,
                     onCopyVisibilityChange = onCopyVisibilityChange,
                     Modifier
                         .fillMaxWidth()
@@ -223,7 +226,7 @@ private fun NavigationToolbar(
         IconButton(
             onClick = onShowSaved,
         ) {
-            Icon(Icons.Filled.Star, contentDescription = "Saved")
+            Icon(Icons.Filled.Bookmarks, contentDescription = "Saved")
         }
         IconButton(
             onClick = onShowSettings,
@@ -249,7 +252,8 @@ fun SearchScreenPreviewSinglePane() {
             onShowHandwriting = {},
             onInputMethodChanged = {},
             onEntrySelected = {},
-            onCopyVisibilityChange = { _, _ -> },
+            onSaveEntry = { _, _, -> },
+            onCopyVisibilityChange = { _, _ -> }
         )
     }
 }
@@ -270,7 +274,8 @@ fun SearchScreenPreviewDoublePane() {
             onShowHandwriting = {},
             onInputMethodChanged = {},
             onEntrySelected = {},
-            onCopyVisibilityChange = { _, _ -> },
+            onSaveEntry = { _, _ -> },
+            onCopyVisibilityChange = { _, _ -> }
         )
     }
 }
