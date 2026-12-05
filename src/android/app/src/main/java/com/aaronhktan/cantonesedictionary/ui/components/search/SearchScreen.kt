@@ -462,7 +462,7 @@ private fun SearchResults(
                     }
                 )
             ) {
-                items(searchResults, key = { entry -> entry.id }) { entry ->
+                items(searchResults, key = { entry -> entry.hashCode() }) { entry ->
                     Box {
                         EntryRow(
                             entry,

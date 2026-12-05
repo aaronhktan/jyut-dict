@@ -2,6 +2,7 @@ package com.aaronhktan.cantonesedictionary.ui.components.example
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -19,19 +20,17 @@ import com.aaronhktan.cantonesedictionary.logic.example.Example
 @Composable
 fun ExampleList(
     exampleScreenUiState: ExampleScreenUiState,
+    onBack: () -> Unit,
     onNavToExample: (Example) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val activity = context as? ComponentActivity
-
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(
                 title = {},
                 navigationIcon = {
-                    IconButton(onClick = { activity?.onBackPressedDispatcher?.onBackPressed() }) {
+                    IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.Filled.ArrowBackIosNew,
                             contentDescription = "Return to search results",
@@ -48,6 +47,7 @@ fun ExampleList(
                         example,
                         exampleScreenUiState,
                         Modifier
+                            .fillMaxWidth()
                             .clickable(
                                 onClick = { onNavToExample(example) }
                             )

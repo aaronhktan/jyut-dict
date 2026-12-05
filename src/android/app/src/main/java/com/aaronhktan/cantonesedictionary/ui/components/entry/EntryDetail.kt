@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Grid
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -72,11 +73,13 @@ import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
 import kotlinx.coroutines.launch
 import java.util.EnumSet
 import java.util.Locale
+import java.util.Objects
 
 @Composable
 fun EntryDetail(
     entryDetailUiState: EntryDetailUiState,
     showBackButton: Boolean,
+    onBack: () -> Unit,
     onNavToExampleList: (List<Example>) -> Unit,
     onCopyVisibilityChange: (Boolean) -> Unit,
     onEntrySaved: (Boolean) -> Unit,
@@ -88,8 +91,6 @@ fun EntryDetail(
 
     val entry = entryDetailUiState.currentEntry
 
-    val context = LocalContext.current
-    val activity = context as? ComponentActivity
     val clipboardManager = LocalClipboard.current
     val haptics = LocalHapticFeedback.current
 
@@ -101,7 +102,7 @@ fun EntryDetail(
                     title = {},
                     navigationIcon = {
                         if (showBackButton) {
-                            IconButton(onClick = { activity?.onBackPressedDispatcher?.onBackPressed() }) {
+                            IconButton(onClick = onBack) {
                                 Icon(
                                     imageVector = Icons.Filled.ArrowBackIosNew,
                                     contentDescription = "Return to search results",
@@ -176,7 +177,9 @@ fun EntryDetail(
                 ),
                 verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing)),
             ) {
-                item {
+                item(
+                    key = entry.hashCode()
+                ) {
                     SelectionContainer {
                         Text(
                             text = entry.getCharacters(
@@ -204,37 +207,46 @@ fun EntryDetail(
 
                 val examplesBySource = entryDetailUiState.examplesBySource.orEmpty()
                 if (examplesBySource.isNotEmpty()) {
-                    item {
-                        Column(
+                    items(
+                        examplesBySource.entries.toList(),
+                        key = { (source, _) -> source }
+                    ) { (source, examples) ->
+                        ExampleCard(
+                            entryDetailUiState,
+                            source,
+                            examples,
                             modifier = Modifier.animateItem(
                                 fadeInSpec = tween(durationMillis = 250),
                                 fadeOutSpec = tween(durationMillis = 150),
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(
-                                dimensionResource(R.dimen.column_spacing)
                             )
-                        ) {
-                            examplesBySource.forEach { (source, examples) ->
-                                ExampleCard(entryDetailUiState, source, examples)
-                            }
+                        )
+                    }
+                }
 
-                            if (entryDetailUiState.allExamples != null) {
-                                FilledTonalButton(
-                                    onClick = { onNavToExampleList(entryDetailUiState.allExamples) },
-                                    shapes = ButtonDefaults.shapes(),
-                                    modifier = Modifier.align(Alignment.End)
+                if (!entryDetailUiState.allExamples.isNullOrEmpty()) {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .animateItem(
+                                    fadeInSpec = tween(durationMillis = 250),
+                                    fadeOutSpec = tween(durationMillis = 150),
+                                )
+                        ) {
+                            Spacer(Modifier.weight(1f))
+                            FilledTonalButton(
+                                onClick = { onNavToExampleList(entryDetailUiState.allExamples) },
+                                shapes = ButtonDefaults.shapes(),
+                            ) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(
+                                        dimensionResource(R.dimen.row_spacing)
+                                    )
                                 ) {
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(
-                                            dimensionResource(R.dimen.row_spacing)
-                                        )
-                                    ) {
-                                        Text("View all examples")
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                            contentDescription = "Forward arrow"
-                                        )
-                                    }
+                                    Text("View all examples")
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                        contentDescription = "Forward arrow"
+                                    )
                                 }
                             }
                         }
@@ -640,6 +652,7 @@ private fun EntryDetailPreview() {
         EntryDetail(
             entryDetailUiState = entryDetailUiState,
             showBackButton = true,
+            onBack = {},
             onNavToExampleList = {},
             onCopyVisibilityChange = { _ -> },
             onEntrySaved = { _ -> },

@@ -58,14 +58,12 @@ import kotlin.math.max
 @Composable
 fun ExampleDetail(
     exampleScreenUiState: ExampleScreenUiState,
+    onBack: () -> Unit,
     onSpeak: (String, String, Locale) -> Unit,
     onSpeakErrorDismissed: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val example = exampleScreenUiState.currentExample
-
-    val context = LocalContext.current
-    val activity = context as? ComponentActivity
 
     if (example != null) {
         Scaffold(
@@ -74,7 +72,7 @@ fun ExampleDetail(
                 TopAppBar(
                     title = {},
                     navigationIcon = {
-                        IconButton(onClick = { activity?.onBackPressedDispatcher?.onBackPressed() }) {
+                        IconButton(onClick = onBack) {
                             Icon(
                                 imageVector = Icons.Filled.ArrowBackIosNew,
                                 contentDescription = "Return to search results",
@@ -544,6 +542,7 @@ private fun EntryDetailPreview() {
     CantoneseDictionaryTheme {
         ExampleDetail(
             exampleScreenUiState = exampleScreenUiState,
+            onBack = {},
             onSpeak = { _, _, _ -> },
             onSpeakErrorDismissed = {}
         )

@@ -27,6 +27,7 @@ import java.util.Locale
 fun DetailScreen(
     entryDetailUiState: EntryDetailUiState,
     detailNavController: NavHostController,
+    onBack: () -> Unit,
     isSinglePane: Boolean,
     onCopyVisibilityChange: (Boolean) -> Unit,
     onEntrySaved: (Boolean) -> Unit,
@@ -66,6 +67,7 @@ fun DetailScreen(
             EntryDetail(
                 entryDetailUiState = entryDetailUiState,
                 showBackButton = isSinglePane,
+                onBack = onBack,
                 onNavToExampleList = { examples ->
                     repository.setExamples(examples)
                     detailNavController.navigate("exampleList")
@@ -81,6 +83,7 @@ fun DetailScreen(
         composable("examplelist") {
             ExampleList(
                 exampleScreenUiState,
+                onBack = onBack,
                 onNavToExample = { example ->
                     repository.selectExample(example)
                     detailNavController.navigate("example")
@@ -91,6 +94,7 @@ fun DetailScreen(
         composable("example") {
             ExampleDetail(
                 exampleScreenUiState,
+                onBack = onBack,
                 onSpeak = onSpeak,
                 onSpeakErrorDismissed = onSpeakErrorDismissed,
             )

@@ -1,6 +1,6 @@
 package com.aaronhktan.cantonesedictionary.ui.components.main
 
-import androidx.activity.compose.BackHandler
+import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -45,7 +45,6 @@ import com.aaronhktan.cantonesedictionary.R
 import com.aaronhktan.cantonesedictionary.data.repository.DictionaryRepository
 import com.aaronhktan.cantonesedictionary.logic.database.DatabaseManager
 import com.aaronhktan.cantonesedictionary.logic.utils.InputMethod
-import com.aaronhktan.cantonesedictionary.ui.components.search.SearchScreenViewModel
 import com.aaronhktan.cantonesedictionary.ui.components.entry.EntryDetailViewModel
 import com.aaronhktan.cantonesedictionary.ui.components.handwriting.HandwritingScreen
 import com.aaronhktan.cantonesedictionary.ui.components.handwriting.HandwritingScreenViewModel
@@ -53,6 +52,7 @@ import com.aaronhktan.cantonesedictionary.ui.components.history.HistoryScreen
 import com.aaronhktan.cantonesedictionary.ui.components.history.HistoryScreenViewModel
 import com.aaronhktan.cantonesedictionary.ui.components.saved.SavedScreen
 import com.aaronhktan.cantonesedictionary.ui.components.saved.SavedScreenViewModel
+import com.aaronhktan.cantonesedictionary.ui.components.search.SearchScreenViewModel
 import com.aaronhktan.cantonesedictionary.ui.components.settings.SettingsScreen
 import com.aaronhktan.cantonesedictionary.ui.components.settings.SettingsScreenViewModel
 import com.aaronhktan.cantonesedictionary.ui.components.transcription.TranscriptionScreen
@@ -61,6 +61,8 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
+
+private const val LOG_TAG = "HomeScreen"
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -447,16 +449,16 @@ fun HomeScreen(
             }
         },
         detailPane = {
-            BackHandler(
-                enabled = detailNavController.previousBackStackEntry != null
-            ) {
-                detailNavController.popBackStack()
-            }
-
             AnimatedPane {
                 DetailScreen(
                     entryDetailUiState,
                     detailNavController,
+                    onBack = {
+                        Log.d(LOG_TAG, "Going back!")
+                        if (detailNavController.previousBackStackEntry != null) {
+                            detailNavController.popBackStack()
+                        }
+                    },
                     isSinglePane,
                     onCopyVisibilityChange = { value ->
                         entryDetailViewModel.setCopyMenuVisible(value)
