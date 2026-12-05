@@ -1,8 +1,8 @@
 package com.aaronhktan.cantonesedictionary.ui.components.example
 
 import android.speech.tts.TextToSpeech
-import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -37,13 +38,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.aaronhktan.cantonesedictionary.R
+import com.aaronhktan.cantonesedictionary.data.local.LocalLanguageDataProvider
 import com.aaronhktan.cantonesedictionary.logic.entry.CantoneseOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryCharactersOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryPhoneticOptions
@@ -51,6 +53,7 @@ import com.aaronhktan.cantonesedictionary.logic.entry.MandarinOptions
 import com.aaronhktan.cantonesedictionary.logic.example.Example
 import com.aaronhktan.cantonesedictionary.logic.example.Translation
 import com.aaronhktan.cantonesedictionary.logic.example.TranslationSet
+import com.aaronhktan.cantonesedictionary.ui.components.utils.getContrastingColour
 import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
 import java.util.Locale
 import kotlin.math.max
@@ -94,6 +97,23 @@ fun ExampleDetail(
                 verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing)),
             ) {
                 item {
+                    val backgroundColour =
+                        LocalLanguageDataProvider.iso693ToColour[example.sourceLanguage] ?: Color.Gray
+                    Text(
+                        text = LocalLanguageDataProvider.iso693ToLanguageName[example.sourceLanguage]
+                            ?: "Other",
+                        modifier = Modifier
+                            .background(
+                                color = backgroundColour,
+                                shape = RoundedCornerShape(50)
+                            )
+                            .padding(
+                                horizontal = dimensionResource(R.dimen.language_capsule_padding_horizontal),
+                                vertical = dimensionResource(R.dimen.language_capsule_padding_vertical)
+                            ),
+                        color = getContrastingColour(backgroundColour),
+                        style = MaterialTheme.typography.titleMedium
+                    )
                     SelectionContainer {
                         Text(
                             text = example.getCharacters(
@@ -141,8 +161,8 @@ fun CantonesePronunciationView(
     modifier: Modifier = Modifier
 ) {
     var containerHeight by remember { mutableIntStateOf(0) }
+    var gridHeight by remember { mutableIntStateOf(0) }
     var buttonHeight by remember { mutableIntStateOf(0) }
-    var textHeight by remember { mutableIntStateOf(0) }
 
     val options = exampleScreenUiState.entryCantonesePhoneticOptions
     var rowIdx = 0
@@ -152,7 +172,11 @@ fun CantonesePronunciationView(
             rowGap(4.dp)
             columnGap(8.dp)
         },
-        modifier = modifier,
+        modifier = modifier
+            .onSizeChanged {
+                gridHeight = it.height
+                containerHeight = max(containerHeight, gridHeight)
+            },
     ) {
         if (options.isNotEmpty()) {
             FilledIconButton(
@@ -191,10 +215,6 @@ fun CantonesePronunciationView(
             Row(
                 horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
                 modifier = Modifier
-                    .onSizeChanged {
-                        textHeight = it.height
-                        containerHeight = max(containerHeight, textHeight)
-                    }
                     .gridItem(
                         row = rowIdx,
                         column = 2,
@@ -225,10 +245,6 @@ fun CantonesePronunciationView(
             Row(
                 horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
                 modifier = Modifier
-                    .onSizeChanged {
-                        textHeight = it.height
-                        containerHeight = max(containerHeight, textHeight)
-                    }
                     .gridItem(
                         row = rowIdx,
                         column = 2,
@@ -259,10 +275,6 @@ fun CantonesePronunciationView(
             Row(
                 horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
                 modifier = Modifier
-                    .onSizeChanged {
-                        textHeight = it.height
-                        containerHeight = max(containerHeight, textHeight)
-                    }
                     .gridItem(
                         row = rowIdx++,
                         column = 2,
@@ -299,8 +311,8 @@ fun MandarinPronunciationView(
     modifier: Modifier = Modifier
 ) {
     var containerHeight by remember { mutableIntStateOf(0) }
+    var gridHeight by remember { mutableIntStateOf(0) }
     var buttonHeight by remember { mutableIntStateOf(0) }
-    var textHeight by remember { mutableIntStateOf(0) }
 
     val options = exampleScreenUiState.entryMandarinPhoneticOptions
     var rowIdx = 0
@@ -310,7 +322,11 @@ fun MandarinPronunciationView(
             rowGap(4.dp)
             columnGap(8.dp)
         },
-        modifier = modifier,
+        modifier = modifier
+            .onSizeChanged {
+                gridHeight = it.height
+                containerHeight = max(containerHeight, gridHeight)
+            },
     ) {
         if (options.isNotEmpty()) {
             FilledIconButton(
@@ -349,10 +365,6 @@ fun MandarinPronunciationView(
             Row(
                 horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
                 modifier = Modifier
-                    .onSizeChanged {
-                        textHeight = it.height
-                        containerHeight = max(containerHeight, textHeight)
-                    }
                     .gridItem(
                         row = rowIdx,
                         column = 2,
@@ -383,10 +395,6 @@ fun MandarinPronunciationView(
             Row(
                 horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
                 modifier = Modifier
-                    .onSizeChanged {
-                        textHeight = it.height
-                        containerHeight = max(containerHeight, textHeight)
-                    }
                     .gridItem(
                         row = rowIdx,
                         column = 2,
@@ -417,10 +425,6 @@ fun MandarinPronunciationView(
             Row(
                 horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
                 modifier = Modifier
-                    .onSizeChanged {
-                        textHeight = it.height
-                        containerHeight = max(containerHeight, textHeight)
-                    }
                     .gridItem(
                         row = rowIdx,
                         column = 2,
@@ -451,10 +455,6 @@ fun MandarinPronunciationView(
             Row(
                 horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.row_spacing)),
                 modifier = Modifier
-                    .onSizeChanged {
-                        textHeight = it.height
-                        containerHeight = max(containerHeight, textHeight)
-                    }
                     .gridItem(
                         row = rowIdx,
                         column = 2,
