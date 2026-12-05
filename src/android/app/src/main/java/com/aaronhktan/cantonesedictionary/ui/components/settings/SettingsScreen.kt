@@ -84,6 +84,7 @@ fun SettingsScreen(
     onResetSettings: () -> Unit,
     onStartLogging: () -> Unit,
     onStopLogging: () -> Unit,
+    onDatabaseStateChange: (String?) -> Unit,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -237,6 +238,7 @@ fun SettingsScreen(
                         onResetSettings = onResetSettings,
                         onStartLogging = onStartLogging,
                         onStopLogging = onStopLogging,
+                        onDatabaseStateChange = onDatabaseStateChange,
                     )
                 }
             }

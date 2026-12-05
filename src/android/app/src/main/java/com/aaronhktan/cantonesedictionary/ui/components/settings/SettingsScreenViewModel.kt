@@ -5,7 +5,6 @@ import android.util.Log
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.aaronhktan.cantonesedictionary.MainApplication
@@ -42,6 +41,9 @@ class SettingsScreenViewModel(application: Application) : AndroidViewModel(appli
 
     private val _logFile = MutableStateFlow<File?>(null)
     val logFile = _logFile.asStateFlow()
+
+    private val _databaseState = MutableStateFlow<String?>(null)
+    val databaseState = _databaseState.asStateFlow()
 
     @OptIn(ExperimentalMaterial3Api::class)
     private val _uiState = MutableStateFlow(SettingsScreenUiState())
@@ -209,6 +211,17 @@ class SettingsScreenViewModel(application: Application) : AndroidViewModel(appli
                     }
                 }
         }
+
+        viewModelScope.launch {
+            databaseState
+                .collect { value ->
+                    _uiState.update {
+                        it.copy(
+                            databaseState = value
+                        )
+                    }
+                }
+        }
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -284,6 +297,10 @@ class SettingsScreenViewModel(application: Application) : AndroidViewModel(appli
         _repository.setPinyinToneColours(value)
     }
 
+    suspend fun setCheckForUpdates(value: Boolean) {
+        _repository.setCheckForUpdates(value)
+    }
+
     suspend fun resetSettings() {
         _repository.resetSettings()
     }
@@ -310,7 +327,7 @@ class SettingsScreenViewModel(application: Application) : AndroidViewModel(appli
         Log.d(LOG_TAG, "Stopped logging to file ${_logFile.value!!.absolutePath}")
     }
 
-    suspend fun setCheckForUpdates(value: Boolean) {
-        _repository.setCheckForUpdates(value)
+    fun setDatabaseState(state: String?) {
+        _databaseState.value = state
     }
 }

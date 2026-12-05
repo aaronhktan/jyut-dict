@@ -38,4 +38,6 @@ data class SettingsScreenUiState @OptIn(ExperimentalMaterial3Api::class) constru
 
     val loggingStarted: Boolean = false,
     val logFile: File? = null,
+
+    val databaseState: String? = null,
 )

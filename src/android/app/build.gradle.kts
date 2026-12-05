@@ -1,5 +1,3 @@
-import org.gradle.api.attributes.Usage
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -30,8 +28,8 @@ android {
         applicationId = "com.aaronhktan.cantonesedictionary"
         minSdk = 24
         targetSdk = 37
-        versionCode = 8
-        versionName = "1.26.1204"
+        versionCode = 10
+        versionName = "1.26.1205"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild {

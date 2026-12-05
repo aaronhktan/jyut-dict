@@ -293,7 +293,7 @@ suspend fun parseReturnedEntryRecords(statement: SQLiteStatement): List<Entry> {
                         } finally {
                             definitions.add(
                                 Definition(
-                                    definitionContent = definition!!,
+                                    definitionContent = definition!!.replace("ﾠ", " "),
                                     label = label,
                                     examples = examples,
                                 )

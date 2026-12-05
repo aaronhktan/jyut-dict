@@ -1,6 +1,8 @@
 package com.aaronhktan.cantonesedictionary.logic.database
 
 import android.content.Context
+import android.net.Uri
+import android.util.Log
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
@@ -13,6 +15,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import kotlin.io.path.Path
+import kotlin.io.path.inputStream
+import kotlin.use
 
 private const val LOG_TAG = "DatabaseManager"
 
@@ -27,7 +32,7 @@ class DatabaseManager {
     private lateinit var _readers: List<SQLiteConnection>
     private lateinit var _readerChannel: Channel<SQLiteConnection>
 
-    private suspend fun copyDatabaseFromBundle(context: Context) = withContext(Dispatchers.IO) {
+    suspend fun copyDatabaseFromBundle(context: Context) = withContext(Dispatchers.IO) {
         val localFile = File(context.filesDir, "dictionaries/$_dbFileName")
         localFilePath = localFile.absolutePath
         if (localFile.exists()) {
@@ -51,7 +56,7 @@ class DatabaseManager {
         }
     }
 
-    private suspend fun copyUserDatabaseFromBundle(context: Context) = withContext(Dispatchers.IO) {
+    suspend fun copyUserDatabaseFromBundle(context: Context) = withContext(Dispatchers.IO) {
         val localFile = File(context.filesDir, "dictionaries/$_userFileName")
         localUserFilePath = localFile.absolutePath
         if (localFile.exists()) {
@@ -75,7 +80,144 @@ class DatabaseManager {
         }
     }
 
-    private fun setupDatabase(context: Context) {
+    suspend fun checkpointDatabase() = withContext(Dispatchers.IO) {
+        write { conn ->
+            conn.prepare("PRAGMA wal_checkpoint(TRUNCATE)").use { statement ->
+                statement.step()
+            }
+        }
+    }
+
+    suspend fun deleteDatabase(context: Context): Boolean = withContext(Dispatchers.IO) {
+        close()
+
+        for (suffix in listOf("", "-wal", "-shm", "-journal")) {
+            val file = File(context.filesDir, "dictionaries/$_dbFileName$suffix")
+            if (file.exists()) {
+                file.delete()
+            }
+        }
+
+        return@withContext true
+    }
+
+    suspend fun importDatabase(from: Uri, context: Context): Boolean =
+        withContext(Dispatchers.IO) {
+            val localFile = File(context.filesDir, "dictionaries/$_dbFileName")
+            localFilePath = localFile.absolutePath
+            if (localFile.exists()) {
+                Log.e(LOG_TAG, "Attempted to import database when local database already exists!")
+                return@withContext false
+            }
+
+            localFile.parentFile?.mkdirs()
+            val tmp = File(localFile.parentFile, "$_dbFileName.tmp")
+
+            try {
+                context.contentResolver.openInputStream(from).use { inputStream ->
+                    tmp.outputStream().use { tmpOutputStream ->
+                        inputStream?.copyTo(tmpOutputStream)
+                    }
+                }
+                if (!tmp.renameTo(localFile)) {
+                    throw IOException("Failed to rename $tmp to $_dbFileName!")
+                }
+            } finally {
+                tmp.delete()
+            }
+
+            return@withContext true
+        }
+
+    suspend fun backupDatabase(context: Context) = withContext(Dispatchers.IO) {
+        for (i in (2..3).reversed()) {
+            val oldFile = File(context.filesDir, "dictionaries/dict_${i - 1}.db")
+            val newFile = File(context.filesDir, "dictionaries/dict_$i.db")
+            if (newFile.exists()) {
+                newFile.delete()
+            }
+            if (oldFile.exists()) {
+                oldFile.renameTo(newFile)
+            }
+        }
+
+        val localFile = File(context.filesDir, "dictionaries/$_dbFileName")
+        val backupFile = File(context.filesDir, "dictionaries/dict_1.db")
+        localFile.copyTo(backupFile)
+    }
+
+    suspend fun deleteBackups(context: Context) = withContext(Dispatchers.IO) {
+        for (i in 1..3) {
+            val file = File(context.filesDir, "dictionaries/dict_$i.db")
+            if (file.exists()) {
+                file.delete()
+            }
+        }
+    }
+
+    suspend fun restoreDatabase(context: Context): Boolean = withContext(Dispatchers.IO) {
+        val backupFile = File(context.filesDir, "dictionaries/dict_1.db")
+        if (!backupFile.exists()) {
+            return@withContext false
+        }
+
+        deleteDatabase(context)
+
+        val localFile = File(context.filesDir, "dictionaries/$_dbFileName")
+        backupFile.copyTo(localFile)
+        return@withContext true
+    }
+
+    suspend fun checkpointUserDatabase() = withContext(Dispatchers.IO) {
+        write { conn ->
+            conn.prepare("PRAGMA user.wal_checkpoint(TRUNCATE)").use { statement ->
+                statement.step()
+            }
+        }
+    }
+
+    suspend fun deleteUserDatabase(context: Context): Boolean = withContext(Dispatchers.IO) {
+        close()
+
+        for (suffix in listOf("", "-wal", "-shm", "-journal")) {
+            val file = File(context.filesDir, "dictionaries/$_userFileName$suffix")
+            if (file.exists()) {
+                file.delete()
+            }
+        }
+
+        return@withContext true
+    }
+
+    suspend fun importUserDatabase(from: Uri, context: Context): Boolean =
+        withContext(Dispatchers.IO) {
+            val localUserFile = File(context.filesDir, "dictionaries/$_userFileName")
+            localUserFilePath = localUserFile.absolutePath
+            if (localUserFile.exists()) {
+                Log.e(LOG_TAG, "Attempted to import user database when local user database already exists!")
+                return@withContext false
+            }
+
+            localUserFile.parentFile?.mkdirs()
+            val tmp = File(localUserFile.parentFile, "$_userFileName.tmp")
+
+            try {
+                context.contentResolver.openInputStream(from).use { inputStream ->
+                    tmp.outputStream().use { tmpOutputStream ->
+                        inputStream?.copyTo(tmpOutputStream)
+                    }
+                }
+                if (!tmp.renameTo(localUserFile)) {
+                    throw IOException("Failed to rename $tmp to $_userFileName!")
+                }
+            } finally {
+                tmp.delete()
+            }
+
+            return@withContext true
+        }
+
+    fun setupDatabase(context: Context) {
         val driver = BundledSQLiteDriver()
 
         val extensionPath = File(

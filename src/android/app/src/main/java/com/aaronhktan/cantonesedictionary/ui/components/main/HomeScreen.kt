@@ -311,6 +311,9 @@ fun HomeScreen(
             onDismissRequest = {
                 settingsScreenViewModel.hideSheet()
             },
+            onDatabaseStateChange = { state ->
+                settingsScreenViewModel.setDatabaseState(state)
+            },
             modifier = Modifier
                 .padding(top = with(density) {
                     WindowInsets.statusBars.getTop(this).toDp()
