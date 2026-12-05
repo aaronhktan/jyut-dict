@@ -1,6 +1,7 @@
 package com.aaronhktan.cantonesedictionary.ui.components.main
 
 import android.util.Log
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -452,6 +453,9 @@ fun HomeScreen(
             }
         },
         detailPane = {
+            val context = LocalContext.current
+            val activity = context as? ComponentActivity
+
             AnimatedPane {
                 DetailScreen(
                     entryDetailUiState,
@@ -460,6 +464,8 @@ fun HomeScreen(
                         Log.d(LOG_TAG, "Going back!")
                         if (detailNavController.previousBackStackEntry != null) {
                             detailNavController.popBackStack()
+                        } else {
+                            activity?.onBackPressedDispatcher?.onBackPressed()
                         }
                     },
                     isSinglePane,
