@@ -1,12 +1,26 @@
 package com.aaronhktan.cantonesedictionary.ui.components.main
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.aaronhktan.cantonesedictionary.MainApplication
+import com.aaronhktan.cantonesedictionary.data.repository.DictionaryRepository
 import com.aaronhktan.cantonesedictionary.ui.components.entry.EntryDetail
 import com.aaronhktan.cantonesedictionary.ui.components.entry.EntryDetailUiState
+import com.aaronhktan.cantonesedictionary.ui.components.example.ExampleDetail
+import com.aaronhktan.cantonesedictionary.ui.components.example.ExampleList
+import com.aaronhktan.cantonesedictionary.ui.components.example.ExampleScreenViewModel
 import java.util.Locale
 
 @Composable
@@ -20,19 +34,65 @@ fun DetailScreen(
     onSpeakErrorDismissed: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val application = context.applicationContext as MainApplication
+    val repository: DictionaryRepository =
+        application.container.dictionaryRepository
+
+    val exampleScreenViewModel: ExampleScreenViewModel = viewModel()
+    val exampleScreenUiState = exampleScreenViewModel.uiState.collectAsStateWithLifecycle().value
+
     NavHost(
         navController = detailNavController,
-        startDestination = "detail"
+        startDestination = "detail",
+        enterTransition = {
+            slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 10 } +
+                    fadeIn(tween(300, delayMillis = 90))
+        },
+        exitTransition = {
+            slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 10 } +
+                    fadeOut(tween(90))
+        },
+        popEnterTransition = {
+            slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 10 } +
+                    fadeIn(tween(300, delayMillis = 90))
+        },
+        popExitTransition = {
+            slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 10 } +
+                    fadeOut(tween(90))
+        }
     ) {
         composable("detail") {
             EntryDetail(
                 entryDetailUiState = entryDetailUiState,
                 showBackButton = isSinglePane,
+                onNavToExampleList = { examples ->
+                    repository.setExamples(examples)
+                    detailNavController.navigate("exampleList")
+                },
                 onCopyVisibilityChange = onCopyVisibilityChange,
                 onEntrySaved = onEntrySaved,
                 onSpeak = onSpeak,
                 onSpeakErrorDismissed = onSpeakErrorDismissed,
                 modifier = modifier,
+            )
+        }
+
+        composable("examplelist") {
+            ExampleList(
+                exampleScreenUiState,
+                onNavToExample = { example ->
+                    repository.selectExample(example)
+                    detailNavController.navigate("example")
+                }
+            )
+        }
+
+        composable("example") {
+            ExampleDetail(
+                exampleScreenUiState,
+                onSpeak = onSpeak,
+                onSpeakErrorDismissed = onSpeakErrorDismissed,
             )
         }
     }

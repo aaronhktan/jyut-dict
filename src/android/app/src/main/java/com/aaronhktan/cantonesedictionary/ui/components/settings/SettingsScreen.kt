@@ -1,6 +1,10 @@
 package com.aaronhktan.cantonesedictionary.ui.components.settings
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -111,16 +115,20 @@ fun SettingsScreen(
                 startDestination = "settingsList",
                 modifier = Modifier.fillMaxHeight(),
                 enterTransition = {
-                    slideInHorizontally { it }
+                    slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 10 } +
+                            fadeIn(tween(300, delayMillis = 90))
                 },
                 exitTransition = {
-                    slideOutHorizontally { -it }
+                    slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 10 } +
+                            fadeOut(tween(90))
                 },
                 popEnterTransition = {
-                    slideInHorizontally { -it }
+                    slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 10 } +
+                            fadeIn(tween(300, delayMillis = 90))
                 },
                 popExitTransition = {
-                    slideOutHorizontally { it }
+                    slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 10 } +
+                            fadeOut(tween(90))
                 }
             ) {
                 composable("settingsList") {

@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material.icons.filled.Bookmark
@@ -29,7 +30,9 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -63,6 +66,7 @@ import com.aaronhktan.cantonesedictionary.logic.entry.EntryCharactersOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryColourPhoneticType
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryPhoneticOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.MandarinOptions
+import com.aaronhktan.cantonesedictionary.logic.example.Example
 import com.aaronhktan.cantonesedictionary.ui.components.shared.CopyMenu
 import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
 import kotlinx.coroutines.launch
@@ -73,6 +77,7 @@ import java.util.Locale
 fun EntryDetail(
     entryDetailUiState: EntryDetailUiState,
     showBackButton: Boolean,
+    onNavToExampleList: (List<Example>) -> Unit,
     onCopyVisibilityChange: (Boolean) -> Unit,
     onEntrySaved: (Boolean) -> Unit,
     onSpeak: (String, String, Locale) -> Unit,
@@ -212,6 +217,26 @@ fun EntryDetail(
                             examplesBySource.forEach { (source, examples) ->
                                 ExampleCard(entryDetailUiState, source, examples)
                             }
+
+                            if (entryDetailUiState.allExamples != null) {
+                                FilledTonalButton(
+                                    onClick = { onNavToExampleList(entryDetailUiState.allExamples) },
+                                    shapes = ButtonDefaults.shapes(),
+                                    modifier = Modifier.align(Alignment.End)
+                                ) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(
+                                            dimensionResource(R.dimen.row_spacing)
+                                        )
+                                    ) {
+                                        Text("View all examples")
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                            contentDescription = "Forward arrow"
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -235,7 +260,7 @@ fun EntryDetail(
 }
 
 @Composable
-fun CantonesePronunciationView(
+private fun CantonesePronunciationView(
     entry: Entry,
     entryDetailUiState: EntryDetailUiState,
     onSpeak: (String, String, Locale) -> Unit,
@@ -377,7 +402,7 @@ fun CantonesePronunciationView(
 }
 
 @Composable
-fun MandarinPronunciationView(
+private fun MandarinPronunciationView(
     entry: Entry,
     entryDetailUiState: EntryDetailUiState,
     onSpeak: (String, String, Locale) -> Unit,
@@ -577,7 +602,7 @@ private fun PronunciationError(
 
 @Preview(showBackground = true)
 @Composable
-fun EntryDetailPreview() {
+private fun EntryDetailPreview() {
     val definition = Definition(
         "Qingyuan, prefecture-level city in Guangdong",
         label = "",
@@ -615,6 +640,7 @@ fun EntryDetailPreview() {
         EntryDetail(
             entryDetailUiState = entryDetailUiState,
             showBackButton = true,
+            onNavToExampleList = {},
             onCopyVisibilityChange = { _ -> },
             onEntrySaved = { _ -> },
             onSpeak = { _, _, _ -> },

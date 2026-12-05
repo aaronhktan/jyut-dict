@@ -13,6 +13,7 @@ import com.aaronhktan.cantonesedictionary.logic.entry.EntryCharactersOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryColourPhoneticType
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryPhoneticOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.MandarinOptions
+import com.aaronhktan.cantonesedictionary.logic.example.Example
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +27,12 @@ private const val LOG_TAG = "DictionaryRepository"
 class DictionaryRepository(private val _context: Context) {
     private val _selectedEntryID = MutableStateFlow<Int?>(null)
     val selectedEntryId = _selectedEntryID.asStateFlow()
+
+    private val _examples = MutableStateFlow<List<Example>?>(null)
+    val examples = _examples.asStateFlow()
+
+    private val _selectedExample = MutableStateFlow<Example?>(null)
+    val selectedExample = _selectedExample.asStateFlow()
 
     private var _ttsReady = MutableStateFlow<Boolean?>(null)
     val ttsReady = _ttsReady.asStateFlow()
@@ -64,6 +71,14 @@ class DictionaryRepository(private val _context: Context) {
 
     fun selectEntryId(id: Int) {
         _selectedEntryID.value = id
+    }
+
+    fun setExamples(examples: List<Example>?) {
+        _examples.value = examples
+    }
+
+    fun selectExample(example: Example?) {
+        _selectedExample.value = example
     }
 
     val entryCharactersOptions: Flow<EntryCharactersOptions> = _context.dataStore.data
