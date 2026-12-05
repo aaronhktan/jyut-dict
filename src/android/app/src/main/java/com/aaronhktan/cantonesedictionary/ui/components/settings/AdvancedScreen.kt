@@ -329,7 +329,12 @@ fun AdvancedScreen(
                                 }
 
                                 "Erase all history and saved entries" -> {
-                                    eraseUserDatabase(context, scope, databaseManager, onDatabaseStateChange)
+                                    eraseUserDatabase(
+                                        context,
+                                        scope,
+                                        databaseManager,
+                                        onDatabaseStateChange
+                                    )
                                 }
                             }
 
