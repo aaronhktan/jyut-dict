@@ -243,6 +243,21 @@ class SQLSearch {
                 }
             }
         }
+        if (result.isEmpty()) {
+            val patterns = searchTerm.map { it.toString() }
+            val placeholders = List(patterns.size) { "(?, ?)" }.joinToString(", ")
+            _manager.read { conn ->
+                conn.prepare(searchMultiTraditionalQuery.format(placeholders)).use { statement ->
+                    patterns.forEachIndexed { index, term ->
+                        statement.bindText(index * 2 + 1, term)
+                        statement.bindInt(index * 2 + 2, index)
+                    }
+                    withContext(Dispatchers.Default) {
+                        result = parseReturnedEntryRecords(statement)
+                    }
+                }
+            }
+        }
 
         return result
     }
@@ -257,6 +272,21 @@ class SQLSearch {
                 statement.bindText(1, pattern)
                 withContext(Dispatchers.Default) {
                     result = parseReturnedEntryRecords(statement)
+                }
+            }
+        }
+        if (result.isEmpty()) {
+            val patterns = searchTerm.map { it.toString() }
+            val placeholders = List(patterns.size) { "(?, ?)" }.joinToString(", ")
+            _manager.read { conn ->
+                conn.prepare(searchMultiSimplifiedQuery.format(placeholders)).use { statement ->
+                    patterns.forEachIndexed { index, term ->
+                        statement.bindText(index * 2 + 1, term)
+                        statement.bindInt(index * 2 + 2, index)
+                    }
+                    withContext(Dispatchers.Default) {
+                        result = parseReturnedEntryRecords(statement)
+                    }
                 }
             }
         }

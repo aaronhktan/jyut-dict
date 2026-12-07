@@ -151,6 +151,66 @@ nonisolated let searchTraditionalQuery: String = """
         matching_entries
   """
 
+nonisolated let searchMultiTraditionalQuery: String = """
+      WITH search_patterns(pattern, sort_order) AS (
+        VALUES %@
+      ),
+      
+      matching_entry_ids AS (
+        SELECT DISTINCT entries.rowid, MIN(search_patterns.sort_order) AS sort_order
+        FROM entries
+        JOIN search_patterns
+          ON entries.traditional GLOB search_patterns.pattern
+        GROUP BY entries.rowid
+      ),
+
+      matching_definition_ids AS (
+        SELECT definitions.definition_id, definitions.definition, matching_entry_ids.sort_order
+        FROM definitions
+        JOIN matching_entry_ids
+          ON definitions.fk_entry_id = matching_entry_ids.rowid
+      ),
+
+      matching_definitions AS (
+        SELECT
+          definitions.definition_id,
+          definitions.fk_entry_id,
+          definitions.fk_source_id,
+          definitions.definition,
+          definitions.label,
+          mdi.sort_order
+        FROM definitions
+        JOIN matching_definition_ids AS mdi
+          ON definitions.definition_id = mdi.definition_id
+      ),
+
+      matching_definition_groups AS (
+        SELECT
+          fk_entry_id,
+          sort_order,
+          json_object('source', sourcename,
+                      'definitions',
+                      json_group_array(json_object(
+                        'definition', definition))) AS definitions
+        FROM matching_definitions AS md
+        LEFT JOIN sources ON sources.source_id = md.fk_source_id
+        GROUP BY fk_entry_id, fk_source_id
+      ),
+
+      matching_entries AS (
+        SELECT entry_id, simplified, traditional, jyutping, pinyin,
+          json_group_array(json(definitions)) AS definitions,
+          MIN(sort_order) AS sort_order
+        FROM matching_definition_groups AS mdg
+        LEFT JOIN entries ON entries.entry_id = mdg.fk_entry_id
+        GROUP BY entry_id
+      )
+
+      SELECT entry_id, traditional, simplified, jyutping, pinyin, definitions FROM
+        matching_entries
+      ORDER BY sort_order ASC
+  """
+
 nonisolated let searchSimplifiedQuery: String = """
       WITH matching_entry_ids AS (
         SELECT rowid FROM entries WHERE simplified GLOB ?
@@ -192,6 +252,66 @@ nonisolated let searchSimplifiedQuery: String = """
 
       SELECT entry_id, traditional, simplified, jyutping, pinyin, definitions FROM
         matching_entries
+  """
+
+nonisolated let searchMultiSimplifiedQuery: String = """
+      WITH search_patterns(pattern, sort_order) AS (
+        VALUES %@
+      ),
+      
+      matching_entry_ids AS (
+        SELECT DISTINCT entries.rowid, MIN(search_patterns.sort_order) AS sort_order
+        FROM entries
+        JOIN search_patterns
+          ON entries.simplified GLOB search_patterns.pattern
+        GROUP BY entries.rowid
+      ),
+
+      matching_definition_ids AS (
+        SELECT definitions.definition_id, definitions.definition, matching_entry_ids.sort_order
+        FROM definitions
+        JOIN matching_entry_ids
+          ON definitions.fk_entry_id = matching_entry_ids.rowid
+      ),
+
+      matching_definitions AS (
+        SELECT
+          definitions.definition_id,
+          definitions.fk_entry_id,
+          definitions.fk_source_id,
+          definitions.definition,
+          definitions.label,
+          mdi.sort_order
+        FROM definitions
+        JOIN matching_definition_ids AS mdi
+          ON definitions.definition_id = mdi.definition_id
+      ),
+
+      matching_definition_groups AS (
+        SELECT
+          fk_entry_id,
+          sort_order,
+          json_object('source', sourcename,
+                      'definitions',
+                      json_group_array(json_object(
+                        'definition', definition))) AS definitions
+        FROM matching_definitions AS md
+        LEFT JOIN sources ON sources.source_id = md.fk_source_id
+        GROUP BY fk_entry_id, fk_source_id
+      ),
+
+      matching_entries AS (
+        SELECT entry_id, simplified, traditional, jyutping, pinyin,
+          json_group_array(json(definitions)) AS definitions,
+          MIN(sort_order) AS sort_order
+        FROM matching_definition_groups AS mdg
+        LEFT JOIN entries ON entries.entry_id = mdg.fk_entry_id
+        GROUP BY entry_id
+      )
+
+      SELECT entry_id, traditional, simplified, jyutping, pinyin, definitions FROM
+        matching_entries
+      ORDER BY sort_order ASC
   """
 
 nonisolated let fetchAllRowId: String = """

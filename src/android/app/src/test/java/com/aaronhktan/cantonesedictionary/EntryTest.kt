@@ -6,6 +6,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import com.aaronhktan.cantonesedictionary.data.datastore.Defaults
 import com.aaronhktan.cantonesedictionary.data.datastore.Defaults.jyutpingToneColours
 import com.aaronhktan.cantonesedictionary.data.datastore.Defaults.pinyinToneColours
 import com.aaronhktan.cantonesedictionary.logic.entry.CantoneseOptions

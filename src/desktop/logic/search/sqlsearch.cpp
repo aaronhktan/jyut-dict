@@ -707,6 +707,31 @@ void SQLSearch::searchSimplifiedThread(const QString &searchTerm,
     if (!checkQueryIDCurrent(queryID)) {
         return;
     }
+
+    if (results.empty()) {
+        auto patterns = searchTerm.split("", Qt::SkipEmptyParts);
+        QStringList placeholders(patterns.size(), "(?, ?)");
+        query.clear();
+        query.prepare(QString{SEARCH_MULTI_SIMPLIFIED_QUERY}.arg(
+            placeholders.join(", ")));
+        for (int i = 0; i < patterns.size(); ++i) {
+            query.addBindValue(patterns[i]);
+            query.addBindValue(i);
+        }
+        query.setForwardOnly(true);
+        query.exec();
+
+        // Do not parse results if new query has been made
+        if (!checkQueryIDCurrent(queryID)) {
+            return;
+        }
+        results = QueryParseUtils::parseEntries(query);
+    }
+
+    if (!checkQueryIDCurrent(queryID)) {
+        return;
+    }
+
     notifyObserversIfQueryIdCurrent(results, /*emptyQuery=*/false, queryID);
 }
 
@@ -747,7 +772,33 @@ void SQLSearch::searchTraditionalThread(const QString &searchTerm,
     }
     results = QueryParseUtils::parseEntries(query);
 
-    if (!checkQueryIDCurrent(queryID)) { return; }
+    if (!checkQueryIDCurrent(queryID)) {
+        return;
+    }
+
+    if (results.empty()) {
+        auto patterns = searchTerm.split("", Qt::SkipEmptyParts);
+        QStringList placeholders(patterns.size(), "(?, ?)");
+        query.clear();
+        query.prepare(QString{SEARCH_MULTI_TRADITIONAL_QUERY}.arg(
+            placeholders.join(", ")));
+        for (int i = 0; i < patterns.size(); ++i) {
+            query.addBindValue(patterns[i]);
+            query.addBindValue(i);
+        }
+        query.setForwardOnly(true);
+        query.exec();
+
+        // Do not parse results if new query has been made
+        if (!checkQueryIDCurrent(queryID)) {
+            return;
+        }
+        results = QueryParseUtils::parseEntries(query);
+    }
+
+    if (!checkQueryIDCurrent(queryID)) {
+        return;
+    }
     notifyObserversIfQueryIdCurrent(results, /*emptyQuery=*/false, queryID);
 }
 

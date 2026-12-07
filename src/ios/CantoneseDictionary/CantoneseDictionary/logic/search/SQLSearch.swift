@@ -249,6 +249,26 @@ actor SQLSearch {
       logger.error("\(#function): Error happened when trying to read from db: \(error)")
     }
 
+    if results.isEmpty {
+      let patterns = searchTerm.enumerated().map { index, value in
+        [String(value), index]
+      }
+      let placeholders = [String](repeating: "(?, ?)", count: patterns.count).joined(separator: ", ")
+      let arguments = StatementArguments(patterns.flatMap { $0 })!
+      do {
+        results = try await pool.read { db in
+          let rows = try Row.fetchAll(
+            db,
+            sql: String(format: searchMultiTraditionalQuery, arguments: [placeholders]),
+            arguments: arguments
+          )
+          return parseReturnedEntryRecords(rows: rows)
+        }
+      } catch {
+        logger.error("\(#function): Error happened when trying to read from db: \(error)")
+      }
+    }
+
     return results
   }
 
@@ -270,6 +290,26 @@ actor SQLSearch {
       }
     } catch {
       logger.error("\(#function): Error happened when trying to read from db: \(error)")
+    }
+
+    if results.isEmpty {
+      let patterns = searchTerm.enumerated().map { index, value in
+        [String(value), index]
+      }
+      let placeholders = [String](repeating: "(?, ?)", count: patterns.count).joined(separator: ", ")
+      let arguments = StatementArguments(patterns.flatMap { $0 })!
+      do {
+        results = try await pool.read { db in
+          let rows = try Row.fetchAll(
+            db,
+            sql: String(format: searchMultiSimplifiedQuery, arguments: [placeholders]),
+            arguments: arguments
+          )
+          return parseReturnedEntryRecords(rows: rows)
+        }
+      } catch {
+        logger.error("\(#function): Error happened when trying to read from db: \(error)")
+      }
     }
 
     return results
