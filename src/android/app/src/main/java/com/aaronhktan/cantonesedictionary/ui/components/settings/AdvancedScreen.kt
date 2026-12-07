@@ -427,15 +427,42 @@ private fun importDatabase(
         }
 
         val manager = databaseManager.await()
-        onDatabaseStateChange("Deleting current database...")
-        manager.deleteDatabase(context)
-        onDatabaseStateChange("Importing new database...")
-        manager.importDatabase(from = from, context = context)
-        onDatabaseStateChange("Setting up new database...")
-        manager.setupDatabase(context)
-        onDatabaseStateChange("Complete!")
-        delay(500.milliseconds)
-        onDatabaseStateChange(null)
+        try {
+            onDatabaseStateChange("Backing up current database...")
+            try {
+                manager.backupDatabase(context)
+            } catch (t: Throwable) {
+                Log.d(LOG_TAG, "Couldn't back up current database, error: ${t.message}")
+                onDatabaseStateChange("Couldn't back up current database!")
+                delay(500.milliseconds)
+                onDatabaseStateChange(null)
+            }
+            onDatabaseStateChange("Deleting current database...")
+            if (!manager.deleteDatabase(context)) {
+                onDatabaseStateChange("Couldn't delete existing database!")
+                delay(500.milliseconds)
+                onDatabaseStateChange(null)
+                return@launch
+            }
+            onDatabaseStateChange("Importing new database...")
+            if (!manager.importDatabase(from = from, context = context)) {
+                throw(RuntimeException("Couldn't import new database!"))
+            }
+            onDatabaseStateChange("Setting up new database...")
+            manager.setupDatabase(context)
+            onDatabaseStateChange("Complete!")
+            delay(500.milliseconds)
+            onDatabaseStateChange(null)
+        } catch (t: Throwable) {
+            onDatabaseStateChange("Error: ${t.localizedMessage}")
+            delay(1500.milliseconds)
+            onDatabaseStateChange("Restoring from backup...")
+            manager.restoreDatabase(context)
+            manager.setupDatabase(context)
+            onDatabaseStateChange("Complete!")
+            delay(500.milliseconds)
+            onDatabaseStateChange(null)
+        }
     }
 }
 
