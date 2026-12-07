@@ -51,6 +51,7 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
 
     private val _query = MutableStateFlow("")
     private val _inputMethod = MutableStateFlow(InputMethod.AUTO_DETECT)
+    private var _unsafeFuzzyJyutping = false
 
     init {
         initializeUIState()
@@ -80,7 +81,10 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
                             return@flow
                         }
 
+                        val startTime = System.nanoTime()
                         val result = triggerSearch(query, method)
+                        val endTime = System.nanoTime()
+                        Log.i(LOG_TAG, "Search for query $query took ${(endTime - startTime) / 1000000f} milliseconds, started at ${startTime / 1000f}")
                         if (result.isEmpty()) {
                             delay(300.milliseconds)
                             currentCoroutineContext().ensureActive()
@@ -175,6 +179,7 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
                             unsafeFuzzyJyutping = value
                         )
                     }
+                    _unsafeFuzzyJyutping = value
                 }
         }
 
@@ -218,7 +223,7 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
                     return@withContext searcher.searchJyutping(
                         query,
                         useFuzzyJyutping = false,
-                        unsafeFuzzyJyutping = false // TODO: Make this respect settings
+                        unsafeFuzzyJyutping = _unsafeFuzzyJyutping
                     )
                 }
 
@@ -226,7 +231,7 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
                     return@withContext searcher.searchJyutping(
                         query,
                         useFuzzyJyutping = true,
-                        unsafeFuzzyJyutping = false // TODO: Make this respect settings
+                        unsafeFuzzyJyutping = _unsafeFuzzyJyutping
                     )
                 }
 
@@ -269,7 +274,7 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
                     val isJyutping = async {
                         detector.hasJyutping(
                             text = query,
-                            unsafeFuzzyJyutping = false // TODO: update this to match settings
+                            unsafeFuzzyJyutping = _unsafeFuzzyJyutping
                         )
                     }
                     val isPinyin = async {
@@ -286,7 +291,7 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
                             return@withContext searcher.searchJyutping(
                                 searchTerm = query,
                                 useFuzzyJyutping = isJyutping.await() == InputMethod.FUZZY_JYUTPING,
-                                unsafeFuzzyJyutping = false // TODO: update this to match settings
+                                unsafeFuzzyJyutping = _unsafeFuzzyJyutping
                             )
                         }
 
@@ -319,7 +324,8 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun updateSearchQuery(query: String) {
-        Log.d(LOG_TAG, "Updating query to $query, ${query.isEmpty()}")
+        val now = System.nanoTime()
+        Log.d(LOG_TAG, "Updating query to $query, ${query.isEmpty()} at time ${now / 1000f}")
         _query.update {
             query
         }

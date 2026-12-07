@@ -37,7 +37,7 @@ class SQLSearch {
 
     private suspend fun populateJyutpingCache(): List<String> {
         val results: MutableList<String> = mutableListOf()
-        _manager.read { conn ->
+        _manager.readInterruptible { conn ->
             conn.prepare(fetchAllJyutpingQuery).use { statement ->
                 val jyutpingIdx = statement.columnIndices()["jyutping"]!!
                 while (statement.step()) {
@@ -52,7 +52,7 @@ class SQLSearch {
 
     private suspend fun populatePinyinCache(): List<String> {
         val results: MutableList<String> = mutableListOf()
-        _manager.read { conn ->
+        _manager.readInterruptible { conn ->
             conn.prepare(fetchAllPinyinQuery).use { statement ->
                 val pinyinIdx = statement.columnIndices()["pinyin"]!!
                 while (statement.step()) {
@@ -67,7 +67,7 @@ class SQLSearch {
 
     private suspend fun jyutpingFilteredBy(prefix: String): List<String> {
         val results: MutableList<String> = mutableListOf()
-        _manager.read { conn ->
+        _manager.readInterruptible { conn ->
             conn.prepare(fetchJyutpingWithPrefixQuery).use { statement ->
                 statement.bindText(1, "$prefix*")
                 val jyutpingIdx = statement.columnIndices()["jyutping"]!!
@@ -83,7 +83,7 @@ class SQLSearch {
 
     private suspend fun pinyinFilteredBy(prefix: String): List<String> {
         val results: MutableList<String> = mutableListOf()
-        _manager.read { conn ->
+        _manager.readInterruptible { conn ->
             conn.prepare(fetchPinyinWithPrefixQuery).use { statement ->
                 statement.bindText(1, "$prefix*")
                 val pinyinIdx = statement.columnIndices()["pinyin"]!!
@@ -99,19 +99,23 @@ class SQLSearch {
 
     private suspend fun allJyutping(): List<String> {
         // TODO: Calculate a hash for all sources and only update Jyutping cache if sources changes
-        _jyutpingCache = Pair(0, populateJyutpingCache())
+        if (_jyutpingCache == null) {
+            _jyutpingCache = Pair(0, populateJyutpingCache())
+        }
         return _jyutpingCache?.component2() ?: listOf()
     }
 
     private suspend fun allPinyin(): List<String> {
         // TODO: Calculate a hash for all sources and only update Pinyin cache if sources changes
-        _pinyinCache = Pair(0, populatePinyinCache())
+        if (_pinyinCache == null) {
+            _pinyinCache = Pair(0, populatePinyinCache())
+        }
         return _pinyinCache?.component2() ?: listOf()
     }
 
     private suspend fun allRowIds(): List<Int> {
         val results: MutableList<Int> = mutableListOf()
-        _manager.read { conn ->
+        _manager.readInterruptible { conn ->
             conn.prepare(fetchAllRowId).use { statement ->
                 val entryIdIdx = statement.columnIndices()["entry_id"]!!
                 while (statement.step()) {
@@ -126,7 +130,7 @@ class SQLSearch {
 
     private suspend fun rowIdFilteredByJyutping(prefix: String): List<Int> {
         val results: MutableList<Int> = mutableListOf()
-        _manager.read { conn ->
+        _manager.readInterruptible { conn ->
             conn.prepare(fetchRowIdWithJyutpingPrefixQuery).use { statement ->
                 statement.bindText(1, "$prefix*")
                 val entryIdIdx = statement.columnIndices()["entry_id"]!!
@@ -142,7 +146,7 @@ class SQLSearch {
 
     private suspend fun rowIdFilteredByPinyin(prefix: String): List<Int> {
         val results: MutableList<Int> = mutableListOf()
-        _manager.read { conn ->
+        _manager.readInterruptible { conn ->
             conn.prepare(fetchRowIdWithPinyinPrefixQuery).use { statement ->
                 statement.bindText(1, "$prefix*")
                 val entryIdIdx = statement.columnIndices()["entry_id"]!!
@@ -218,7 +222,7 @@ class SQLSearch {
     suspend fun searchByRowId(rowId: String): Entry? {
         var result: Entry? = null
 
-        _manager.read { conn ->
+        _manager.readInterruptible { conn ->
             conn.prepare(getEntryByRowId).use { statement ->
                 statement.bindText(1, rowId)
                 withContext(Dispatchers.Default) {
@@ -235,7 +239,7 @@ class SQLSearch {
         Log.i(LOG_TAG, "searchTraditional pattern: '$pattern'")
 
         var result: List<Entry> = listOf()
-        _manager.read { conn ->
+        _manager.readInterruptible { conn ->
             conn.prepare(searchTraditionalQuery).use { statement ->
                 statement.bindText(1, pattern)
                 withContext(Dispatchers.Default) {
@@ -252,7 +256,7 @@ class SQLSearch {
         Log.i(LOG_TAG, "searchSimplified pattern: '$pattern'")
 
         var result: List<Entry> = listOf()
-        _manager.read { conn ->
+        _manager.readInterruptible { conn ->
             conn.prepare(searchSimplifiedQuery).use { statement ->
                 statement.bindText(1, pattern)
                 withContext(Dispatchers.Default) {
@@ -278,7 +282,7 @@ class SQLSearch {
 
         if (!useFuzzyJyutping) {
             var result = false
-            _manager.read { conn ->
+            _manager.readInterruptible { conn ->
                 conn.prepare(jyutpingExistenceQuery).use { statement ->
                     statement.bindText(1, pattern)
                     result = parseExistenceRecords(statement)
@@ -331,7 +335,7 @@ class SQLSearch {
 
         if (!useFuzzyJyutping) {
             var result: List<Entry> = listOf()
-            _manager.read { conn ->
+            _manager.readInterruptible { conn ->
                 conn.prepare(searchJyutpingGlobQuery).use { statement ->
                     statement.bindText(1, pattern)
                     result = parseReturnedEntryRecords(statement)
@@ -354,7 +358,7 @@ class SQLSearch {
 
         val json = Json.encodeToString(candidates)
         var result: List<Entry> = listOf()
-        _manager.read { conn ->
+        _manager.readInterruptible { conn ->
             conn.prepare(searchJyutpingRegexQuery).use { statement ->
                 statement.bindText(1, json)
                 statement.bindText(2, pattern)
@@ -380,7 +384,7 @@ class SQLSearch {
 
         if (!useFuzzyPinyin) {
             var result = false
-            _manager.read { conn ->
+            _manager.readInterruptible { conn ->
                 conn.prepare(pinyinExistenceQuery).use { statement ->
                     statement.bindText(1, pattern)
                     result = parseExistenceRecords(statement)
@@ -432,7 +436,7 @@ class SQLSearch {
 
         if (!useFuzzyPinyin) {
             var result: List<Entry> = listOf()
-            _manager.read { conn ->
+            _manager.readInterruptible { conn ->
                 conn.prepare(searchPinyinGlobQuery).use { statement ->
                     statement.bindText(1, pattern)
                     result = parseReturnedEntryRecords(statement)
@@ -455,7 +459,7 @@ class SQLSearch {
 
         val json = Json.encodeToString(candidates)
         var result: List<Entry> = listOf()
-        _manager.read { conn ->
+        _manager.readInterruptible { conn ->
             conn.prepare(searchPinyinRegexQuery).use { statement ->
                 statement.bindText(1, json)
                 statement.bindText(2, pattern)
@@ -473,7 +477,7 @@ class SQLSearch {
         Log.d(LOG_TAG, "searchEnglish patterns: '$ftsParam', '$likeParam'")
 
         var result: List<Entry> = listOf()
-        _manager.read { conn ->
+        _manager.readInterruptible { conn ->
             conn.prepare(searchEnglishQuery).use { statement ->
                 statement.bindText(1, ftsParam)
                 statement.bindText(2, likeParam)
@@ -489,7 +493,7 @@ class SQLSearch {
         Log.d(LOG_TAG, "searchExamplesByTraditional pattern: '$likeTerm'")
 
         var result: List<Example> = listOf()
-        _manager.read { conn ->
+        _manager.readInterruptible { conn ->
             conn.prepare(searchExamplesQuery).use { statement ->
                 statement.bindText(1, likeTerm)
                 withContext(Dispatchers.Default) {

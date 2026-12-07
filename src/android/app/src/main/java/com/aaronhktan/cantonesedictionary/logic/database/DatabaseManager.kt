@@ -6,15 +6,25 @@ import android.util.Log
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlin.io.path.Path
 import kotlin.io.path.inputStream
 import kotlin.use
@@ -27,6 +37,7 @@ class DatabaseManager {
     private val _userFileName = "user.db"
     lateinit var localUserFilePath: String
 
+    private lateinit var _driver: BundledSQLiteDriver
     private lateinit var _writer: SQLiteConnection
     private val mutex = Mutex()
     private lateinit var _readers: List<SQLiteConnection>
@@ -194,7 +205,10 @@ class DatabaseManager {
             val localUserFile = File(context.filesDir, "dictionaries/$_userFileName")
             localUserFilePath = localUserFile.absolutePath
             if (localUserFile.exists()) {
-                Log.e(LOG_TAG, "Attempted to import user database when local user database already exists!")
+                Log.e(
+                    LOG_TAG,
+                    "Attempted to import user database when local user database already exists!"
+                )
                 return@withContext false
             }
 
@@ -217,22 +231,36 @@ class DatabaseManager {
             return@withContext true
         }
 
+    private fun openReader(): SQLiteConnection {
+        return _driver.open(localFilePath).apply {
+            prepare("ATTACH DATABASE ? AS user").use { statement ->
+                statement.bindText(1, localUserFilePath)
+                statement.step()
+            }
+            execSQL("PRAGMA cache_size = -64000")
+            execSQL("PRAGMA mmap_size = 268435456")
+            execSQL("PRAGMA temp_store = MEMORY")
+            execSQL("PRAGMA synchronous = NORMAL")
+            execSQL("PRAGMA query_only = ON")
+        }
+    }
+
     fun setupDatabase(context: Context) {
-        val driver = BundledSQLiteDriver()
+        _driver = BundledSQLiteDriver()
 
         val extensionPath = File(
             context.applicationInfo.nativeLibraryDir,
             "libsqlite3pcre2.so"
         ).absolutePath
 
-        driver.addExtension(
+        _driver.addExtension(
             extensionPath,
             "sqlite3_extension_init"
         )
 
         _readerChannel = Channel(Runtime.getRuntime().availableProcessors())
 
-        _writer = driver.open(localFilePath).apply {
+        _writer = _driver.open(localFilePath).apply {
             prepare("ATTACH DATABASE ? AS user").use { statement ->
                 statement.bindText(1, localUserFilePath)
                 statement.step()
@@ -245,19 +273,7 @@ class DatabaseManager {
             execSQL("PRAGMA user.journal_mode = WAL")
         }
 
-        _readers = List(Runtime.getRuntime().availableProcessors()) {
-            driver.open(localFilePath).apply {
-                prepare("ATTACH DATABASE ? AS user").use { statement ->
-                    statement.bindText(1, localUserFilePath)
-                    statement.step()
-                }
-                execSQL("PRAGMA cache_size = -64000")
-                execSQL("PRAGMA mmap_size = 268435456")
-                execSQL("PRAGMA temp_store = MEMORY")
-                execSQL("PRAGMA synchronous = NORMAL")
-                execSQL("PRAGMA query_only = ON")
-            }
-        }
+        _readers = List(Runtime.getRuntime().availableProcessors()) { openReader() }
         _readers.forEach { _readerChannel.trySend(it) }
     }
 
@@ -276,6 +292,61 @@ class DatabaseManager {
             }
         } finally {
             _readerChannel.trySend(reader)
+        }
+    }
+
+    @OptIn(ExperimentalAtomicApi::class)
+    suspend fun <T> readInterruptible(lambda: suspend (SQLiteConnection) -> T): T {
+        val reader = _readerChannel.receive()
+        val closed = AtomicBoolean(false)
+
+        val lock = Any()
+
+        return suspendCancellableCoroutine { cont ->
+            cont.invokeOnCancellation {
+                // This should be called when the coroutine is cancelled, e.g. when .flatMapLatest
+                // reports a new query. At that point, we want to close this connection (instead
+                // of waiting for the SQL statement to finish)
+                closed.store(true)
+                _readerScope.launch {
+                    synchronized(lock) { runCatching { reader.close() } }
+                }
+            }
+
+            _readerScope.launch {
+                try {
+                    val result = withContext(Dispatchers.IO) {
+                        reader.execSQL("BEGIN")
+                        try {
+                            lambda(reader)
+                        } finally {
+                            runCatching {
+                                reader.execSQL("ROLLBACK")
+                            }
+                        }
+                    }
+                    if (cont.isActive) {
+                        cont.resume(result)
+                    }
+                } catch (t: Throwable) {
+                    if (!closed.load() && cont.isActive) {
+                        cont.resumeWithException(t)
+                    }
+                } finally {
+                    synchronized(lock) {
+                        if (closed.load()) {
+                            // Re-create a reader to replace the one that was closed on cancellation
+                            _readerScope.launch {
+                                runCatching {
+                                    _readerChannel.trySend(openReader())
+                                }
+                            }
+                        } else {
+                            _readerChannel.trySend(reader)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -307,6 +378,7 @@ class DatabaseManager {
         @Volatile
         private var _instance: DatabaseManager? = null
         private val _mutex = Mutex()
+        private val _readerScope = CoroutineScope(Dispatchers.IO)
 
         suspend fun getInstance(context: Context): DatabaseManager {
             _instance?.let { return it }

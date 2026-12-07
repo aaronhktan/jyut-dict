@@ -2,6 +2,7 @@ package com.aaronhktan.cantonesedictionary.logic.utils
 
 import android.util.Log
 import androidx.sqlite.SQLiteStatement
+import com.aaronhktan.cantonesedictionary.BuildConfig
 import com.aaronhktan.cantonesedictionary.logic.database.SearchHistoryItem
 import com.aaronhktan.cantonesedictionary.logic.entry.Definition
 import com.aaronhktan.cantonesedictionary.logic.entry.DefinitionsSet
@@ -216,7 +217,7 @@ suspend fun parseReturnedEntryRecords(statement: SQLiteStatement): List<Entry> {
                         try {
                             examplesArray = definitionElement["examples"]?.jsonArray
                             if (examplesArray == null) {
-                                throw SerializationException("Couldn't parse examples as array")
+                                throw SerializationException("Examples array was null")
                             }
 
                             for (exampleJSON in examplesArray) {
@@ -261,10 +262,12 @@ suspend fun parseReturnedEntryRecords(statement: SQLiteStatement): List<Entry> {
                                         )
                                     }
                                 } catch (s: SerializationException) {
-                                    Log.e(
-                                        LOG_TAG,
-                                        "Translations array could not be parsed! ${s.message}"
-                                    )
+                                    if (BuildConfig.DEBUG) {
+                                        Log.d(
+                                            LOG_TAG,
+                                            "Translations array could not be parsed! ${s.message}"
+                                        )
+                                    }
                                     continue
                                 }
 
@@ -285,10 +288,12 @@ suspend fun parseReturnedEntryRecords(statement: SQLiteStatement): List<Entry> {
                                 )
                             }
                         } catch (s: SerializationException) {
-                            Log.e(
-                                LOG_TAG,
-                                "Examples array could not be parsed! ${s.message}"
-                            )
+                            if (BuildConfig.DEBUG) {
+                                Log.d(
+                                    LOG_TAG,
+                                    "Examples array could not be parsed! ${s.message}"
+                                )
+                            }
                             continue
                         } finally {
                             definitions.add(
