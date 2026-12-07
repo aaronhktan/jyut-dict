@@ -15,8 +15,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
-import kotlin.io.path.Path
-import kotlin.io.path.inputStream
+import kotlin.io.copyTo
+import kotlin.io.outputStream
 import kotlin.use
 
 private const val LOG_TAG = "DatabaseManager"

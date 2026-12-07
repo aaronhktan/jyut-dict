@@ -435,7 +435,6 @@ val mostlySimplifiedChineseCharacters: Set<Char> = setOf(
     '\u515a',
     '\u5185',
     '\u518c',
-    '\u518c',
     '\u51b2',
     '\u51b5',
     '\u51c9',
@@ -1134,39 +1133,39 @@ enum class InputMethod(val idx: Int) {
 
     fun descriptionString(): String {
         return when (this) {
-            InputMethod.SIMPLIFIED -> {
+            SIMPLIFIED -> {
                 "Simplified Chinese"
             }
 
-            InputMethod.TRADITIONAL -> {
+            TRADITIONAL -> {
                 "Traditional Chinese"
             }
 
-            InputMethod.JYUTPING -> {
+            JYUTPING -> {
                 "Jyutping"
             }
 
-            InputMethod.FUZZY_JYUTPING -> {
+            FUZZY_JYUTPING -> {
                 "Fuzzy Jyutping"
             }
 
-            InputMethod.PINYIN -> {
+            PINYIN -> {
                 "Pinyin"
             }
 
-            InputMethod.FUZZY_PINYIN -> {
+            FUZZY_PINYIN -> {
                 "Fuzzy Pinyin"
             }
 
-            InputMethod.ENGLISH -> {
+            ENGLISH -> {
                 "English"
             }
 
-            InputMethod.AUTO_DETECT -> {
+            AUTO_DETECT -> {
                 "Auto-detect language"
             }
 
-            InputMethod.NONE -> {
+            NONE -> {
                 "None"
             }
         }
