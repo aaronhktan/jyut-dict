@@ -20,6 +20,7 @@ import kotlin.io.outputStream
 import kotlin.use
 
 private const val LOG_TAG = "DatabaseManager"
+const val DATABASE_VERSION = 4
 
 class DatabaseManager {
     private val _dbFileName = "dict.db"
@@ -279,6 +280,17 @@ class DatabaseManager {
         }
     }
 
+    suspend fun <T> readWithoutTransaction(lambda: suspend (SQLiteConnection) -> T): T {
+        val reader = _readerChannel.receive()
+        try {
+            return withContext(Dispatchers.IO) {
+                lambda(reader)
+            }
+        } finally {
+            _readerChannel.trySend(reader)
+        }
+    }
+
     suspend fun <T> write(lambda: suspend (SQLiteConnection) -> T): T = mutex.withLock {
         withContext(Dispatchers.IO) {
             _writer.execSQL("BEGIN")
@@ -290,6 +302,52 @@ class DatabaseManager {
                 }
                 throw t
             }
+        }
+    }
+
+    suspend fun <T> writeWithoutTransaction(lambda: suspend (SQLiteConnection) -> T): T = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            lambda(_writer)
+        }
+    }
+
+    suspend fun attachDatabase(path: String) = withContext(Dispatchers.IO) {
+        repeat(_readers.size) {
+            val reader = _readerChannel.receive()
+            try {
+                reader.execSQL("PRAGMA query_only = OFF")
+                reader.prepare("ATTACH DATABASE ? AS db").use { statement ->
+                    statement.bindText(1, path)
+                    statement.step()
+                }
+                reader.execSQL("PRAGMA query_only = ON")
+            } finally {
+                _readerChannel.trySend(reader)
+            }
+        }
+
+        write { writer ->
+            writer.prepare("ATTACH DATABASE ? AS db").use { statement ->
+                statement.bindText(1, path)
+                statement.step()
+            }
+        }
+    }
+
+    suspend fun detachDatabase() = withContext(Dispatchers.IO) {
+        repeat(_readers.size) {
+            val reader = _readerChannel.receive()
+            try {
+                reader.execSQL("PRAGMA query_only = OFF")
+                reader.execSQL("DETACH DATABASE db")
+                reader.execSQL("PRAGMA query_only = ON")
+            } finally {
+                _readerChannel.trySend(reader)
+            }
+        }
+
+        write { writer ->
+            writer.execSQL("DETACH DATABASE db")
         }
     }
 

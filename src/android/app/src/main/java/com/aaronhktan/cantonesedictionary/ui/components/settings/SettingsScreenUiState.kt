@@ -4,11 +4,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetValue
 import androidx.compose.ui.graphics.Color
 import com.aaronhktan.cantonesedictionary.data.datastore.Defaults
+import com.aaronhktan.cantonesedictionary.logic.database.SQLDatabaseUtils
 import com.aaronhktan.cantonesedictionary.logic.entry.CantoneseOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryCharactersOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryColourPhoneticType
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryPhoneticOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.MandarinOptions
+import com.aaronhktan.cantonesedictionary.logic.source.SourceMetadata
 import java.io.File
 import java.util.EnumSet
 
@@ -39,5 +41,9 @@ data class SettingsScreenUiState @OptIn(ExperimentalMaterial3Api::class) constru
     val loggingStarted: Boolean = false,
     val logFile: File? = null,
 
+    val sources: List<SourceMetadata>? = null,
+    val currentSource: SourceMetadata? = null,
     val databaseState: String? = null,
+    val databaseError: String? = null,
+    val conflicting: List<SQLDatabaseUtils.ConflictingSource>? = null,
 )

@@ -45,6 +45,7 @@ import com.aaronhktan.cantonesedictionary.MainApplication
 import com.aaronhktan.cantonesedictionary.R
 import com.aaronhktan.cantonesedictionary.data.repository.DictionaryRepository
 import com.aaronhktan.cantonesedictionary.logic.database.DatabaseManager
+import com.aaronhktan.cantonesedictionary.logic.source.SQLSourceMetadata
 import com.aaronhktan.cantonesedictionary.logic.utils.InputMethod
 import com.aaronhktan.cantonesedictionary.ui.components.entry.EntryDetailViewModel
 import com.aaronhktan.cantonesedictionary.ui.components.handwriting.HandwritingScreen
@@ -294,6 +295,26 @@ fun HomeScreen(
                     settingsScreenViewModel.setPinyinToneColours(colours)
                 }
             },
+            onNavToSourceManagement = {
+                settingsScreenViewModel.refreshSources()
+            },
+            onSourceSelected = { source ->
+                coroutineScope.launch {
+                    settingsScreenViewModel.setCurrentSource(source)
+                }
+            },
+            onRemoveSource = { source, skipCleanup ->
+                settingsScreenViewModel.removeSource(context, source, skipCleanup)
+            },
+            onSourceRemoved = {
+                settingsScreenViewModel.refreshSources()
+            },
+            onAddSource = { uri, overwrite ->
+                coroutineScope.launch(Dispatchers.IO) {
+                    settingsScreenViewModel.addSource(context, uri, overwrite)
+                    settingsScreenViewModel.refreshSources()
+                }
+            },
             onResetSettings = {
                 coroutineScope.launch {
                     settingsScreenViewModel.resetSettings()
@@ -314,6 +335,15 @@ fun HomeScreen(
             },
             onDatabaseStateChange = { state ->
                 settingsScreenViewModel.setDatabaseState(state)
+            },
+            onDatabaseErrorChange = { error ->
+                settingsScreenViewModel.setDatabaseError(error)
+            },
+            onDismissDatabaseStateError = {
+                settingsScreenViewModel.resetDatabaseState()
+            },
+            onDismissConflictError = {
+                settingsScreenViewModel.resetDatabaseState()
             },
             modifier = Modifier
                 .padding(top = with(density) {

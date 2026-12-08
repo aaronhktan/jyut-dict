@@ -1,30 +1,46 @@
 package com.aaronhktan.cantonesedictionary.ui.components.settings
 
 import android.app.Application
+import android.content.Context
+import android.net.Uri
 import android.util.Log
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetValue
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.aaronhktan.cantonesedictionary.BuildConfig
 import com.aaronhktan.cantonesedictionary.MainApplication
 import com.aaronhktan.cantonesedictionary.data.repository.DictionaryRepository
+import com.aaronhktan.cantonesedictionary.logic.database.DatabaseManager
+import com.aaronhktan.cantonesedictionary.logic.database.SQLDatabaseUtils
+import com.aaronhktan.cantonesedictionary.logic.database.SQLUserData
 import com.aaronhktan.cantonesedictionary.logic.entry.CantoneseOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryCharactersOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryColourPhoneticType
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryPhoneticOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.MandarinOptions
+import com.aaronhktan.cantonesedictionary.logic.source.SQLSourceMetadata
+import com.aaronhktan.cantonesedictionary.logic.source.SourceMetadata
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.invoke
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.EnumSet
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val LOG_TAG = "SettingsScreenViewModel"
 
 class SettingsScreenViewModel(application: Application) : AndroidViewModel(application) {
+    private val _databaseManager: Deferred<DatabaseManager> =
+        (application as MainApplication).container.databaseManager
     private val _repository: DictionaryRepository =
         (application as MainApplication).container.dictionaryRepository
 
@@ -44,6 +60,12 @@ class SettingsScreenViewModel(application: Application) : AndroidViewModel(appli
 
     private val _databaseState = MutableStateFlow<String?>(null)
     val databaseState = _databaseState.asStateFlow()
+
+    private val _databaseError = MutableStateFlow<String?>(null)
+    val databaseError = _databaseError.asStateFlow()
+
+    private val _conflicting = MutableStateFlow<List<SQLDatabaseUtils.ConflictingSource>?>(null)
+    val conflicting = _conflicting.asStateFlow()
 
     @OptIn(ExperimentalMaterial3Api::class)
     private val _uiState = MutableStateFlow(SettingsScreenUiState())
@@ -222,6 +244,28 @@ class SettingsScreenViewModel(application: Application) : AndroidViewModel(appli
                     }
                 }
         }
+
+        viewModelScope.launch {
+            databaseError
+                .collect { value ->
+                    _uiState.update {
+                        it.copy(
+                            databaseError = value
+                        )
+                    }
+                }
+        }
+
+        viewModelScope.launch {
+            conflicting
+                .collect { value ->
+                    _uiState.update {
+                        it.copy(
+                            conflicting = value
+                        )
+                    }
+                }
+        }
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -327,7 +371,101 @@ class SettingsScreenViewModel(application: Application) : AndroidViewModel(appli
         Log.d(LOG_TAG, "Stopped logging to file ${_logFile.value!!.absolutePath}")
     }
 
+    fun resetDatabaseState() {
+        setDatabaseState(null)
+        setDatabaseError(null)
+        setConflictingSources(null)
+    }
+
     fun setDatabaseState(state: String?) {
+        if (BuildConfig.DEBUG) {
+            Log.d(LOG_TAG, "Setting database state to $state")
+        }
         _databaseState.value = state
+    }
+
+    fun setDatabaseError(error: String?) {
+        _databaseError.value = error
+    }
+
+    fun setConflictingSources(conflicting: List<SQLDatabaseUtils.ConflictingSource>?) {
+        _conflicting.value = conflicting
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    fun refreshSources() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val sources = SQLSourceMetadata(_databaseManager.await()).getSources()
+            _uiState.update {
+                it.copy(
+                    sources = sources
+                )
+            }
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    fun setCurrentSource(source: SourceMetadata) {
+        _uiState.update {
+            it.copy(
+                currentSource = source
+            )
+        }
+    }
+
+    suspend fun removeSource(context: Context, source: String, skipCleanup: Boolean): Boolean =
+        with(Dispatchers.IO) {
+            resetDatabaseState()
+
+            val databaseUtils = SQLDatabaseUtils(
+                manager = _databaseManager.await(),
+                onDatabaseStateChange = { state ->
+                    setDatabaseState(state)
+                },
+                onDatabaseErrorChange = { error ->
+                    setDatabaseError(error)
+                },
+                onConflictingSourcesFound = { sources ->
+                    setConflictingSources(sources)
+                }
+            )
+            return@with databaseUtils.removeSources(
+                listOf(source),
+                skipCleanup = false
+            )
+        }
+
+    suspend fun addSource(
+        context: Context,
+        uri: Uri,
+        overwriteConflictingSource: Boolean
+    ): Boolean = with(Dispatchers.IO) {
+        resetDatabaseState()
+
+        val databaseUtils = SQLDatabaseUtils(
+            manager = _databaseManager.await(),
+            onDatabaseStateChange = { state ->
+                setDatabaseState(state)
+            },
+            onDatabaseErrorChange = { error ->
+                setDatabaseError(error)
+            },
+            onConflictingSourcesFound = { sources ->
+                setConflictingSources(sources)
+            }
+        )
+
+        val succeeded = databaseUtils.addSource(
+            context = context,
+            path = uri,
+            overwriteConflictingSource = overwriteConflictingSource
+        )
+
+        if (succeeded) {
+            delay(1500.milliseconds)
+            resetDatabaseState()
+        }
+
+        return@with succeeded
     }
 }

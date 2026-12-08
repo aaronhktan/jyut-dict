@@ -1,5 +1,6 @@
 package com.aaronhktan.cantonesedictionary.ui.components.settings
 
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -43,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -57,12 +59,15 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.aaronhktan.cantonesedictionary.R
+import com.aaronhktan.cantonesedictionary.logic.database.SQLDatabaseUtils
 import com.aaronhktan.cantonesedictionary.logic.entry.CantoneseOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryCharactersOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryColourPhoneticType
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryPhoneticOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.MandarinOptions
+import com.aaronhktan.cantonesedictionary.logic.source.SourceMetadata
 import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,13 +86,22 @@ fun SettingsScreen(
     onColourPickerTypeSet: (EntryColourPhoneticType) -> Unit,
     onJyutpingColoursChanged: (Color, Int) -> Unit,
     onPinyinColoursChanged: (Color, Int) -> Unit,
+    onNavToSourceManagement: () -> Unit,
+    onSourceSelected: (SourceMetadata) -> Unit,
+    onRemoveSource: suspend (String, Boolean) -> Boolean,
+    onSourceRemoved: () -> Unit,
+    onAddSource: (Uri, Boolean) -> Unit,
     onResetSettings: () -> Unit,
     onStartLogging: () -> Unit,
     onStopLogging: () -> Unit,
     onDatabaseStateChange: (String?) -> Unit,
+    onDatabaseErrorChange: (String?) -> Unit,
+    onDismissDatabaseStateError: () -> Unit,
+    onDismissConflictError: () -> Unit,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val scope = rememberCoroutineScope()
     var toneIndex by rememberSaveable { mutableIntStateOf(0) }
 
     val sheetState = rememberBottomSheetState(
@@ -164,6 +178,12 @@ fun SettingsScreen(
                             onColourPickerTypeSet(EntryColourPhoneticType.MANDARIN)
                             onColourPickerVisibleSet(true)
                         },
+                        onNavToSourceManagement = {
+                            scope.launch {
+                                onNavToSourceManagement()
+                                settingsNavController.navigate("sourceManagement")
+                            }
+                        },
                         onNavToAbout = {
                             settingsNavController.navigate("about")
                         },
@@ -224,6 +244,35 @@ fun SettingsScreen(
                 }
 
                 composable(
+                    route = "sourceManagement",
+                ) {
+                    SourceManagementScreen(
+                        settingsScreenUiState,
+                        navController = settingsNavController,
+                        onSourceSelected = { source ->
+                            onSourceSelected(source)
+                            settingsNavController.navigate("sourceDetail")
+                        },
+                        onAddSource = onAddSource,
+                        onDismissDatabaseStateError = onDismissDatabaseStateError,
+                        onDismissConflictError = onDismissConflictError,
+                    )
+                }
+
+                composable(
+                    route = "sourceDetail"
+                ) {
+                    SourceDetailScreen(
+                        settingsScreenUiState,
+                        navController = settingsNavController,
+                        onRemoveSource = onRemoveSource,
+                        onSourceRemoved = onSourceRemoved,
+                        onDatabaseStateChange = onDatabaseStateChange,
+                        onDatabaseErrorChange = onDatabaseErrorChange,
+                    )
+                }
+
+                composable(
                     route = "about"
                 ) {
                     AboutScreen(navController = settingsNavController)
@@ -278,6 +327,7 @@ private fun SettingsList(
     onEntryMandarinPhoneticOptionsChanged: (MandarinOptions, Boolean) -> Unit,
     onShowCantoneseColourPicker: (Color, Int) -> Unit,
     onShowMandarinColourPicker: (Color, Int) -> Unit,
+    onNavToSourceManagement: () -> Unit,
     onNavToAbout: () -> Unit,
     onNavToAdvanced: () -> Unit,
     modifier: Modifier = Modifier
@@ -673,6 +723,61 @@ private fun SettingsList(
 
         item {
             Text(
+                text = "Sources",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.titleLarge,
+            )
+        }
+
+        item {
+            Spacer(
+                modifier.height(
+                    dimensionResource(R.dimen.section_header_padding_vertical)
+                )
+            )
+        }
+
+        item {
+            SegmentedListItem(
+                shapes = ListItemDefaults.segmentedShapes(
+                    index = 0,
+                    count = 1
+                ),
+                modifier = Modifier
+                    .clip(
+                        ListItemDefaults.segmentedShapes(
+                            index = 0,
+                            count = 1
+                        ).shape
+                    )
+                    .clickable {
+                        onNavToSourceManagement()
+                    },
+                trailingContent = {
+                    Icon(
+                        imageVector = Icons.Filled.ChevronRight,
+                        contentDescription = "View source management screen",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            ) {
+                Text(
+                    text = "Manage sources",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+        }
+
+        item {
+            Spacer(
+                modifier.height(
+                    dimensionResource(R.dimen.section_padding_vertical)
+                )
+            )
+        }
+
+        item {
+            Text(
                 text = "More",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.titleLarge,
@@ -1042,6 +1147,7 @@ fun SettingsListPreview() {
             onEntryMandarinPhoneticOptionsChanged = { _, _ -> },
             onShowCantoneseColourPicker = { _, _ -> },
             onShowMandarinColourPicker = { _, _ -> },
+            onNavToSourceManagement = {},
             onNavToAbout = {},
             onNavToAdvanced = {},
         )
