@@ -78,7 +78,6 @@ fun AdvancedScreen(
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        Log.d(LOG_TAG, "Got result from activity!")
         if (result.resultCode == Activity.RESULT_OK) {
             val uri = result.data?.data
             when (launcherAction) {
@@ -102,8 +101,6 @@ fun AdvancedScreen(
                     )
                 }
             }
-        } else {
-            Log.e(LOG_TAG, "Activity failed!")
         }
     }
 

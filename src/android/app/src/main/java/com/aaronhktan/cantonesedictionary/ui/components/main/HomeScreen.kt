@@ -45,7 +45,6 @@ import com.aaronhktan.cantonesedictionary.MainApplication
 import com.aaronhktan.cantonesedictionary.R
 import com.aaronhktan.cantonesedictionary.data.repository.DictionaryRepository
 import com.aaronhktan.cantonesedictionary.logic.database.DatabaseManager
-import com.aaronhktan.cantonesedictionary.logic.source.SQLSourceMetadata
 import com.aaronhktan.cantonesedictionary.logic.utils.InputMethod
 import com.aaronhktan.cantonesedictionary.ui.components.entry.EntryDetailViewModel
 import com.aaronhktan.cantonesedictionary.ui.components.handwriting.HandwritingScreen
@@ -133,7 +132,7 @@ fun HomeScreen(
             isDatabaseReady = true
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             isDatabaseReady = false
         }
     }
@@ -491,7 +490,6 @@ fun HomeScreen(
                     entryDetailUiState,
                     detailNavController,
                     onBack = {
-                        Log.d(LOG_TAG, "Going back!")
                         if (detailNavController.previousBackStackEntry != null) {
                             detailNavController.popBackStack()
                         } else {

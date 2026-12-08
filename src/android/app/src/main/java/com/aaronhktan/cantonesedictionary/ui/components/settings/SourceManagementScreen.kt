@@ -77,14 +77,11 @@ fun SourceManagementScreen(
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        Log.d(LOG_TAG, "Got result from activity!")
         if (result.resultCode == Activity.RESULT_OK) {
             uri = result.data?.data
             scope.launch(Dispatchers.IO) {
                 onAddSource(uri!!, false)
             }
-        } else {
-            Log.e(LOG_TAG, "Activity failed!")
         }
     }
 
