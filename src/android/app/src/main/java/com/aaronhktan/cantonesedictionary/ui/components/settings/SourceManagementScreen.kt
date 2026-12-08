@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -132,8 +133,7 @@ fun SourceManagementScreen(
     }
 
     LazyColumn(
-        modifier = modifier
-            .padding(dimensionResource(R.dimen.content_padding)),
+        contentPadding = PaddingValues(dimensionResource(R.dimen.content_padding)),
     ) {
         item {
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -230,8 +230,7 @@ fun SourceDetailScreen(
     }
 
     LazyColumn(
-        modifier = modifier
-            .padding(dimensionResource(R.dimen.content_padding)),
+        contentPadding = PaddingValues(dimensionResource(R.dimen.content_padding)),
     ) {
         item {
             Row(modifier = Modifier.fillMaxWidth()) {

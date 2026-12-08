@@ -28,8 +28,8 @@ android {
         applicationId = "com.aaronhktan.cantonesedictionary"
         minSdk = 24
         targetSdk = 37
-        versionCode = 10
-        versionName = "1.26.1205"
+        versionCode = 11
+        versionName = "1.26.1208"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild {

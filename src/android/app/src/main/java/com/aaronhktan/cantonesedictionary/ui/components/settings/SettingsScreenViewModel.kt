@@ -9,13 +9,11 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aaronhktan.cantonesedictionary.BuildConfig
 import com.aaronhktan.cantonesedictionary.MainApplication
 import com.aaronhktan.cantonesedictionary.data.repository.DictionaryRepository
 import com.aaronhktan.cantonesedictionary.logic.database.DatabaseManager
 import com.aaronhktan.cantonesedictionary.logic.database.SQLDatabaseUtils
-import com.aaronhktan.cantonesedictionary.logic.database.SQLUserData
 import com.aaronhktan.cantonesedictionary.logic.entry.CantoneseOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryCharactersOptions
 import com.aaronhktan.cantonesedictionary.logic.entry.EntryColourPhoneticType
@@ -30,7 +28,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.invoke
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.EnumSet
@@ -417,6 +414,11 @@ class SettingsScreenViewModel(application: Application) : AndroidViewModel(appli
         with(Dispatchers.IO) {
             resetDatabaseState()
 
+            val manager = _databaseManager.await()
+            setDatabaseState("Backing up database...")
+            manager.checkpointDatabase()
+            manager.backupDatabase(context)
+
             val databaseUtils = SQLDatabaseUtils(
                 manager = _databaseManager.await(),
                 onDatabaseStateChange = { state ->
@@ -431,7 +433,7 @@ class SettingsScreenViewModel(application: Application) : AndroidViewModel(appli
             )
             return@with databaseUtils.removeSources(
                 listOf(source),
-                skipCleanup = false
+                skipCleanup = skipCleanup
             )
         }
 
@@ -441,6 +443,11 @@ class SettingsScreenViewModel(application: Application) : AndroidViewModel(appli
         overwriteConflictingSource: Boolean
     ): Boolean = with(Dispatchers.IO) {
         resetDatabaseState()
+
+        val manager = _databaseManager.await()
+        setDatabaseState("Backing up database...")
+        manager.checkpointDatabase()
+        manager.backupDatabase(context)
 
         val databaseUtils = SQLDatabaseUtils(
             manager = _databaseManager.await(),
