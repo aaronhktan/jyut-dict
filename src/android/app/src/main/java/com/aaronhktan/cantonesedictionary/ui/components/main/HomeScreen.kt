@@ -348,6 +348,9 @@ fun HomeScreen(
             onDismissConflictError = {
                 settingsScreenViewModel.resetDatabaseState()
             },
+            onLicenceSelected = { licence ->
+                settingsScreenViewModel.setCurrentLicence(licence)
+            },
             modifier = Modifier
                 .padding(top = with(density) {
                     WindowInsets.statusBars.getTop(this).toDp()

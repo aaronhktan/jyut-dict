@@ -98,6 +98,7 @@ fun SettingsScreen(
     onDatabaseErrorChange: (String?) -> Unit,
     onDismissDatabaseStateError: () -> Unit,
     onDismissConflictError: () -> Unit,
+    onLicenceSelected: (String) -> Unit,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -189,7 +190,10 @@ fun SettingsScreen(
                         },
                         onNavToAdvanced = {
                             settingsNavController.navigate("advanced")
-                        }
+                        },
+                        onNavToLegal = {
+                            settingsNavController.navigate("legal")
+                        },
                     )
                 }
 
@@ -291,6 +295,27 @@ fun SettingsScreen(
                         onDatabaseStateChange = onDatabaseStateChange,
                     )
                 }
+
+                composable(
+                    route = "legal"
+                ) {
+                    LegalScreen(
+                        navController = settingsNavController,
+                        onNavToLicence = { licence ->
+                            onLicenceSelected(licence)
+                            settingsNavController.navigate("legalDetail")
+                        },
+                    )
+                }
+
+                composable(
+                    route = "legalDetail"
+                ) {
+                    LegalDetail(
+                        settingsScreenUiState = settingsScreenUiState,
+                        navController = settingsNavController,
+                    )
+                }
             }
         }
     }
@@ -331,6 +356,7 @@ private fun SettingsList(
     onNavToSourceManagement: () -> Unit,
     onNavToAbout: () -> Unit,
     onNavToAdvanced: () -> Unit,
+    onNavToLegal: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val toneIndicatorSize =
@@ -817,7 +843,8 @@ private fun SettingsList(
                                 onNavToAdvanced()
                             }
 
-                            "Legal" -> { /* TODO: Implement legal view */
+                            "Legal" -> {
+                                onNavToLegal()
                             }
                         }
                     },
@@ -1151,6 +1178,7 @@ fun SettingsListPreview() {
             onNavToSourceManagement = {},
             onNavToAbout = {},
             onNavToAdvanced = {},
+            onNavToLegal = {},
         )
     }
 }

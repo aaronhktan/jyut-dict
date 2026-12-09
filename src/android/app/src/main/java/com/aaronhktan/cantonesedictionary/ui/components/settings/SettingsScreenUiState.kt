@@ -46,4 +46,6 @@ data class SettingsScreenUiState @OptIn(ExperimentalMaterial3Api::class) constru
     val databaseState: String? = null,
     val databaseError: String? = null,
     val conflicting: List<SQLDatabaseUtils.ConflictingSource>? = null,
+
+    val currentLicence: String? = null,
 )

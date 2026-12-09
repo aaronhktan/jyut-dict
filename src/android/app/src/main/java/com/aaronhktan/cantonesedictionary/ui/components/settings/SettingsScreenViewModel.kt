@@ -479,4 +479,13 @@ class SettingsScreenViewModel(application: Application) : AndroidViewModel(appli
 
         return@with succeeded
     }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    fun setCurrentLicence(filepath: String?) {
+        _uiState.update {
+            it.copy(
+                currentLicence = filepath
+            )
+        }
+    }
 }

@@ -122,6 +122,7 @@ fun AdvancedScreen(
     }
 
     LazyColumn(
+        modifier = modifier,
         contentPadding = PaddingValues(dimensionResource(R.dimen.content_padding)),
     ) {
         item {
@@ -139,7 +140,7 @@ fun AdvancedScreen(
 
         item {
             Spacer(
-                modifier.height(
+                Modifier.height(
                     dimensionResource(R.dimen.section_header_padding_vertical)
                 )
             )
@@ -186,7 +187,7 @@ fun AdvancedScreen(
 
         item {
             Spacer(
-                modifier.height(
+                Modifier.height(
                     dimensionResource(R.dimen.section_header_padding_vertical)
                 )
             )
@@ -216,7 +217,7 @@ fun AdvancedScreen(
 
         item {
             Spacer(
-                modifier.height(
+                Modifier.height(
                     dimensionResource(R.dimen.section_header_padding_vertical)
                 )
             )
@@ -268,7 +269,7 @@ fun AdvancedScreen(
 
         item {
             Spacer(
-                modifier.height(
+                Modifier.height(
                     dimensionResource(R.dimen.section_header_padding_vertical)
                 )
             )
@@ -340,7 +341,7 @@ fun AdvancedScreen(
 
         item {
             Spacer(
-                modifier.height(
+                Modifier.height(
                     dimensionResource(R.dimen.section_header_padding_vertical)
                 )
             )
