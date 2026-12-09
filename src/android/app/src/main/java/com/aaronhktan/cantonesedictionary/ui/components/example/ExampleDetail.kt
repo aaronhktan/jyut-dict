@@ -119,9 +119,35 @@ fun ExampleDetail(
                             text = example.getCharacters(
                                 options = exampleScreenUiState.entryCharactersOptions,
                             ),
-                            style = MaterialTheme.typography.displayMedium,
+                            style = MaterialTheme.typography.headlineLarge,
                         )
                     }
+                    when (exampleScreenUiState.entryCharactersOptions) {
+                        EntryCharactersOptions.PREFER_TRADITIONAL -> {
+                            SelectionContainer {
+                                Text(
+                                    text = example.simplified,
+                                    style = MaterialTheme.typography.headlineLarge,
+                                )
+                            }
+                        }
+
+                        EntryCharactersOptions.PREFER_SIMPLIFIED -> {
+                            SelectionContainer {
+                                Text(
+                                    text = example.traditional,
+                                    style = MaterialTheme.typography.headlineLarge,
+                                )
+                            }
+                        }
+
+                        else -> {
+                            Unit
+                        }
+                    }
+                }
+
+                item {
                     Column(verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing))) {
                         CantonesePronunciationView(example, exampleScreenUiState, onSpeak)
                         MandarinPronunciationView(example, exampleScreenUiState, onSpeak)
