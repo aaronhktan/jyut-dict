@@ -220,7 +220,7 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
                     return@withContext searcher.searchJyutping(
                         query,
                         useFuzzyJyutping = false,
-                        unsafeFuzzyJyutping = false // TODO: Make this respect settings
+                        unsafeFuzzyJyutping = _uiState.value.unsafeFuzzyJyutping
                     )
                 }
 
@@ -228,7 +228,7 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
                     return@withContext searcher.searchJyutping(
                         query,
                         useFuzzyJyutping = true,
-                        unsafeFuzzyJyutping = false // TODO: Make this respect settings
+                        unsafeFuzzyJyutping = _uiState.value.unsafeFuzzyJyutping
                     )
                 }
 
@@ -271,7 +271,7 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
                     val isJyutping = async {
                         detector.hasJyutping(
                             text = query,
-                            unsafeFuzzyJyutping = false // TODO: update this to match settings
+                            unsafeFuzzyJyutping = _uiState.value.unsafeFuzzyJyutping
                         )
                     }
                     val isPinyin = async {
@@ -288,7 +288,7 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
                             return@withContext searcher.searchJyutping(
                                 searchTerm = query,
                                 useFuzzyJyutping = isJyutping.await() == InputMethod.FUZZY_JYUTPING,
-                                unsafeFuzzyJyutping = false // TODO: update this to match settings
+                                unsafeFuzzyJyutping = _uiState.value.unsafeFuzzyJyutping
                             )
                         }
 
