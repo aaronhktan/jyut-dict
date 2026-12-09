@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,11 +27,13 @@ import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
@@ -48,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.window.Dialog
 import androidx.navigation.NavController
@@ -298,7 +302,7 @@ fun SourceDetailScreen(
                     Text(
                         text = "About",
                         color = MaterialTheme.colorScheme.secondary,
-                        style = MaterialTheme.typography.headlineSmall
+                        style = MaterialTheme.typography.titleLarge
                     )
                     settingsScreenUiState.currentSource?.description?.let { Text(it) }
                 }
@@ -323,7 +327,7 @@ fun SourceDetailScreen(
                     Text(
                         text = "Licence",
                         color = MaterialTheme.colorScheme.secondary,
-                        style = MaterialTheme.typography.headlineSmall
+                        style = MaterialTheme.typography.titleLarge
                     )
                     settingsScreenUiState.currentSource?.let { Text(it.legal) }
                 }
@@ -348,9 +352,44 @@ fun SourceDetailScreen(
                     Text(
                         text = "Version",
                         color = MaterialTheme.colorScheme.secondary,
-                        style = MaterialTheme.typography.headlineSmall
+                        style = MaterialTheme.typography.titleLarge
                     )
                     settingsScreenUiState.currentSource?.let { Text(it.version) }
+                }
+            }
+        }
+
+        item {
+            Spacer(
+                modifier.height(
+                    dimensionResource(R.dimen.section_header_padding_vertical)
+                )
+            )
+        }
+
+        item {
+            val uriHandler = LocalUriHandler.current
+            FilledTonalButton(
+                onClick = {
+                    uriHandler.openUri(settingsScreenUiState.currentSource?.link ?: "")
+                }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(dimensionResource(R.dimen.wide_button_padding)),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Language,
+                        contentDescription = "Globe icon",
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    Spacer(Modifier.size(dimensionResource(R.dimen.row_spacing)))
+                    Text(
+                        text = "Visit website",
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
                 }
             }
         }

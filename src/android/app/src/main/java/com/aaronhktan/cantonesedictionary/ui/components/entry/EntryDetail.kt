@@ -2,7 +2,6 @@ package com.aaronhktan.cantonesedictionary.ui.components.entry
 
 import android.content.ClipData
 import android.speech.tts.TextToSpeech
-import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
@@ -50,7 +50,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.dimensionResource
@@ -73,7 +72,6 @@ import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
 import kotlinx.coroutines.launch
 import java.util.EnumSet
 import java.util.Locale
-import java.util.Objects
 
 @Composable
 fun EntryDetail(
@@ -169,6 +167,7 @@ fun EntryDetail(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize(),
+                state = rememberLazyListState(),
                 contentPadding = PaddingValues(
                     start = dimensionResource(R.dimen.content_padding),
                     top = padding.calculateTopPadding(),

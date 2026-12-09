@@ -133,27 +133,24 @@ nonisolated private func unfoldJyutpingRegex(jyutping: String) -> [String] {
   }
 
   // If there is a parenthesis, then all of the options must be checked
-  if jyutping.firstIndex(of: "(") != nil
-    && jyutping.firstIndex(of: ")") != nil
-  {
-    let openParenIdx = jyutping.firstIndex(of: "(")
-    var startIdx = jyutping.index(after: openParenIdx!)
-    let endIdx = jyutping.firstIndex(of: ")")
+  let openParenIdx = jyutping.firstIndex(of: "(")
+  let closeParenIdx = jyutping.firstIndex(of: ")")
+  if let openParenIdx, let closeParenIdx, openParenIdx < closeParenIdx {
+    var startIdx = jyutping.index(after: openParenIdx)
     var orIdx = jyutping.firstIndex(of: "|")
-
-    while orIdx != nil && startIdx < orIdx! && orIdx! < endIdx! {
-      let preParen = jyutping[..<openParenIdx!]
+    while orIdx != nil && startIdx < orIdx! && orIdx! < closeParenIdx {
+      let preParen = jyutping[..<openParenIdx]
       let possibility = jyutping[startIdx..<orIdx!]
-      let postParen = jyutping[jyutping.index(after: endIdx!)...]
+      let postParen = jyutping[jyutping.index(after: closeParenIdx)...]
       stringPossibilities.append(
         String(preParen + possibility + postParen)
       )
       startIdx = jyutping.index(after: orIdx!)
       orIdx = jyutping.firstIndex(of: "|", at: startIdx)
     }
-    let preParen = jyutping[..<openParenIdx!]
-    let possibility = jyutping[startIdx..<endIdx!]
-    let postParen = jyutping[jyutping.index(after: endIdx!)...]
+    let preParen = jyutping[..<openParenIdx]
+    let possibility = jyutping[startIdx..<closeParenIdx]
+    let postParen = jyutping[jyutping.index(after: closeParenIdx)...]
     stringPossibilities.append(
       String(preParen + possibility + postParen)
     )

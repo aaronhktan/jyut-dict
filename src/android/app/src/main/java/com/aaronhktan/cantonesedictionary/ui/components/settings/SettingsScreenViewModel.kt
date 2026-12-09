@@ -338,6 +338,10 @@ class SettingsScreenViewModel(application: Application) : AndroidViewModel(appli
         _repository.setPinyinToneColours(value)
     }
 
+    suspend fun setUnsafeFuzzyJyutping(value: Boolean) {
+        _repository.setUnsafeFuzzyJyutping(value)
+    }
+
     suspend fun setCheckForUpdates(value: Boolean) {
         _repository.setCheckForUpdates(value)
     }

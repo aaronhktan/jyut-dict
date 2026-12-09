@@ -128,23 +128,24 @@ private fun unfoldJyutpingRegex(jyutping: String): List<String> {
     }
 
     // If there is a parenthesis, then all options must be checked
-    if (jyutping.indexOf('(') != -1 && jyutping.indexOf(')') != -1) {
+    val openParenIdx = jyutping.indexOf('(')
+    val closeParenIdx = jyutping.indexOf(')')
+    if (openParenIdx != -1 && closeParenIdx != -1 && openParenIdx < closeParenIdx) {
         val openParenIdx = jyutping.indexOf('(')
         var startIdx = openParenIdx + 1
-        val endIdx = jyutping.indexOf(')')
         var orIdx = jyutping.indexOf('|')
 
-        while (orIdx != -1 && orIdx > startIdx && orIdx < endIdx) {
+        while (orIdx != -1 && orIdx > startIdx && orIdx < closeParenIdx) {
             val preParen = jyutping.substring(0, openParenIdx)
             val possibility = jyutping.substring(startIdx, orIdx)
-            val postParen = jyutping.substring(endIdx + 1)
+            val postParen = jyutping.substring(closeParenIdx + 1)
             stringPossibilities.add(preParen + possibility + postParen)
             startIdx = orIdx + 1
             orIdx = jyutping.indexOf('|', startIndex = startIdx)
         }
         val preParen = jyutping.substring(0, openParenIdx)
-        val possibility = jyutping.substring(startIdx, endIdx)
-        val postParen = jyutping.substring(endIdx + 1)
+        val possibility = jyutping.substring(startIdx, closeParenIdx)
+        val postParen = jyutping.substring(closeParenIdx + 1)
         stringPossibilities.add(preParen + possibility + postParen)
     } else {
         stringPossibilities.add(jyutping)

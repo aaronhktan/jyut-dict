@@ -12,6 +12,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,11 +25,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,6 +65,7 @@ private const val LOG_TAG = "AdvancedScreen"
 fun AdvancedScreen(
     settingsScreenUiState: SettingsScreenUiState,
     navController: NavController,
+    onUnsafeFuzzyJyutpingChanged: (Boolean) -> Unit,
     onResetSettings: () -> Unit,
     onStartLogging: () -> Unit,
     onStopLogging: () -> Unit,
@@ -128,6 +132,53 @@ fun AdvancedScreen(
                     Icon(
                         imageVector = Icons.Filled.ArrowBackIosNew,
                         contentDescription = "Return to all settings",
+                    )
+                }
+            }
+        }
+
+        item {
+            Spacer(
+                modifier.height(
+                    dimensionResource(R.dimen.section_header_padding_vertical)
+                )
+            )
+        }
+
+        item {
+            SegmentedListItem(
+                shapes = ListItemDefaults.segmentedShapes(
+                    index = 0,
+                    count = 1
+                ),
+                modifier = Modifier
+                    .clip(
+                        ListItemDefaults.segmentedShapes(
+                            index = 0,
+                            count = 1,
+                        ).shape
+                    )
+                    .clickable {
+                        onUnsafeFuzzyJyutpingChanged(!settingsScreenUiState.unsafeFuzzyJyutping)
+                    },
+                trailingContent = {
+                    Checkbox(
+                        checked = settingsScreenUiState.unsafeFuzzyJyutping,
+                        onCheckedChange = { value ->
+                            onUnsafeFuzzyJyutpingChanged(value)
+                        },
+                    )
+                }
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing))) {
+                    Text(
+                        text = "Enable unsafe fuzzy Jyutping",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = "Several fuzzy Jyutping substitutions are risky. These include (1) ts -> c, and (2) kwu ->(g|k)w?u. Do not enable this setting unless you are confident that you understand and accept the consequences.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.secondary
                     )
                 }
             }
@@ -443,7 +494,7 @@ private fun importDatabase(
             }
             onDatabaseStateChange("Importing new database...")
             if (!manager.importDatabase(from = from, context = context)) {
-                throw(RuntimeException("Couldn't import new database!"))
+                throw (RuntimeException("Couldn't import new database!"))
             }
             onDatabaseStateChange("Setting up new database...")
             manager.setupDatabase(context)

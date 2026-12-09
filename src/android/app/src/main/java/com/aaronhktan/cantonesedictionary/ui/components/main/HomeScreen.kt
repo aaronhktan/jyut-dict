@@ -1,6 +1,5 @@
 package com.aaronhktan.cantonesedictionary.ui.components.main
 
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -314,6 +313,11 @@ fun HomeScreen(
                     settingsScreenViewModel.refreshSources()
                 }
             },
+            onUnsafeFuzzyJyutpingChanged = { value ->
+                coroutineScope.launch(Dispatchers.IO) {
+                    settingsScreenViewModel.setUnsafeFuzzyJyutping(value)
+                }
+            },
             onResetSettings = {
                 coroutineScope.launch {
                     settingsScreenViewModel.resetSettings()
@@ -456,9 +460,13 @@ fun HomeScreen(
                     onInputMethodChanged = { method ->
                         searchScreenViewModel.updateInputMethod(method)
                     },
+                    onSearchResultsHandled = {
+                        searchScreenViewModel.setSearchResultsHandled()
+                    },
                     onEntrySelected = { entry ->
                         searchScreenViewModel.updateSelectedEntry(entry)
                         coroutineScope.launch {
+                            detailNavController.popBackStack("detail", inclusive = false)
                             scaffoldNavigator.navigateTo(
                                 pane = ListDetailPaneScaffoldRole.Detail,
                                 contentKey = entry.id

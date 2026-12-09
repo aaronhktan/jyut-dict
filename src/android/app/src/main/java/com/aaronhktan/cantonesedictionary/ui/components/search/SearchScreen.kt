@@ -130,6 +130,7 @@ fun SearchScreenContents(
     onShowHandwriting: () -> Unit,
     onInputMethodSelectorToggled: (Boolean) -> Unit,
     onInputMethodChanged: (InputMethod) -> Unit,
+    onSearchResultsHandled: () -> Unit,
     onEntrySelected: (Entry) -> Unit,
     onSaveEntry: (Entry, Boolean) -> Unit,
     onCopyVisibilityChange: (Int, Boolean) -> Unit,
@@ -178,6 +179,7 @@ fun SearchScreenContents(
                 isSinglePane = isSinglePane,
                 shouldReexpand = shouldReexpand,
                 onInputMethodChanged = onInputMethodChanged,
+                onSearchResultsHandled = onSearchResultsHandled,
                 onEntrySelected = { result ->
                     focusManager.clearFocus()
                     shouldReexpand = true
@@ -247,6 +249,7 @@ fun SearchScreenContents(
                 isSinglePane = isSinglePane,
                 shouldReexpand = shouldReexpand,
                 onInputMethodChanged = onInputMethodChanged,
+                onSearchResultsHandled = onSearchResultsHandled,
                 onEntrySelected = { result ->
                     onEntrySelected(result)
                 },
@@ -394,6 +397,7 @@ private fun SearchResults(
     shouldReexpand: Boolean,
     onLanguageSelectorToggled: (Boolean) -> Unit,
     onInputMethodChanged: (InputMethod) -> Unit,
+    onSearchResultsHandled: () -> Unit,
     onEntrySelected: (Entry) -> Unit,
     onSaveEntry: (Entry, Boolean) -> Unit,
     onCopyVisibilityChange: (Int, Boolean) -> Unit,
@@ -419,26 +423,28 @@ private fun SearchResults(
     }
 
     LaunchedEffect(searchScreenUiState.selectedInputMethod) {
-        if (searchScreenUiState.selectedInputMethod == InputMethod.AUTO_DETECT) {
-            inputMethodText = if (detectedInputMethod != null) {
+        inputMethodText = if (searchScreenUiState.selectedInputMethod == InputMethod.AUTO_DETECT) {
+            if (detectedInputMethod != null) {
                 "Detected input: ${detectedInputMethod.descriptionString()}"
             } else {
                 "Auto-detect language"
             }
         } else {
-            inputMethodText = searchScreenUiState.selectedInputMethod.descriptionString()
+            searchScreenUiState.selectedInputMethod.descriptionString()
         }
     }
 
-    LaunchedEffect(searchResults) {
-        if (!searchResults.isNullOrEmpty()) {
+    LaunchedEffect(searchResults, searchScreenUiState.shouldSelectFirstEntry) {
+        if (!searchResults.isNullOrEmpty() && searchScreenUiState.shouldSelectFirstEntry) {
+            onSearchResultsHandled()
+
             // We have new results...
             // but if the results are from re-expanding the search result list, don't reset the scroll position
             if (!isSinglePane || !shouldReexpand) {
                 listState.scrollToItem(0)
             }
 
-            if (!isSinglePane) {
+            if (!isSinglePane && !shouldReexpand) {
                 onEntrySelected(searchResults.first())
             }
         }
@@ -649,7 +655,7 @@ private fun NoResultsScreen(modifier: Modifier = Modifier) {
             contentDescription = "No search results icon",
             modifier = Modifier
                 .size(with(LocalDensity.current) { MaterialTheme.typography.displayLarge.fontSize.toDp() }),
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            tint = MaterialTheme.colorScheme.onSurface,
         )
         Text(
             text = "No search results were found.",

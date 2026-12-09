@@ -90,6 +90,7 @@ fun SettingsScreen(
     onRemoveSource: suspend (String, Boolean) -> Boolean,
     onSourceRemoved: () -> Unit,
     onAddSource: (Uri, Boolean) -> Unit,
+    onUnsafeFuzzyJyutpingChanged: (Boolean) -> Unit,
     onResetSettings: () -> Unit,
     onStartLogging: () -> Unit,
     onStopLogging: () -> Unit,
@@ -283,6 +284,7 @@ fun SettingsScreen(
                     AdvancedScreen(
                         settingsScreenUiState,
                         navController = settingsNavController,
+                        onUnsafeFuzzyJyutpingChanged = onUnsafeFuzzyJyutpingChanged,
                         onResetSettings = onResetSettings,
                         onStartLogging = onStartLogging,
                         onStopLogging = onStopLogging,

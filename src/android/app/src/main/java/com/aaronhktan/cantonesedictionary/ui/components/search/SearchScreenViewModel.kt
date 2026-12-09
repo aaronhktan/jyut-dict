@@ -73,6 +73,7 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
                         if (query.isEmpty()) {
                             _uiState.update {
                                 it.copy(
+                                    shouldSelectFirstEntry = false,
                                     detectedInputMethod = null,
                                     searchResults = null,
                                 )
@@ -106,6 +107,7 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
                 .collect { result ->
                     _uiState.update {
                         it.copy(
+                            shouldSelectFirstEntry = result.isNotEmpty(),
                             searchResults = result
                         )
                     }
@@ -331,6 +333,14 @@ class SearchScreenViewModel(application: Application) : AndroidViewModel(applica
 
     fun setSearchInputText(text: String) {
         _textFieldState.setTextAndPlaceCursorAtEnd(text)
+    }
+
+    fun setSearchResultsHandled() {
+        _uiState.update {
+            it.copy(
+                shouldSelectFirstEntry = false,
+            )
+        }
     }
 
     fun updateSelectedEntry(entry: Entry) {
