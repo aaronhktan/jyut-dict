@@ -18,7 +18,7 @@
 
     <dimen name="search_edit_icon_spacing">0dp</dimen>
 
-    <dimen name="number_width">20dp</dimen>
+    <dimen name="number_width">24dp</dimen>
     <dimen name="bullet_width">8dp</dimen>
 
     <dimen name="language_capsule_padding_horizontal">8dp</dimen>
