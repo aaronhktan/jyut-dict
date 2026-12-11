@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -406,6 +407,9 @@ private fun SettingsList(
                     count = chineseCharactersItems.size
                 ),
                 modifier = Modifier
+                    .padding(
+                        bottom = if (index < chineseCharactersItems.lastIndex) ListItemDefaults.SegmentedGap else 0.dp
+                    )
                     .clip(
                         ListItemDefaults.segmentedShapes(
                             index = index,
@@ -468,6 +472,9 @@ private fun SettingsList(
             SegmentedListItem(
                 shapes = ListItemDefaults.segmentedShapes(index = index, count = previewItems.size),
                 modifier = Modifier
+                    .padding(
+                        bottom = if (index < previewItems.lastIndex) ListItemDefaults.SegmentedGap else 0.dp
+                    )
                     .clip(
                         ListItemDefaults.segmentedShapes(
                             index = index,
@@ -542,6 +549,9 @@ private fun SettingsList(
                     count = entryCantonesePhoneticOptions.size
                 ),
                 modifier = Modifier
+                    .padding(
+                        bottom = if (index < entryCantonesePhoneticOptions.lastIndex) ListItemDefaults.SegmentedGap else 0.dp
+                    )
                     .clip(
                         ListItemDefaults.segmentedShapes(
                             index = index,
@@ -591,6 +601,9 @@ private fun SettingsList(
                     count = entryMandarinPhoneticOptions.size
                 ),
                 modifier = Modifier
+                    .padding(
+                        bottom = if (index < entryMandarinPhoneticOptions.lastIndex) ListItemDefaults.SegmentedGap else 0.dp
+                    )
                     .clip(
                         ListItemDefaults.segmentedShapes(
                             index = index,
@@ -651,6 +664,9 @@ private fun SettingsList(
                     count = 6
                 ),
                 modifier = Modifier
+                    .padding(
+                        bottom = if (index < 5) ListItemDefaults.SegmentedGap else 0.dp
+                    )
                     .clip(
                         ListItemDefaults.segmentedShapes(
                             index = index,
@@ -713,6 +729,9 @@ private fun SettingsList(
                     count = 5
                 ),
                 modifier = Modifier
+                    .padding(
+                        bottom = if (index < 4) ListItemDefaults.SegmentedGap else 0.dp
+                    )
                     .clip(
                         ListItemDefaults.segmentedShapes(
                             index = index,
@@ -827,6 +846,9 @@ private fun SettingsList(
                     count = moreItems.size
                 ),
                 modifier = Modifier
+                    .padding(
+                        bottom = if (idx < moreItems.lastIndex) ListItemDefaults.SegmentedGap else 0.dp
+                    )
                     .clip(
                         ListItemDefaults.segmentedShapes(
                             index = idx,
@@ -897,6 +919,9 @@ private fun EntryCharactersOptions(
                 SegmentedListItem(
                     shapes = ListItemDefaults.segmentedShapes(index = index, count = items.size),
                     modifier = Modifier
+                        .padding(
+                            bottom = if (index < items.lastIndex) ListItemDefaults.SegmentedGap else 0.dp
+                        )
                         .clip(
                             ListItemDefaults.segmentedShapes(
                                 index = index,
@@ -956,6 +981,9 @@ private fun EntryColourPhoneticTypeOptions(
                         count = items.size
                     ),
                     modifier = Modifier
+                        .padding(
+                            bottom = if (index < items.lastIndex) ListItemDefaults.SegmentedGap else 0.dp
+                        )
                         .clip(
                             ListItemDefaults.segmentedShapes(
                                 index = index,
@@ -1015,6 +1043,9 @@ private fun PronunciationLanguageOptions(
                         count = items.size
                     ),
                     modifier = Modifier
+                        .padding(
+                            bottom = if (index < items.lastIndex) ListItemDefaults.SegmentedGap else 0.dp
+                        )
                         .clip(
                             ListItemDefaults.segmentedShapes(
                                 index = index,
@@ -1074,6 +1105,9 @@ private fun PreviewCantonesePhoneticOptions(
                         count = items.size
                     ),
                     modifier = Modifier
+                        .padding(
+                            bottom = if (index < items.lastIndex) ListItemDefaults.SegmentedGap else 0.dp
+                        )
                         .clip(
                             ListItemDefaults.segmentedShapes(
                                 index = index,
@@ -1136,6 +1170,9 @@ private fun PreviewMandarinPhoneticOptions(
                         count = items.size
                     ),
                     modifier = Modifier
+                        .padding(
+                            bottom = if (index < items.lastIndex) ListItemDefaults.SegmentedGap else 0.dp
+                        )
                         .clip(
                             ListItemDefaults.segmentedShapes(
                                 index = index,

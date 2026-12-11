@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.navigation.NavController
 import com.aaronhktan.cantonesedictionary.R
@@ -185,6 +186,9 @@ fun SourceManagementScreen(
                         count = settingsScreenUiState.sources.size
                     ),
                     modifier = Modifier
+                        .padding(
+                            bottom = if (index < settingsScreenUiState.sources.lastIndex) ListItemDefaults.SegmentedGap else 0.dp
+                        )
                         .clip(
                             ListItemDefaults.segmentedShapes(
                                 index = index,
@@ -291,6 +295,9 @@ fun SourceDetailScreen(
                     count = 3,
                 ),
                 modifier = Modifier
+                    .padding(
+                        bottom = ListItemDefaults.SegmentedGap
+                    )
                     .clip(
                         ListItemDefaults.segmentedShapes(
                             index = 0,
@@ -316,6 +323,9 @@ fun SourceDetailScreen(
                     count = 3,
                 ),
                 modifier = Modifier
+                    .padding(
+                        bottom = ListItemDefaults.SegmentedGap
+                    )
                     .clip(
                         ListItemDefaults.segmentedShapes(
                             index = 1,

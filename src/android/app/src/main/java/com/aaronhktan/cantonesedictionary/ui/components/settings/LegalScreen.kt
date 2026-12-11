@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -24,8 +25,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.aaronhktan.cantonesedictionary.R
+import kotlin.collections.lastIndex
 
 @Composable
 fun LegalScreen(
@@ -70,6 +73,9 @@ fun LegalScreen(
             SegmentedListItem(
                 shapes = ListItemDefaults.segmentedShapes(index = index, count = licences.size),
                 modifier = Modifier
+                    .padding(
+                        bottom = if (index < licences.entries.toList().lastIndex) ListItemDefaults.SegmentedGap else 0.dp
+                    )
                     .clip(
                         ListItemDefaults.segmentedShapes(
                             index = index,

@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.FileProvider
 import androidx.navigation.NavController
@@ -289,6 +290,9 @@ fun AdvancedScreen(
                     count = databaseActions.size
                 ),
                 modifier = Modifier
+                    .padding(
+                        bottom = if (index < databaseActions.lastIndex) ListItemDefaults.SegmentedGap else 0.dp
+                    )
                     .clip(
                         ListItemDefaults.segmentedShapes(
                             index = index,
@@ -359,6 +363,9 @@ fun AdvancedScreen(
                     count = userDatabaseActions.size
                 ),
                 modifier = Modifier
+                    .padding(
+                        bottom = if (index < userDatabaseActions.lastIndex) ListItemDefaults.SegmentedGap else 0.dp
+                    )
                     .clip(
                         ListItemDefaults.segmentedShapes(
                             index = index,
