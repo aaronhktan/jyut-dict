@@ -250,11 +250,12 @@ actor SQLSearch {
     }
 
     if results.isEmpty {
-      let patterns = searchTerm.enumerated().map { index, value in
-        [String(value), index]
+      var patterns = searchTerm.enumerated().map { index, value in
+        (String(value), index)
       }
+      patterns.removeAll(where: { $0.0 == "*" || $0.0 == "?" || $0.0 == " " })
       let placeholders = [String](repeating: "(?, ?)", count: patterns.count).joined(separator: ", ")
-      let arguments = StatementArguments(patterns.flatMap { $0 })!
+      let arguments = StatementArguments(patterns.flatMap { [$0.0, String($0.1)] })!
       do {
         results = try await pool.read { db in
           let rows = try Row.fetchAll(
@@ -293,11 +294,12 @@ actor SQLSearch {
     }
 
     if results.isEmpty {
-      let patterns = searchTerm.enumerated().map { index, value in
-        [String(value), index]
+      var patterns = searchTerm.enumerated().map { index, value in
+        (String(value), index)
       }
+      patterns.removeAll(where: { $0.0 == "*" || $0.0 == "?" || $0.0 == " " })
       let placeholders = [String](repeating: "(?, ?)", count: patterns.count).joined(separator: ", ")
-      let arguments = StatementArguments(patterns.flatMap { $0 })!
+      let arguments = StatementArguments(patterns.flatMap { [$0.0, String($0.1)] })!
       do {
         results = try await pool.read { db in
           let rows = try Row.fetchAll(

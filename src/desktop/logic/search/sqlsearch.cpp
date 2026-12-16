@@ -710,6 +710,9 @@ void SQLSearch::searchSimplifiedThread(const QString &searchTerm,
 
     if (results.empty()) {
         auto patterns = searchTerm.split("", Qt::SkipEmptyParts);
+        std::ignore = erase_if(patterns, [](auto pattern) {
+            return pattern == "*" || pattern == "?" || pattern == " ";
+        });
         QStringList placeholders(patterns.size(), "(?, ?)");
         query.clear();
         query.prepare(QString{SEARCH_MULTI_SIMPLIFIED_QUERY}.arg(
@@ -778,6 +781,9 @@ void SQLSearch::searchTraditionalThread(const QString &searchTerm,
 
     if (results.empty()) {
         auto patterns = searchTerm.split("", Qt::SkipEmptyParts);
+        std::ignore = erase_if(patterns, [](auto pattern) {
+            return pattern == "*" || pattern == "?" || pattern == " ";
+        });
         QStringList placeholders(patterns.size(), "(?, ?)");
         query.clear();
         query.prepare(QString{SEARCH_MULTI_TRADITIONAL_QUERY}.arg(

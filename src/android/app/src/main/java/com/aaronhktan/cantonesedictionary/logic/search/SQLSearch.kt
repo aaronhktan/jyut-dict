@@ -244,7 +244,8 @@ class SQLSearch {
             }
         }
         if (result.isEmpty()) {
-            val patterns = searchTerm.map { it.toString() }
+            var patterns = searchTerm.map { it.toString() }
+            patterns = patterns.filterNot { it == "?" || it == "*" || it == " " }
             val placeholders = List(patterns.size) { "(?, ?)" }.joinToString(", ")
             _manager.read { conn ->
                 conn.prepare(searchMultiTraditionalQuery.format(placeholders)).use { statement ->
@@ -276,7 +277,8 @@ class SQLSearch {
             }
         }
         if (result.isEmpty()) {
-            val patterns = searchTerm.map { it.toString() }
+            var patterns = searchTerm.map { it.toString() }
+            patterns = patterns.filterNot { it == "?" || it == "*" || it == " " }
             val placeholders = List(patterns.size) { "(?, ?)" }.joinToString(", ")
             _manager.read { conn ->
                 conn.prepare(searchMultiSimplifiedQuery.format(placeholders)).use { statement ->
@@ -425,10 +427,10 @@ class SQLSearch {
             Log.i(LOG_TAG, "Pinyin prefixes for pattern $pattern: $prefixes")
             val candidates: MutableSet<String> = mutableSetOf()
             if (prefixes.isEmpty()) {
-                candidates.addAll(allJyutping())
+                candidates.addAll(allPinyin())
             } else {
                 for (p in prefixes) {
-                    candidates.addAll(jyutpingFilteredBy(p))
+                    candidates.addAll(pinyinFilteredBy(p))
                 }
             }
             currentCoroutineContext().ensureActive()
