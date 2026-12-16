@@ -5,7 +5,9 @@
 Look up words from multiple dictionaries in Cantonese or Mandarin, with Traditional Chinese, Simplified Chinese, Jyutping, Pinyin, and English input.
 
 ### [Download now for macOS, Windows, and Ubuntu!](https://jyutdictionary.com/#download-program)
-### [Download from Testflight for iPhone!](https://testflight.apple.com/join/nG7saQ9b)
+<a href="https://apps.apple.com/app/jyut-dictionary/id6822985917">
+  <img src="/docs/badges/app_store.svg" alt="Download on the App Store" height="40">
+</a>
 
 ## Features
 
