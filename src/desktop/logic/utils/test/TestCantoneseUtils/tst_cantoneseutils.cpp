@@ -12,12 +12,14 @@ public:
 
 private slots:
     void jyutpingToYaleSimple();
+    void jyutpingToYaleEmpty();
     void jyutpingToYaleRejectNoTone();
     void jyutpingToYaleRejectSingleLetter();
     void jyutpingToYaleRejectSpecialCharacter();
     void jyutpingToYaleNoSpaces();
     void jyutpingToYaleSpacesToSegment();
     void jyutpingToYaleSpecialFinal();
+    void jyutpingToYaleInvalidFinal();
     void jyutpingToYaleLightTone();
     void jyutpingToYaleSpecialSyllable();
     void jyutpingToYaleTones();
@@ -25,6 +27,7 @@ private slots:
     void jyutpingToYaleMalformedTone();
 
     void jyutpingToIPASimple();
+    void jyutpingToIPAEmpty();
     void jyutpingToIPARejectNoTone();
     void jyutpingToIPARejectSingleLetter();
     void jyutpingToIPARejectSpecialCharacter();
@@ -33,6 +36,7 @@ private slots:
     void jyutpingToIPAPreprocessInitial();
     void jyutpingToIPASpecialSyllable();
     void jyutpingToIPACheckedTone();
+    void jyutpingToIPAInvalidNucleus();
     void jyutpingToIPASpecialFinal();
     void jyutpingToIPATones();
     void jyutpingToIPANoTone();
@@ -45,12 +49,17 @@ private slots:
     void segmentJyutpingDigitsApostrophe();
     void segmentJyutpingRemoveSpecialCharacters();
     void segmentJyutpingKeepGlobCharacters();
+    void segmentJyutpingKeepGlobCharactersInvalidPreviousInitial();
     void segmentJyutpingKeepGlobCharactersNoWhitespace();
     void segmentJyutpingKeepMultipleGlobCharacters();
+    void segmentJyutpingKeepMultipleGlobCharactersNoLetters();
     void segmentJyutpingKeepMultipleGlobCharactersWhitespace();
     void segmentJyutpingKeepMultipleGlobCharactersWhitespaceSurround();
     void segmentJyutpingGlobCharactersTrimWhitespace();
     void segmentJyutpingKeepSpecialCharacters();
+    void segmentJyutpingUnfoldBasicRegex();
+    void segmentJyutpingUnfoldPreviousInitial();
+    void segmentJyutpingUnfoldRegexFail();
     void segmentJyutpingRemoveWhitespace();
     void segmentJyutpingLower();
     void segmentJyutpingLowerWithDigits();
@@ -101,7 +110,12 @@ private slots:
     void autocorrectJyutpingUi();
     void autocorrectJyutpingUn();
     void autocorrectJyutpingUt();
+    void autocorrectJyutpingUp();
+    void autocorrectJyutpingUk();
+    void autocorrectJyutpingOhAfterRegexFinal();
+    void autocorrectJyutpingFinalO();
 
+    void soundChangeEmpty();
     void soundChangeNg();
     void soundChangeM();
     void soundChangeNgInitial();
@@ -116,6 +130,7 @@ private slots:
     void soundChangeZ();
     void soundChangeG();
     void soundChangeKInitial();
+    void soundChangeJInitial();
     void soundChangeAa();
     void soundChangeAng();
     void soundChangeOng();
@@ -138,6 +153,12 @@ void TestCantoneseUtils::jyutpingToYaleSimple()
 {
     std::string result = CantoneseUtils::convertJyutpingToYale("si1 zi2 saan1");
     QCOMPARE(result, "sī jí sāan");
+}
+
+void TestCantoneseUtils::jyutpingToYaleEmpty()
+{
+    std::string result = CantoneseUtils::convertJyutpingToYale("");
+    QCOMPARE(result, "");
 }
 
 void TestCantoneseUtils::jyutpingToYaleRejectNoTone()
@@ -176,6 +197,14 @@ void TestCantoneseUtils::jyutpingToYaleSpecialFinal()
 {
     std::string result = CantoneseUtils::convertJyutpingToYale("goek3jyun5");
     QCOMPARE(result, "geuk yúhn");
+}
+
+void TestCantoneseUtils::jyutpingToYaleInvalidFinal()
+{
+    std::string result
+        = CantoneseUtils::convertJyutpingToYale("bt1",
+                                                /* useSpacesToSegment */ true);
+    QCOMPARE(result, "bt1");
 }
 
 void TestCantoneseUtils::jyutpingToYaleLightTone()
@@ -217,6 +246,12 @@ void TestCantoneseUtils::jyutpingToIPASimple()
 #else
     QCOMPARE(result, "jœ̽ːŋ˨˩  sɪŋ˨˩");
 #endif
+}
+
+void TestCantoneseUtils::jyutpingToIPAEmpty()
+{
+    std::string result = CantoneseUtils::convertJyutpingToIPA("");
+    QCOMPARE(result, "");
 }
 
 void TestCantoneseUtils::jyutpingToIPARejectNoTone()
@@ -287,6 +322,18 @@ void TestCantoneseUtils::jyutpingToIPACheckedTone()
     QCOMPARE(result, "sɪk̚ ˨  siː ˧ ˥  ɔː ˥  fäːn ˨");
 #else
     QCOMPARE(result, "sɪk̚˨  siː˧˥  ɔː˥  fäːn˨");
+#endif
+}
+
+void TestCantoneseUtils::jyutpingToIPAInvalidNucleus()
+{
+    std::string result
+        = CantoneseUtils::convertJyutpingToIPA("bao1",
+                                               /* useSpacesToSegment */ true);
+#ifdef Q_OS_MAC
+    QCOMPARE(result, "p@o ˥");
+#else
+    QCOMPARE(result, "p@o˥");
 #endif
 }
 
@@ -387,6 +434,17 @@ void TestCantoneseUtils::segmentJyutpingKeepGlobCharacters()
     QCOMPARE(result, expected);
 }
 
+void TestCantoneseUtils::segmentJyutpingKeepGlobCharactersInvalidPreviousInitial()
+{
+    std::vector<std::string> result;
+    CantoneseUtils::segmentJyutping("x*",
+                                    result,
+                                    /* removeSpecialCharacters = */ true,
+                                    /* removeGlobCharacters = */ false);
+    std::vector<std::string> expected = {"x", "*"};
+    QCOMPARE(result, expected);
+}
+
 void TestCantoneseUtils::segmentJyutpingKeepGlobCharactersNoWhitespace()
 {
     std::vector<std::string> result;
@@ -406,6 +464,17 @@ void TestCantoneseUtils::segmentJyutpingKeepMultipleGlobCharacters()
                                     /* removeSpecialCharacters = */ true,
                                     /* removeGlobCharacters = */ false);
     std::vector<std::string> expected = {"m", "?", "* ", "goi"};
+    QCOMPARE(result, expected);
+}
+
+void TestCantoneseUtils::segmentJyutpingKeepMultipleGlobCharactersNoLetters()
+{
+    std::vector<std::string> result;
+    CantoneseUtils::segmentJyutping("****",
+                                    result,
+                                    /* removeSpecialCharacters = */ true,
+                                    /* removeGlobCharacters = */ false);
+    std::vector<std::string> expected = {"*", "*", "*", "*"};
     QCOMPARE(result, expected);
 }
 
@@ -474,6 +543,58 @@ void TestCantoneseUtils::segmentJyutpingKeepSpecialCharacters()
     QCOMPARE(result, expected);
 }
 
+void TestCantoneseUtils::segmentJyutpingUnfoldBasicRegex()
+{
+    std::vector<std::string> result;
+    CantoneseUtils::segmentJyutping("(m|ng) goi",
+                                    result,
+                                    /* removeSpecialCharacters = */ true,
+                                    /* removeGlobCharacters */ true,
+                                    /* removeRegexCharacters */ false);
+    std::vector<std::string> expected = {"(m|ng)", "goi"};
+    QCOMPARE(result, expected);
+
+    expected = {"mang!"};
+    CantoneseUtils::segmentJyutping("mang!",
+                                    result,
+                                    /* removeSpecialCharacters = */ true,
+                                    /* removeGlobCharacters */ true,
+                                    /* removeRegexCharacters */ false);
+    QCOMPARE(result, expected);
+}
+
+void TestCantoneseUtils::segmentJyutpingUnfoldPreviousInitial()
+{
+    std::vector<std::string> result;
+    CantoneseUtils::segmentJyutping("ng4",
+                                    result,
+                                    /* removeSpecialCharacters = */ true,
+                                    /* removeGlobCharacters */ true,
+                                    /* removeRegexCharacters */ false);
+    std::vector<std::string> expected = {"ng4"};
+    QCOMPARE(result, expected);
+}
+
+void TestCantoneseUtils::segmentJyutpingUnfoldRegexFail()
+{
+    std::vector<std::string> result;
+    CantoneseUtils::segmentJyutping("((m)|ng) goi",
+                                    result,
+                                    /* removeSpecialCharacters = */ true,
+                                    /* removeGlobCharacters */ true,
+                                    /* removeRegexCharacters */ false);
+    std::vector<std::string> expected = {"((m)|ng)", "goi"};
+    QCOMPARE(result, expected);
+
+    expected = {"(m!!!)", "goi"};
+    CantoneseUtils::segmentJyutping("(m!!!) goi",
+                                    result,
+                                    /* removeSpecialCharacters = */ true,
+                                    /* removeGlobCharacters */ true,
+                                    /* removeRegexCharacters */ false);
+    QCOMPARE(result, expected);
+}
+
 void TestCantoneseUtils::segmentJyutpingRemoveWhitespace()
 {
     std::vector<std::string> result;
@@ -510,6 +631,14 @@ void TestCantoneseUtils::segmentJyutpingMultipleFinalsVowelsOnly()
                                     /* removeGlobCharacters = */ false);
     std::vector<std::string> expected = {"aa", "aa"};
     QCOMPARE(result, expected);
+
+    expected = {"aa", "aa"};
+    CantoneseUtils::segmentJyutping("aaaa",
+                                    result,
+                                    /* removeSpecialCharacters = */ true,
+                                    /* removeGlobCharacters */ true,
+                                    /* removeRegexCharacters */ false);
+    QCOMPARE(result, expected);
 }
 
 void TestCantoneseUtils::segmentJyutpingMultipleFinalsConsonantsOnly()
@@ -523,6 +652,14 @@ void TestCantoneseUtils::segmentJyutpingMultipleFinalsConsonantsOnly()
     std::vector<std::string> expected = {"ng", "ng"};
     QCOMPARE(result, expected);
     QCOMPARE(valid, true);
+
+    expected = {"ng", "ng"};
+    CantoneseUtils::segmentJyutping("ngng",
+                                    result,
+                                    /* removeSpecialCharacters = */ true,
+                                    /* removeGlobCharacters */ true,
+                                    /* removeRegexCharacters */ false);
+    QCOMPARE(result, expected);
 }
 
 void TestCantoneseUtils::segmentJyutpingMultipleFinals()
@@ -553,6 +690,16 @@ void TestCantoneseUtils::segmentJyutpingInvalidTone()
                                             /* removeSpecialCharacters = */ true,
                                             /* removeGlobCharacters = */ false);
     expected = {"hang7"};
+    QCOMPARE(result, expected);
+    QCOMPARE(valid, false);
+
+    valid = CantoneseUtils::segmentJyutping("0", result);
+    expected = {"0"};
+    QCOMPARE(result, expected);
+    QCOMPARE(valid, false);
+
+    valid = CantoneseUtils::segmentJyutping("ng0", result);
+    expected = {"ng0"};
     QCOMPARE(result, expected);
     QCOMPARE(valid, false);
 }
@@ -1341,6 +1488,21 @@ void TestCantoneseUtils::autocorrectJyutpingEy()
                "(j)epeilougeiheigeigei'gei";
     QCOMPARE(result, expected);
     QCOMPARE(err, false);
+
+    // Test at beginning of string
+    err = CantoneseUtils::jyutpingAutocorrect("eyb",
+                                              result,
+                                              /* unsafeSubstitutions */ false);
+    expected = "eib";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect("eyb",
+                                              result,
+                                              /* unsafeSubstitutions */ true);
+    expected = "eib";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
 }
 
 void TestCantoneseUtils::autocorrectJyutpingOh()
@@ -1569,6 +1731,36 @@ void TestCantoneseUtils::autocorrectJyutpingOw()
     expected = "maumaumauh(ou!) wuh(ou!) wu taugai";
     QCOMPARE(result, expected);
     QCOMPARE(err, false);
+
+    // Test at beginning of string
+    err = CantoneseUtils::jyutpingAutocorrect("owgai",
+                                              result,
+                                              /* unsafeSubstitutions */ false);
+    expected = "augai";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect("owgai",
+                                              result,
+                                              /* unsafeSubstitutions */ true);
+    expected = "augai";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    // Test with ) after initial
+    err = CantoneseUtils::jyutpingAutocorrect("ooowg",
+                                              result,
+                                              /* unsafeSubstitutions */ false);
+    expected = "(y!u)(ou!)wg";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect("ooowg",
+                                              result,
+                                              /* unsafeSubstitutions */ true);
+    expected = "(y!u)(ou!)wg";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
 }
 
 void TestCantoneseUtils::autocorrectJyutpingUm()
@@ -1683,6 +1875,36 @@ void TestCantoneseUtils::autocorrectJyutpingUm()
     expected = "gu mangamzauwumitbambambambam";
     QCOMPARE(result, expected);
     QCOMPARE(err, false);
+
+    // Test at beginning of string
+    err = CantoneseUtils::jyutpingAutocorrect("umzau",
+                                              result,
+                                              /* unsafeSubstitutions */ false);
+    expected = "amzau";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect("umzau",
+                                              result,
+                                              /* unsafeSubstitutions */ true);
+    expected = "amzau";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    // Test with ) after initial
+    err = CantoneseUtils::jyutpingAutocorrect("cuman",
+                                              result,
+                                              /* unsafeSubstitutions */ false);
+    expected = "(k)aman";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect("cuman",
+                                              result,
+                                              /* unsafeSubstitutions */ true);
+    expected = "(k)aman";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
 }
 
 void TestCantoneseUtils::autocorrectJyutpingYum()
@@ -1758,6 +1980,21 @@ void TestCantoneseUtils::autocorrectJyutpingYum()
                                               result,
                                               /* unsafeSubstitutions */ true);
     expected = "cyu matcyu matcyu macyu(j)am(j)am(j)am";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    // Test with ) after initial
+    err = CantoneseUtils::jyutpingAutocorrect("(z)yumb",
+                                              result,
+                                              /* unsafeSubstitutions */ false);
+    expected = "(z)yu mb";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect("(z)yumb",
+                                              result,
+                                              /* unsafeSubstitutions */ true);
+    expected = "(z)yu mb";
     QCOMPARE(result, expected);
     QCOMPARE(err, false);
 }
@@ -1839,6 +2076,21 @@ void TestCantoneseUtils::autocorrectJyutpingYup()
     expected = "zeon(j)apzeon(j)apsyu peisyu pei(j)ap(j)apzeon(j)ap";
     QCOMPARE(result, expected);
     QCOMPARE(err, false);
+
+    // Test with ) after initial
+    err = CantoneseUtils::jyutpingAutocorrect("(s)yup",
+                                              result,
+                                              /* unsafeSubstitutions */ false);
+    expected = "(s)yu p";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect("(s)yup",
+                                              result,
+                                              /* unsafeSubstitutions */ true);
+    expected = "(s)yu p";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
 }
 
 void TestCantoneseUtils::autocorrectJyutpingYuk()
@@ -1848,56 +2100,56 @@ void TestCantoneseUtils::autocorrectJyutpingYuk()
         = CantoneseUtils::jyutpingAutocorrect("yuk",
                                               result,
                                               /* unsafeSubstitutions */ false);
-    QString expected = "(j)uk";
+    QString expected = "(j)(a|u)k";
     QCOMPARE(result, expected);
     QCOMPARE(err, false);
 
     err = CantoneseUtils::jyutpingAutocorrect("yuk",
                                               result,
                                               /* unsafeSubstitutions */ true);
-    expected = "(j)uk";
+    expected = "(j)(a|u)k";
     QCOMPARE(result, expected);
     QCOMPARE(err, false);
 
     err = CantoneseUtils::jyutpingAutocorrect(" yuk",
                                               result,
                                               /* unsafeSubstitutions */ false);
-    expected = " (j)uk";
+    expected = " (j)(a|u)k";
     QCOMPARE(result, expected);
     QCOMPARE(err, false);
 
     err = CantoneseUtils::jyutpingAutocorrect(" yuk",
                                               result,
                                               /* unsafeSubstitutions */ true);
-    expected = " (j)uk";
+    expected = " (j)(a|u)k";
     QCOMPARE(result, expected);
     QCOMPARE(err, false);
 
     err = CantoneseUtils::jyutpingAutocorrect("geyyuk",
                                               result,
                                               /* unsafeSubstitutions */ false);
-    expected = "gei(j)uk";
+    expected = "gei(j)(a|u)k";
     QCOMPARE(result, expected);
     QCOMPARE(err, false);
 
     err = CantoneseUtils::jyutpingAutocorrect("geyyuk",
                                               result,
                                               /* unsafeSubstitutions */ true);
-    expected = "gei(j)uk";
+    expected = "gei(j)(a|u)k";
     QCOMPARE(result, expected);
     QCOMPARE(err, false);
 
     err = CantoneseUtils::jyutpingAutocorrect("gey yuk",
                                               result,
                                               /* unsafeSubstitutions */ false);
-    expected = "gei (j)uk";
+    expected = "gei (j)(a|u)k";
     QCOMPARE(result, expected);
     QCOMPARE(err, false);
 
     err = CantoneseUtils::jyutpingAutocorrect("gey yuk",
                                               result,
                                               /* unsafeSubstitutions */ true);
-    expected = "gei (j)uk";
+    expected = "gei (j)(a|u)k";
     QCOMPARE(result, expected);
     QCOMPARE(err, false);
 
@@ -1933,7 +2185,9 @@ void TestCantoneseUtils::autocorrectJyutpingYuk()
         "jyu kapgey yukgeyyukyukyukyukyuk yuk",
         result,
         /* unsafeSubstitutions */ false);
-    expected = "jyu kapgei (j)ukgei(j)uk(j)uk(j)uk(j)uk(j)uk (j)uk";
+    expected
+        = "jyu kapgei "
+          "(j)(a|u)kgei(j)(a|u)k(j)(a|u)k(j)(a|u)k(j)(a|u)k(j)(a|u)k (j)(a|u)k";
     QCOMPARE(result, expected);
     QCOMPARE(err, false);
 
@@ -1941,7 +2195,24 @@ void TestCantoneseUtils::autocorrectJyutpingYuk()
         "jyu kapgey yukgeyyukyukyukyukyuk yuk",
         result,
         /* unsafeSubstitutions */ true);
-    expected = "jyu kapgei (j)ukgei(j)uk(j)uk(j)uk(j)uk(j)uk (j)uk";
+    expected
+        = "jyu kapgei "
+          "(j)(a|u)kgei(j)(a|u)k(j)(a|u)k(j)(a|u)k(j)(a|u)k(j)(a|u)k (j)(a|u)k";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    // Test with ) after initial
+    err = CantoneseUtils::jyutpingAutocorrect("(z)yuk",
+                                              result,
+                                              /* unsafeSubstitutions */ false);
+    expected = "(z)yu k";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect("(z)yuk",
+                                              result,
+                                              /* unsafeSubstitutions */ true);
+    expected = "(z)yu k";
     QCOMPARE(result, expected);
     QCOMPARE(err, false);
 }
@@ -2035,6 +2306,21 @@ void TestCantoneseUtils::autocorrectJyutpingYung()
         /* unsafeSubstitutions */ true);
     expected = "j(yu)n gingam(j)(y!u|a|eo)ng "
                "(j)(y!u|a|eo)ng(j)(y!u|a|eo)ng(j)(y!u|a|eo)ngz(yu)n gaa";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    // Test with ) after initial
+    err = CantoneseUtils::jyutpingAutocorrect("(j)yung",
+                                              result,
+                                              /* unsafeSubstitutions */ false);
+    expected = "(j)(yu)n g";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect("(j)yung",
+                                              result,
+                                              /* unsafeSubstitutions */ true);
+    expected = "(j)(yu)n g";
     QCOMPARE(result, expected);
     QCOMPARE(err, false);
 }
@@ -2460,6 +2746,161 @@ void TestCantoneseUtils::autocorrectJyutpingUt()
     QCOMPARE(err, false);
 }
 
+void TestCantoneseUtils::autocorrectJyutpingUp()
+{
+    QString result;
+    bool err
+        = CantoneseUtils::jyutpingAutocorrect("gup",
+                                              result,
+                                              /* unsafeSubstitutions */ false);
+    QString expected = "g(a|u)p";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect("gup",
+                                              result,
+                                              /* unsafeSubstitutions */ true);
+    expected = "g(a|u)p";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect(" gup",
+                                              result,
+                                              /* unsafeSubstitutions */ false);
+    expected = " g(a|u)p";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect(" gup",
+                                              result,
+                                              /* unsafeSubstitutions */ true);
+    expected = " g(a|u)p";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect("gupzyu",
+                                              result,
+                                              /* unsafeSubstitutions */ false);
+    expected = "g(a|u)pzyu";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect("gupzyu",
+                                              result,
+                                              /* unsafeSubstitutions */ true);
+    expected = "g(a|u)pzyu";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+}
+
+void TestCantoneseUtils::autocorrectJyutpingUk()
+{
+    QString result;
+    bool err
+        = CantoneseUtils::jyutpingAutocorrect("suk",
+                                              result,
+                                              /* unsafeSubstitutions */ false);
+    QString expected = "s(a|u)k";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect("suk",
+                                              result,
+                                              /* unsafeSubstitutions */ true);
+    expected = "s(a|u)k";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect(" suk",
+                                              result,
+                                              /* unsafeSubstitutions */ false);
+    expected = " s(a|u)k";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect(" suk",
+                                              result,
+                                              /* unsafeSubstitutions */ true);
+    expected = " s(a|u)k";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect("sukce",
+                                              result,
+                                              /* unsafeSubstitutions */ false);
+    expected = "s(a|u)kce";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect("sukce",
+                                              result,
+                                              /* unsafeSubstitutions */ true);
+    expected = "s(a|u)kce";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+}
+
+void TestCantoneseUtils::autocorrectJyutpingOhAfterRegexFinal()
+{
+    QString result;
+    bool err
+        = CantoneseUtils::jyutpingAutocorrect("(n)oha",
+                                              result,
+                                              /* unsafeSubstitutions */ false);
+    QString expected = "(n)oua";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect("(n)oha",
+                                              result,
+                                              /* unsafeSubstitutions */ true);
+    expected = "(n)oua";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+}
+
+void TestCantoneseUtils::autocorrectJyutpingFinalO()
+{
+    QString result;
+    bool err
+        = CantoneseUtils::jyutpingAutocorrect("lo",
+                                              result,
+                                              /* unsafeSubstitutions */ false);
+    QString expected = "l(ou!)";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect("lo",
+                                              result,
+                                              /* unsafeSubstitutions */ true);
+    expected = "l(ou!)";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect("o",
+                                              result,
+                                              /* unsafeSubstitutions */ false);
+    expected = "(ou!)";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    err = CantoneseUtils::jyutpingAutocorrect("o",
+                                              result,
+                                              /* unsafeSubstitutions */ true);
+    expected = "(ou!)";
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+}
+
+void TestCantoneseUtils::soundChangeEmpty()
+{
+    std::vector<std::string> result{""};
+    bool err = CantoneseUtils::jyutpingSoundChanges(result);
+    std::vector<std::string> expected{""};
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+}
+
 void TestCantoneseUtils::soundChangeNg()
 {
     std::vector<std::string> result{"ng"};
@@ -2822,6 +3263,27 @@ void TestCantoneseUtils::soundChangeKInitial()
     result = {"king?"};
     err = CantoneseUtils::jyutpingSoundChanges(result);
     expected = {"(g|k)ing?"};
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+}
+
+void TestCantoneseUtils::soundChangeJInitial()
+{
+    std::vector<std::string> result{"jyut"};
+    bool err = CantoneseUtils::jyutpingSoundChanges(result);
+    std::vector<std::string> expected{"(j|z)yut"};
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    result = {"jyut6"};
+    err = CantoneseUtils::jyutpingSoundChanges(result);
+    expected = {"(j|z)yut6"};
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    result = {"jyut?"};
+    err = CantoneseUtils::jyutpingSoundChanges(result);
+    expected = {"(j|z)yut?"};
     QCOMPARE(result, expected);
     QCOMPARE(err, false);
 }

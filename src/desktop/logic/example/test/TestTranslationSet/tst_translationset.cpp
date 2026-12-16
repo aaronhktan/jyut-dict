@@ -13,10 +13,14 @@ public:
 
 private slots:
     void isEmpty();
-    void addTranslations();
+    void isEmptyFalse();
+
+    void getTranslationSnippetSimple();
+    void getTranslationSnippetEmpty();
+
+    void getTranslations();
 
     void getSources();
-    void getTranslations();
 };
 
 TestTranslationSet::TestTranslationSet() {}
@@ -29,39 +33,30 @@ void TestTranslationSet::isEmpty()
     QCOMPARE(set.isEmpty(), true);
 }
 
-void TestTranslationSet::addTranslations()
+void TestTranslationSet::isEmptyFalse()
 {
-    std::vector<Translation::Translation> translations{
-        {"I don't even know where I flung the key at.", "eng", true},
-    };
-    TranslationSet set{"粵典—words.hk", translations};
+    Translation::Translation translation{"egg waffle", "eng", true};
+    TranslationSet set = {"粵典—words.hk", {translation}};
     QCOMPARE(set.isEmpty(), false);
-    QCOMPARE(set.getTranslations().size(), 1);
-
-    set.pushTranslation({"shake your hands and shake your legs", "eng", true});
-    QCOMPARE(set.getTranslations().size(), 2);
 }
 
-void TestTranslationSet::getSources()
+void TestTranslationSet::getTranslationSnippetSimple()
 {
-    std::string sourceName = "粵典—words.hk";
-    std::string sourceShortName = "WHK";
+    Translation::Translation translation{"egg waffle", "eng", true};
+    TranslationSet set = {"粵典—words.hk", {translation}};
+    QCOMPARE(std::vector<Translation::Translation>(
+                 set.getTranslationSnippet().begin(),
+                 set.getTranslationSnippet().end()),
+             {translation});
+}
 
-    QCOMPARE(SourceUtils::addSource(sourceName, sourceShortName),
-             true);
-
-    std::vector<Translation::Translation> translations{
-        {"I don't even know where I flung the key at.", "eng", true},
-    };
-    TranslationSet set{"粵典—words.hk", translations};
-    QCOMPARE(QString::fromStdString(set.getSource()),
-             QString::fromStdString(sourceName));
-    QCOMPARE(QString::fromStdString(set.getSourceLongString()),
-             QString::fromStdString(sourceName));
-    QCOMPARE(QString::fromStdString(set.getSourceShortString()),
-             QString::fromStdString(sourceShortName));
-
-    QCOMPARE(SourceUtils::removeSource(sourceName), true);
+void TestTranslationSet::getTranslationSnippetEmpty()
+{
+    TranslationSet set = {"粵典—words.hk", {}};
+    QCOMPARE(std::vector<Translation::Translation>(
+                 set.getTranslationSnippet().begin(),
+                 set.getTranslationSnippet().end()),
+             {});
 }
 
 void TestTranslationSet::getTranslations()
@@ -88,30 +83,27 @@ void TestTranslationSet::getTranslations()
                                               set.getTranslationSnippet().end()),
         translations);
     QCOMPARE(set.getTranslationSnippet().size(), translations.size());
+}
 
-    std::vector<Translation::Translation> additionalTranslations = {
-        {"Someone upstairs plays loud music every night. The "
-         "volume is so loud that I can't watch the TV.",
-         "eng",
-         true},
-        {"There is a spider on your hand! Shake it off!!", "eng", true},
+void TestTranslationSet::getSources()
+{
+    std::string sourceName = "粵典—words.hk";
+    std::string sourceShortName = "WHK";
+
+    QCOMPARE(SourceUtils::addSource(sourceName, sourceShortName), true);
+
+    std::vector<Translation::Translation> translations{
+        {"I don't even know where I flung the key at.", "eng", true},
     };
-    for (const auto &i : additionalTranslations) {
-        set.pushTranslation(i);
-    }
-    auto allTranslations = translations;
-    allTranslations.insert(allTranslations.end(),
-                           additionalTranslations.begin(),
-                           additionalTranslations.end());
-    QCOMPARE(std::vector<Translation::Translation>(set.getTranslations().begin(),
-                                                   set.getTranslations().end()),
-             allTranslations);
-    QCOMPARE(set.getTranslations().size(), allTranslations.size());
-    QCOMPARE(std::vector<Translation::Translation>(
-                 set.getTranslationSnippet().begin(),
-                 set.getTranslationSnippet().end()),
-             translations);
-    QCOMPARE(set.getTranslationSnippet().size(), translations.size());
+    TranslationSet set{"粵典—words.hk", translations};
+    QCOMPARE(QString::fromStdString(set.getSource()),
+             QString::fromStdString(sourceName));
+    QCOMPARE(QString::fromStdString(set.getSourceLongString()),
+             QString::fromStdString(sourceName));
+    QCOMPARE(QString::fromStdString(set.getSourceShortString()),
+             QString::fromStdString(sourceShortName));
+
+    QCOMPARE(SourceUtils::removeSource(sourceName), true);
 }
 
 QTEST_APPLESS_MAIN(TestTranslationSet)

@@ -17,6 +17,7 @@
 #include "logic/utils/utils_qt.h"
 
 #include <QEvent>
+#include <QGraphicsOpacityEffect>
 #include <QString>
 #include <QTimer>
 #include <QToolButton>
@@ -50,6 +51,11 @@ EntryViewExampleCardSection::EntryViewExampleCardSection(QWidget *parent)
     : QWidget{parent}
 {
     setupUI();
+}
+
+EntryViewExampleCardSection::~EntryViewExampleCardSection()
+{
+    _search->deregisterObserver(this);
 }
 
 void EntryViewExampleCardSection::callback(const std::vector<Example> &examples,
@@ -210,7 +216,14 @@ void EntryViewExampleCardSection::setEntry(const Entry &entry)
                                  QVariant::fromValue(
                                      EntryCharactersOptions::PREFER_TRADITIONAL))
                          .value<EntryCharactersOptions>(),
-                     false)
+                     false,
+                     Settings::getSettings()
+                         ->value("entryColourPhoneticType",
+                                 QVariant::fromValue(
+                                     EntryColourPhoneticType::CANTONESE))
+                         .value<EntryColourPhoneticType>(),
+                     Settings::jyutpingToneColours,
+                     Settings::pinyinToneColours)
                  .c_str();
     _title = _title.trimmed();
 }
@@ -241,10 +254,10 @@ void EntryViewExampleCardSection::updateUI(const std::vector<Example> &examples,
         _exampleCards.push_back(new ExampleCardWidget{this});
         _exampleCards.back()->displayExamples(item.second);
 
-        _exampleCardsLayout->addWidget(_exampleCards.back(), Qt::AlignHCenter);
+        addWidgetWithFade(_exampleCards.back(), Qt::AlignCenter);
     }
 
-    _exampleCardsLayout->addWidget(_viewAllExamplesButton);
+    addWidgetWithFade(_viewAllExamplesButton, Qt::AlignRight);
     _exampleCardsLayout->setAlignment(_viewAllExamplesButton, Qt::AlignRight);
     _viewAllExamplesButton->setVisible(true);
 
@@ -341,6 +354,28 @@ void EntryViewExampleCardSection::openExampleWindow(
                        + (window()->height() - splitter->size().height()) / 2);
 }
 
+void EntryViewExampleCardSection::addWidgetWithFade(QWidget *widget,
+                                                    Qt::Alignment alignment)
+{
+    QGraphicsOpacityEffect *effect = new QGraphicsOpacityEffect(widget);
+    widget->setGraphicsEffect(effect);
+
+    QPropertyAnimation *animation = new QPropertyAnimation(effect,
+                                                           "opacity",
+                                                           widget);
+    animation->setDuration(250);
+    animation->setStartValue(0.0);
+    animation->setEndValue(1.0);
+    animation->setEasingCurve(QEasingCurve::OutCubic);
+
+    _exampleCardsLayout->addWidget(widget, alignment);
+    animation->start(QAbstractAnimation::DeleteWhenStopped);
+    QObject::connect(animation, &QPropertyAnimation::finished, widget, [widget] {
+        widget->setGraphicsEffect(nullptr);
+        widget->update();
+    });
+}
+
 // Given some examples, returns a set of five (or fewer) examples from
 // each source that exists in the example.
 std::unordered_map<std::string, std::vector<Example>>
@@ -358,8 +393,8 @@ EntryViewExampleCardSection::getSamplesForEachSource(
             }
 
             Example example = Example(e.getSourceLanguage(),
-                                      e.getSimplified(),
                                       e.getTraditional(),
+                                      e.getSimplified(),
                                       e.getJyutping(),
                                       e.getPinyin(),
                                       std::vector<TranslationSet>{

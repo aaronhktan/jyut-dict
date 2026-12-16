@@ -12,15 +12,21 @@ public:
 
     virtual void searchSimplified(const QString &searchTerm) = 0;
     virtual void searchTraditional(const QString &searchTerm) = 0;
-    virtual void searchJyutping(const QString &searchTerm) = 0;
-    virtual void searchPinyin(const QString &searchTerm) = 0;
+    virtual void searchJyutping(const QString &searchTerm,
+                                bool fuzzyJyutping,
+                                bool unsafeFuzzyJyutping)
+        = 0;
+    virtual void searchPinyin(const QString &searchTerm, bool fuzzyPinyin) = 0;
     virtual void searchEnglish(const QString &searchTerm) = 0;
-    virtual void searchAutoDetect(const QString &searchTerm) = 0;
+    virtual void searchAutoDetect(const QString &searchTerm,
+                                  bool unsafeFuzzyJyutping)
+        = 0;
 
-    virtual void searchByUnique(const QString &simplified,
-                                const QString &traditional,
+    virtual void searchByUnique(const QString &traditional,
+                                const QString &simplified,
                                 const QString &jyutping,
-                                const QString &pinyin) = 0;
+                                const QString &pinyin)
+        = 0;
 };
 
 #endif // ISEARCH_H

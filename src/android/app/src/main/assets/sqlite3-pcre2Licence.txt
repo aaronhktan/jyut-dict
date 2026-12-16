@@ -1,0 +1,8 @@
+Name: sqlite3-pcre2
+Version: 0.1.1
+Release: 0
+
+Summary: Perl-compatible regular expression support for the SQLite
+License: Public Domain
+Group: Databases
+URL: https://github.com/christian-proust/sqlite3-pcre2

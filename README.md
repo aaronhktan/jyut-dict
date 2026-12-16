@@ -5,7 +5,9 @@
 Look up words from multiple dictionaries in Cantonese or Mandarin, with Traditional Chinese, Simplified Chinese, Jyutping, Pinyin, and English input.
 
 ### [Download now for macOS, Windows, and Ubuntu!](https://jyutdictionary.com/#download-program)
-### [Download from Testflight for iPhone!](https://testflight.apple.com/join/nG7saQ9b)
+<a href="https://apps.apple.com/app/jyut-dictionary/id6822985917">
+  <img src="/docs/badges/app_store.svg" alt="Download on the App Store" height="40">
+</a>
 
 ## Features
 
@@ -36,7 +38,20 @@ Prefer to see only Traditional Chinese? Maybe hide Pinyin? Change the colours of
 
 ## Project structure
 
-The project contains three subdirectories under `src`: `dictionaries`, `desktop`, and `ios`.
+The project contains three subdirectories under `src`: `android`, `dictionaries`, `desktop`, and `ios`.
+
+### android
+
+This folder contains the source code for the Android app + tests.
+
+Kotlin files are divided into several subdirectories under `app/src/main/java/com/aaronhktan/cantonesedictionary`:
+- `data`: Data that lives for the lifetime of the app (since I'm not using a dependency injection framework).
+- `logic`: definitions for search and entry classes, as well as other backend logic.
+- `ui`: UI components, such as the list view or search bar.
+
+C++ files are divided into several subdirectories under `app/src/main/cpp`: These are vendored implementations to implement the REGEXP function for sqlite3, including `pcre2`, `sqlite3` amalgamation headers, and `sqlite3-pcre2`.
+
+Assets are located under `app/src/main/assets`: For the most part, these are code licence files.
 
 ### dictionaries
 
@@ -80,6 +95,16 @@ This folder contains the source code for the iPhone app + tests. Files are divid
 - `resources`: databases, icons, and images.
 
 ## Build and run
+
+### android
+
+This project has minSDK 24 (Nougat) and targetSDK 37. 
+
+**Before building the application, you must provide a dictionary database. Download one from [the website](https://jyutdictionary.com/#download-addon), or build the dictionary database using `parse-set.py` (for CEDICT + CC-CANTO) or `parse-individual.py` (for CFDICT/HanDeDict).**
+
+Place the database, named `dict.db`, in `app/src/main/assets`.
+
+Build in Android Studio.
 
 ### desktop
 

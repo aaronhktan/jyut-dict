@@ -16,6 +16,12 @@ struct CantoneseUtilsTests {
     )
   }
 
+  @Test func jyutpingToYaleEmpty() async throws {
+    #expect(
+      convertJyutpingToYale(jyutping: "") == ""
+    )
+  }
+
   @Test func jyutpingToYaleRejectNoTone() async throws {
     #expect(
       convertJyutpingToYale(jyutping: "joeng") == "joeng"
@@ -52,6 +58,12 @@ struct CantoneseUtilsTests {
   @Test func jyutpingToYaleSpecialFinal() async throws {
     #expect(
       convertJyutpingToYale(jyutping: "goek3jyun5") == "geuk yúhn"
+    )
+  }
+
+  @Test func jyutpingToYaleInvalidFinal() async throws {
+    #expect(
+      convertJyutpingToYale(jyutping: "bt1", useSpacesToSegment: true) == "bt1"
     )
   }
 
@@ -93,6 +105,12 @@ struct CantoneseUtilsTests {
     )
   }
 
+  @Test func jyutpingToIPAEmpty() async throws {
+    #expect(
+      convertJyutpingToIPA(jyutping: "") == ""
+    )
+  }
+
   @Test func jyutpingToIPARejectNoTone() async throws {
     #expect(convertJyutpingToIPA(jyutping: "joeng") == "joeng")
   }
@@ -130,6 +148,13 @@ struct CantoneseUtilsTests {
     #expect(
       convertJyutpingToIPA(jyutping: "sik6 si2 o1 faan6")
         == "sɪk̚˨ siː˧˥ ɔː˥ fäːn˨"
+    )
+  }
+
+  @Test func jyutpingToIPAInvalidNucleus() async throws {
+    #expect(
+      convertJyutpingToIPA(jyutping: "bao1", useSpacesToSegment: true)
+        == "p@o˥"
     )
   }
 
@@ -190,6 +215,15 @@ struct CantoneseUtilsTests {
     )
   }
 
+  @Test func segmentJyutpingKeepGlobCharactersInvalidPreviousInitial() async throws {
+    #expect(
+      segmentJyutping(
+        text: "x*",
+        removeGlobCharacters: false
+      ) == (false, ["x", "*"])
+    )
+  }
+
   @Test func segmentJyutpingKeepGlobCharactersNoWhitespace() async throws {
     #expect(
       segmentJyutping(
@@ -207,6 +241,16 @@ struct CantoneseUtilsTests {
         removeSpecialCharacters: true,
         removeGlobCharacters: false
       ) == (true, ["m", "?", "* ", "goi"])
+    )
+  }
+
+  @Test func segmentJyutpingKeepMultipleGlobCharactersNoLetters() async throws {
+    #expect(
+      segmentJyutping(
+        text: "****",
+        removeSpecialCharacters: true,
+        removeGlobCharacters: false
+      ) == (true, ["*", "*", "*", "*"])
     )
   }
 
@@ -276,6 +320,42 @@ struct CantoneseUtilsTests {
     )
   }
 
+  @Test func segmentJyutpingUnfoldBasicRegex() async throws {
+    #expect(
+      segmentJyutping(text: "(m|ng) goi", removeRegexCharacters: false) == (
+        false, ["(m|ng)", "goi"]
+      )
+    )
+
+    #expect(
+      segmentJyutping(text: "mang!", removeRegexCharacters: false) == (
+        true, ["mang!"]
+      )
+    )
+  }
+
+  @Test func segmentJyutpingUnfoldPreviousInitial() async throws {
+    #expect(
+      segmentJyutping(text: "ng4", removeRegexCharacters: false) == (
+        true, ["ng4"]
+      )
+    )
+  }
+
+  @Test func segmentJyutpingUnfoldRegexFail() async throws {
+    #expect(
+      segmentJyutping(text: "((m)|ng) goi", removeRegexCharacters: false) == (
+        false, ["((m)|ng)", "goi"]
+      )
+    )
+
+    #expect(
+      segmentJyutping(text: "(m!!!) goi", removeRegexCharacters: false) == (
+        false, ["(m!!!)", "goi"]
+      )
+    )
+  }
+
   @Test func segmentJyutpingRemoveWhitespace() async throws {
     #expect(
       segmentJyutping(
@@ -302,6 +382,13 @@ struct CantoneseUtilsTests {
         removeGlobCharacters: false
       ) == (true, ["aa", "aa"])
     )
+
+    #expect(
+      segmentJyutping(
+        text: "aaaa",
+        removeRegexCharacters: false
+      ) == (true, ["aa", "aa"])
+    )
   }
 
   @Test func segmentJyutpingMultipleFinalsConsonantsOnly() async throws {
@@ -310,6 +397,13 @@ struct CantoneseUtilsTests {
         text: "ngng",
         removeSpecialCharacters: true,
         removeGlobCharacters: false
+      ) == (true, ["ng", "ng"])
+    )
+
+    #expect(
+      segmentJyutping(
+        text: "ngng",
+        removeRegexCharacters: false
       ) == (true, ["ng", "ng"])
     )
   }
@@ -339,6 +433,18 @@ struct CantoneseUtilsTests {
         removeSpecialCharacters: true,
         removeGlobCharacters: false
       ) == (false, ["hang7"])
+    )
+
+    #expect(
+      segmentJyutping(
+        text: "0",
+      ) == (false, ["0"])
+    )
+
+    #expect(
+      segmentJyutping(
+        text: "ng0",
+      ) == (false, ["ng0"])
     )
   }
 
@@ -811,6 +917,16 @@ struct CantoneseUtilsTests {
       )
         == "ge (j)ege (j)e beicaam(j)e (j)e (j)e (j)e (j)e (j)e (j)epeilougeiheigeigei'gei"
     )
+
+    // Test at beginning of string
+    #expect(
+      jyutpingAutocorrect(text: "eyb") == "eib"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: "eyb", unsafeSubstitutions: true)
+        == "eib"
+    )
   }
 
   @Test func autocorrectJyutpingOh() async throws {
@@ -968,6 +1084,26 @@ struct CantoneseUtilsTests {
         unsafeSubstitutions: true
       ) == "maumaumauh(ou!) wuh(ou!) wu taugai"
     )
+
+    // Test at beginning of string
+    #expect(
+      jyutpingAutocorrect(text: "owgai") == "augai"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: "owgai", unsafeSubstitutions: true)
+        == "augai"
+    )
+
+    // Test with ) after initial
+    #expect(
+      jyutpingAutocorrect(text: "ooowg") == "(y!u)(ou!)wg"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: "ooowg", unsafeSubstitutions: true)
+        == "(y!u)(ou!)wg"
+    )
   }
 
   @Test func autocorrectJyutpingUm() async throws {
@@ -1052,6 +1188,25 @@ struct CantoneseUtilsTests {
         unsafeSubstitutions: true
       ) == "gu mangamzauwumitbambambambam"
     )
+
+    #expect(
+      jyutpingAutocorrect(text: "umzau") == "amzau"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: "umzau", unsafeSubstitutions: true)
+        == "amzau"
+    )
+
+    // Test with ) after initial
+    #expect(
+      jyutpingAutocorrect(text: "cuman") == "(k)aman"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: "cuman", unsafeSubstitutions: true)
+        == "(k)aman"
+    )
   }
 
   @Test func autocorrectJyutpingYum() async throws {
@@ -1112,6 +1267,16 @@ struct CantoneseUtilsTests {
         text: "cyumatcyumatcyumatsyuyumyumyum",
         unsafeSubstitutions: true
       ) == "cyu matcyu matcyu macyu(j)am(j)am(j)am"
+    )
+
+    // Test with ) after initial
+    #expect(
+      jyutpingAutocorrect(text: "(z)yumb") == "(z)yu mb"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: "(z)yumb", unsafeSubstitutions: true)
+        == "(z)yu mb"
     )
   }
 
@@ -1174,43 +1339,53 @@ struct CantoneseUtilsTests {
         unsafeSubstitutions: true
       ) == "zeon(j)apzeon(j)apsyu peisyu pei(j)ap(j)apzeon(j)ap"
     )
+
+    // Test with ) after initial
+    #expect(
+      jyutpingAutocorrect(text: "(s)yup") == "(s)yu p"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: "(s)yup", unsafeSubstitutions: true)
+        == "(s)yu p"
+    )
   }
 
   @Test func autocorrectJyutpingYuk() async throws {
     #expect(
-      jyutpingAutocorrect(text: "yuk") == "(j)uk"
+      jyutpingAutocorrect(text: "yuk") == "(j)(a|u)k"
     )
 
     #expect(
       jyutpingAutocorrect(text: "yuk", unsafeSubstitutions: true)
-        == "(j)uk"
+        == "(j)(a|u)k"
     )
 
     #expect(
-      jyutpingAutocorrect(text: " yuk") == " (j)uk"
+      jyutpingAutocorrect(text: " yuk") == " (j)(a|u)k"
     )
 
     #expect(
       jyutpingAutocorrect(text: " yuk", unsafeSubstitutions: true)
-        == " (j)uk"
+        == " (j)(a|u)k"
     )
 
     #expect(
-      jyutpingAutocorrect(text: "geyyuk") == "gei(j)uk"
+      jyutpingAutocorrect(text: "geyyuk") == "gei(j)(a|u)k"
     )
 
     #expect(
       jyutpingAutocorrect(text: "geyyuk", unsafeSubstitutions: true)
-        == "gei(j)uk"
+        == "gei(j)(a|u)k"
     )
 
     #expect(
-      jyutpingAutocorrect(text: "gey yuk") == "gei (j)uk"
+      jyutpingAutocorrect(text: "gey yuk") == "gei (j)(a|u)k"
     )
 
     #expect(
       jyutpingAutocorrect(text: "gey yuk", unsafeSubstitutions: true)
-        == "gei (j)uk"
+        == "gei (j)(a|u)k"
     )
 
     #expect(
@@ -1233,14 +1408,24 @@ struct CantoneseUtilsTests {
 
     #expect(
       jyutpingAutocorrect(text: "jyu kapgey yukgeyyukyukyukyukyuk yuk")
-        == "jyu kapgei (j)ukgei(j)uk(j)uk(j)uk(j)uk(j)uk (j)uk"
+        == "jyu kapgei (j)(a|u)kgei(j)(a|u)k(j)(a|u)k(j)(a|u)k(j)(a|u)k(j)(a|u)k (j)(a|u)k"
     )
 
     #expect(
       jyutpingAutocorrect(
         text: "jyu kapgey yukgeyyukyukyukyukyuk yuk",
         unsafeSubstitutions: true
-      ) == "jyu kapgei (j)ukgei(j)uk(j)uk(j)uk(j)uk(j)uk (j)uk"
+      ) == "jyu kapgei (j)(a|u)kgei(j)(a|u)k(j)(a|u)k(j)(a|u)k(j)(a|u)k(j)(a|u)k (j)(a|u)k"
+    )
+
+    // Test with ) after initial
+    #expect(
+      jyutpingAutocorrect(text: "(z)yuk") == "(z)yu k"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: "(z)yuk", unsafeSubstitutions: true)
+        == "(z)yu k"
     )
   }
 
@@ -1301,6 +1486,16 @@ struct CantoneseUtilsTests {
         unsafeSubstitutions: true
       )
         == "j(yu)n gingam(j)(y!u|a|eo)ng (j)(y!u|a|eo)ng(j)(y!u|a|eo)ng(j)(y!u|a|eo)ngz(yu)n gaa"
+    )
+
+    // Test with ) after initial
+    #expect(
+      jyutpingAutocorrect(text: "(j)yung") == "(j)(yu)n g"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: "(j)yung", unsafeSubstitutions: true)
+        == "(j)(yu)n g"
     )
   }
 
@@ -1569,6 +1764,101 @@ struct CantoneseUtilsTests {
     )
   }
 
+  @Test func autocorrectJyutpingUp() async throws {
+    #expect(
+      jyutpingAutocorrect(text: "gup") == "g(a|u)p"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: "gup", unsafeSubstitutions: true)
+        == "g(a|u)p"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: " gup") == " g(a|u)p"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: " gup", unsafeSubstitutions: true)
+        == " g(a|u)p"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: "gupzyu") == "g(a|u)pzyu"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: "gupzyu", unsafeSubstitutions: true)
+        == "g(a|u)pzyu"
+    )
+  }
+
+  @Test func autocorrectJyutpingUk() async throws {
+    #expect(
+      jyutpingAutocorrect(text: "suk") == "s(a|u)k"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: "suk", unsafeSubstitutions: true)
+        == "s(a|u)k"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: " suk") == " s(a|u)k"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: " suk", unsafeSubstitutions: true)
+        == " s(a|u)k"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: "sukce") == "s(a|u)kce"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: "sukce", unsafeSubstitutions: true)
+        == "s(a|u)kce"
+    )
+  }
+
+  @Test func autocorrectJyutpingOhAfterRegexFinal() async throws {
+    #expect(
+      jyutpingAutocorrect(text: "(n)oha") == "(n)oua"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: "(n)oha", unsafeSubstitutions: true)
+        == "(n)oua"
+    )
+  }
+
+  @Test func autocorrectJyutpingFinalO() async throws {
+    #expect(
+      jyutpingAutocorrect(text: "lo") == "l(ou!)"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: "lo", unsafeSubstitutions: true)
+        == "l(ou!)"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: "o") == "(ou!)"
+    )
+
+    #expect(
+      jyutpingAutocorrect(text: "o", unsafeSubstitutions: true)
+        == "(ou!)"
+    )
+  }
+
+  @Test func soundChangeEmpty() async throws {
+    #expect(
+      jyutpingSoundChanges(text: [""]) == [""]
+    )
+  }
+
   @Test func soundChangeNg() async throws {
     #expect(
       jyutpingSoundChanges(text: ["ng"]) == ["(ng|m)"]
@@ -1810,6 +2100,20 @@ struct CantoneseUtilsTests {
 
     #expect(
       jyutpingSoundChanges(text: ["king?"]) == ["(g|k)ing?"]
+    )
+  }
+
+  @Test func soundChangeJInitial() async throws {
+    #expect(
+      jyutpingSoundChanges(text: ["jyut"]) == ["(j|z)yut"]
+    )
+
+    #expect(
+      jyutpingSoundChanges(text: ["jyut6"]) == ["(j|z)yut6"]
+    )
+
+    #expect(
+      jyutpingSoundChanges(text: ["jyut?"]) == ["(j|z)yut?"]
     )
   }
 

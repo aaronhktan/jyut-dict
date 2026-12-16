@@ -149,12 +149,14 @@ bool unfoldJyutpingRegex(const QString &string, std::vector<QString> &out)
     }
 
     // If there is a parenthesis, then all of the options must be checked
-    if (string.indexOf("(") != -1 && string.indexOf(")") != -1) {
+    int openParenIdx = string.indexOf("(");
+    int closeParenIdx = string.indexOf(")");
+    if (openParenIdx != -1 && closeParenIdx != -1
+        && openParenIdx < closeParenIdx) {
         int startIdx = string.indexOf("(") + 1;
-        int endIdx = string.indexOf(")");
 
         int orIdx = string.indexOf("|");
-        while (orIdx != -1) {
+        while (orIdx != -1 && startIdx < orIdx && orIdx < closeParenIdx) {
             stringPossibilities.push_back(
                 string.mid(0, string.indexOf("("))
                 + string.mid(startIdx, orIdx - startIdx)
@@ -162,9 +164,10 @@ bool unfoldJyutpingRegex(const QString &string, std::vector<QString> &out)
             startIdx = orIdx + 1;
             orIdx = string.indexOf("|", startIdx);
         }
-        stringPossibilities.push_back(string.mid(0, string.indexOf("("))
-                                      + string.mid(startIdx, endIdx - startIdx)
-                                      + string.mid(string.indexOf(")") + 1));
+        stringPossibilities.push_back(
+            string.mid(0, string.indexOf("("))
+            + string.mid(startIdx, closeParenIdx - startIdx)
+            + string.mid(string.indexOf(")") + 1));
     } else {
         stringPossibilities.push_back(string);
     }
@@ -1065,6 +1068,8 @@ bool jyutpingAutocorrect(const QString &in,
     out.replace("ui", "(eo|u)i");
     out.replace("un", "(y!u|a|eo)n");
     out.replace("ut", "(a|y!u)t");
+    out.replace("up", "(a|u)p");
+    out.replace("uk", "(a|u)k");
 
     out.replace("o ", "(ou!) ");
     out.replace("o'", "(ou!)'");
@@ -1159,7 +1164,6 @@ bool jyutpingSoundChanges(std::vector<std::string> &inOut)
             }
         }
 
-        // Final sound changes
         if ((syllable.ends_with("ang") || syllable.ends_with("a!ng")
              || syllable.ends_with("ong"))
             || (syllable.length() >= 4

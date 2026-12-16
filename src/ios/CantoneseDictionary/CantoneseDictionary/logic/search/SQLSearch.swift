@@ -173,7 +173,7 @@ actor SQLSearch {
     if let first = pattern.firstIndex(of: "?") {
       let afterFirst = pattern.index(after: first)
       if let second = pattern[afterFirst...].firstIndex(of: "?"), second < endIdx {
-        endIdx = second
+        endIdx = pattern.index(before: second)
       }
     }
 
@@ -249,6 +249,27 @@ actor SQLSearch {
       logger.error("\(#function): Error happened when trying to read from db: \(error)")
     }
 
+    if results.isEmpty {
+      var patterns = searchTerm.enumerated().map { index, value in
+        (String(value), index)
+      }
+      patterns.removeAll(where: { $0.0 == "*" || $0.0 == "?" || $0.0 == " " })
+      let placeholders = [String](repeating: "(?, ?)", count: patterns.count).joined(separator: ", ")
+      let arguments = StatementArguments(patterns.flatMap { [$0.0, String($0.1)] })!
+      do {
+        results = try await pool.read { db in
+          let rows = try Row.fetchAll(
+            db,
+            sql: String(format: searchMultiTraditionalQuery, arguments: [placeholders]),
+            arguments: arguments
+          )
+          return parseReturnedEntryRecords(rows: rows)
+        }
+      } catch {
+        logger.error("\(#function): Error happened when trying to read from db: \(error)")
+      }
+    }
+
     return results
   }
 
@@ -270,6 +291,27 @@ actor SQLSearch {
       }
     } catch {
       logger.error("\(#function): Error happened when trying to read from db: \(error)")
+    }
+
+    if results.isEmpty {
+      var patterns = searchTerm.enumerated().map { index, value in
+        (String(value), index)
+      }
+      patterns.removeAll(where: { $0.0 == "*" || $0.0 == "?" || $0.0 == " " })
+      let placeholders = [String](repeating: "(?, ?)", count: patterns.count).joined(separator: ", ")
+      let arguments = StatementArguments(patterns.flatMap { [$0.0, String($0.1)] })!
+      do {
+        results = try await pool.read { db in
+          let rows = try Row.fetchAll(
+            db,
+            sql: String(format: searchMultiSimplifiedQuery, arguments: [placeholders]),
+            arguments: arguments
+          )
+          return parseReturnedEntryRecords(rows: rows)
+        }
+      } catch {
+        logger.error("\(#function): Error happened when trying to read from db: \(error)")
+      }
     }
 
     return results
@@ -543,6 +585,7 @@ actor SQLSearch {
   @concurrent func searchEnglish(searchTerm: String) async -> [Entry] {
     let (ftsParam, likeParam) = prepareEnglishBindValues(english: searchTerm)
     logger.info("searchEnglish patterns: '\(ftsParam)', '\(likeParam)'")
+
     var results: [Entry] = []
     do {
       results = try await pool.read { db in
@@ -561,10 +604,10 @@ actor SQLSearch {
   }
 
   @concurrent func searchExamplesByTraditional(searchTerm: String) async -> [Example] {
-    var results: [Example] = []
     let likeTerm = "%\(searchTerm)%"
     logger.info("searchExamplesByTraditional pattern: '\(likeTerm)'")
 
+    var results: [Example] = []
     do {
       results = try await pool.read { db in
         let rows = try Row.fetchAll(

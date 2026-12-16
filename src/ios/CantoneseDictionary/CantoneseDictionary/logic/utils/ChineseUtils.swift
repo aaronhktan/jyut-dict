@@ -69,6 +69,7 @@ nonisolated func applyColours(
     case .cantonese:
       if tone >= jyutpingToneColours.count {
         colouredString.append(AttributedString(currentString))
+        toneIdx += 1
         continue
       }
 
@@ -77,6 +78,7 @@ nonisolated func applyColours(
     case .mandarin:
       if tone >= pinyinToneColours.count {
         colouredString.append(AttributedString(currentString))
+        toneIdx += 1
         continue
       }
 
@@ -129,6 +131,9 @@ nonisolated func constructRomanisationQuery(
   var result: String = ""
   for s in syllables {
     let trimmedSyllable = s.trimmingCharacters(in: .whitespacesAndNewlines)
+    if trimmedSyllable.isEmpty {
+      continue
+    }
     if trimmedSyllable.suffix(1).first!.isNumber {
       result += space + trimmedSyllable
       space = " "

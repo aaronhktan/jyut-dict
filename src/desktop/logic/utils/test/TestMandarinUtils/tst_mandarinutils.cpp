@@ -12,29 +12,36 @@ public:
 
 private slots:
     void prettyPinyinSimple();
+    void prettyPinyinEmpty();
     void prettyPinyinRejectNoTone();
     void prettyPinyinRejectSingleLetter();
     void prettyPinyinRejectSpecialCharacter();
     void prettyPinyinSecondaryVowel();
     void prettyPinyinUmlaut();
+    void prettyPinyinNoVowel();
     void prettyPinyinTones();
+    void prettyPinyinInvalidTone();
 
     void numberedPinyinSimple();
 
     void pinyinWithVSimple();
 
-    void pinuyinToZhuyinSimple();
-    void pinuyinToZhuyinRejectNoTone();
-    void pinuyinToZhuyinRejectSingleLetter();
-    void pinuyinToZhuyinRejectSpecialCharacter();
-    void pinuyinToZhuyinNoSpaces();
-    void pinuyinToZhuyinSpacesToSegment();
-    void pinuyinToZhuyinSpecialInitial();
-    void pinuyinToZhuyinSpecialFinals();
-    void pinuyinToZhuyinErhua();
-    void pinuyinToZhuyinMalformed();
+    void pinyinToZhuyinSimple();
+    void pinyinToZhuyinEmpty();
+    void pinyinToZhuyinRejectNoTone();
+    void pinyinToZhuyinRejectSingleLetter();
+    void pinyinToZhuyinRejectSpecialCharacter();
+    void pinyinToZhuyinNoSpaces();
+    void pinyinToZhuyinSpacesToSegment();
+    void pinyinToZhuyinSpecialInitial();
+    void pinyinToZhuyinSpecialFinals();
+    void pinyinToZhuyinErhua();
+    void pinyinToZhuyinInvalidFinal();
+    void pinyinToZhuyinInvalidTone();
+    void pinyinToZhuyinMalformed();
 
     void pinyinToIPASimple();
+    void pinyinToIPAEmpty();
     void pinyinToIPARejectNoTone();
     void pinyinToIPARejectSingleLetter();
     void pinyinToIPARejectSpecialCharacter();
@@ -44,10 +51,13 @@ private slots:
     void pinyinToIPASpecialCaseRi();
     void pinyinToIPASyllableWithV();
     void pinyinToIPAVoicelessInitial();
+    void pinyinToIPAInvalidInitialAndFinal();
     void pinyinToIPAToneThree();
     void pinyinToIPAToneFour();
     void pinyinToIPAOtherTone();
+    void pinyinToIPAOnlyTone();
     void pinyinToIPAErhua();
+    void pinyinToIPAGlottal();
 
     void segmentPinyinSimple();
     void segmentPinyinNoDigits();
@@ -55,6 +65,7 @@ private slots:
     void segmentPinyinNoDigitsNoSpaces();
     void segmentPinyinNoDigitsApostrophe();
     void segmentPinyinDigitsApostrophe();
+    void segmentPinyinDanglingInitialBeforeWhitespace();
     void segmentPinyinRemoveSpecialCharacters();
     void segmentPinyinKeepGlobCharacters();
     void segmentPinyinKeepGlobCharactersNoWhitespace();
@@ -62,12 +73,14 @@ private slots:
     void segmentPinyinKeepMultipleGlobCharactersWhitespace();
     void segmentPinyinKeepMultipleGlobCharactersWhitespaceSurround();
     void segmentPinyinGlobCharactersTrimWhitespace();
+    void segmentPinyinKeepGlobCharactersAfterInvalidCharacter();
     void segmentPinyinKeepSpecialCharacters();
     void segmentPinyinRemoveWhitespace();
     void segmentPinyinLower();
     void segmentPinyinLowerWithDigits();
     void segmentPinyinMultipleFinalsVowelsOnly();
     void segmentPinyinMultipleFinals();
+    void segmentPinyinErhua();
     void segmentPinyinInvalidTone();
     void segmentPinyinGarbage();
 
@@ -91,6 +104,12 @@ void TestMandarinUtils::prettyPinyinSimple()
 {
     std::string result = MandarinUtils::createPrettyPinyin("shuai4 ge1");
     QCOMPARE(result, "shuài gē");
+}
+
+void TestMandarinUtils::prettyPinyinEmpty()
+{
+    std::string result = MandarinUtils::createPrettyPinyin("");
+    QCOMPARE(result, "");
 }
 
 void TestMandarinUtils::prettyPinyinRejectNoTone()
@@ -126,11 +145,29 @@ void TestMandarinUtils::prettyPinyinUmlaut()
     QCOMPARE(result, "nǚ hái");
 }
 
+void TestMandarinUtils::prettyPinyinNoVowel()
+{
+    std::string result = MandarinUtils::createPrettyPinyin("mmm");
+    QCOMPARE(result, "mmm");
+
+    result = MandarinUtils::createPrettyPinyin("hng5");
+    QCOMPARE(result, "hng5");
+}
+
 void TestMandarinUtils::prettyPinyinTones()
 {
     std::string result = MandarinUtils::createPrettyPinyin(
         "ma1 ma2 ma3 ma4 ma5");
     QCOMPARE(result, "mā má mǎ mà ma");
+}
+
+void TestMandarinUtils::prettyPinyinInvalidTone()
+{
+    std::string result = MandarinUtils::createPrettyPinyin("ma0");
+    QCOMPARE(result, "ma");
+
+    result = MandarinUtils::createPrettyPinyin("ma6");
+    QCOMPARE(result, "ma6");
 }
 
 void TestMandarinUtils::numberedPinyinSimple()
@@ -145,41 +182,51 @@ void TestMandarinUtils::pinyinWithVSimple()
     QCOMPARE(result, "nv3 hai2");
 }
 
-void TestMandarinUtils::pinuyinToZhuyinSimple()
+void TestMandarinUtils::pinyinToZhuyinSimple()
 {
     std::string result = MandarinUtils::convertPinyinToZhuyin("ba1 da2 tong1");
     QCOMPARE(result, "ㄅㄚ ㄉㄚˊ ㄊㄨㄥ");
 }
 
-void TestMandarinUtils::pinuyinToZhuyinRejectNoTone()
+void TestMandarinUtils::pinyinToZhuyinEmpty()
+{
+    std::string result = MandarinUtils::convertPinyinToZhuyin("");
+    QCOMPARE(result, "");
+}
+
+void TestMandarinUtils::pinyinToZhuyinRejectNoTone()
 {
     std::string result = MandarinUtils::convertPinyinToZhuyin("ba");
     QCOMPARE(result, "ba");
 }
 
-void TestMandarinUtils::pinuyinToZhuyinRejectSingleLetter()
+void TestMandarinUtils::pinyinToZhuyinRejectSingleLetter()
 {
     std::string result = MandarinUtils::convertPinyinToZhuyin("a");
     QCOMPARE(result, "a");
 }
-void TestMandarinUtils::pinuyinToZhuyinRejectSpecialCharacter()
+
+void TestMandarinUtils::pinyinToZhuyinRejectSpecialCharacter()
 {
     std::string result = MandarinUtils::convertPinyinToZhuyin("-");
     QCOMPARE(result, "-");
 }
-void TestMandarinUtils::pinuyinToZhuyinNoSpaces()
+
+void TestMandarinUtils::pinyinToZhuyinNoSpaces()
 {
     std::string result = MandarinUtils::convertPinyinToZhuyin("ba1da2tong1");
     QCOMPARE(result, "ㄅㄚ ㄉㄚˊ ㄊㄨㄥ");
 }
-void TestMandarinUtils::pinuyinToZhuyinSpacesToSegment()
+
+void TestMandarinUtils::pinyinToZhuyinSpacesToSegment()
 {
     std::string result
         = MandarinUtils::convertPinyinToZhuyin("ba1 da2 tong1",
                                                /* useSpacesToSegment = */ true);
     QCOMPARE(result, "ㄅㄚ ㄉㄚˊ ㄊㄨㄥ");
 }
-void TestMandarinUtils::pinuyinToZhuyinSpecialInitial()
+
+void TestMandarinUtils::pinyinToZhuyinSpecialInitial()
 {
     std::string result = MandarinUtils::convertPinyinToZhuyin("qu4");
     QCOMPARE(result, "ㄑㄩˋ");
@@ -190,7 +237,8 @@ void TestMandarinUtils::pinuyinToZhuyinSpecialInitial()
     result = MandarinUtils::convertPinyinToZhuyin("ri4");
     QCOMPARE(result, "ㄖˋ");
 }
-void TestMandarinUtils::pinuyinToZhuyinSpecialFinals()
+
+void TestMandarinUtils::pinyinToZhuyinSpecialFinals()
 {
     std::string result = MandarinUtils::convertPinyinToZhuyin("hm5");
     QCOMPARE(result, "˙ㄏㄇ");
@@ -201,12 +249,31 @@ void TestMandarinUtils::pinuyinToZhuyinSpecialFinals()
     result = MandarinUtils::convertPinyinToZhuyin("er2");
     QCOMPARE(result, "ㄦˊ");
 }
-void TestMandarinUtils::pinuyinToZhuyinErhua()
+
+void TestMandarinUtils::pinyinToZhuyinErhua()
 {
     std::string result = MandarinUtils::convertPinyinToZhuyin("quanr1");
     QCOMPARE(result, "ㄑㄩㄢㄦ");
 }
-void TestMandarinUtils::pinuyinToZhuyinMalformed()
+
+void TestMandarinUtils::pinyinToZhuyinInvalidFinal()
+{
+    std::string result
+        = MandarinUtils::convertPinyinToZhuyin("ma1n",
+                                               /* useSpacesToSegment */ true);
+    QCOMPARE(result, "ma1n");
+}
+
+void TestMandarinUtils::pinyinToZhuyinInvalidTone()
+{
+    std::string result = MandarinUtils::convertPinyinToZhuyin("ba0");
+    QCOMPARE(result, "ㄅㄚ");
+
+    result = MandarinUtils::convertPinyinToZhuyin("ba6");
+    QCOMPARE(result, "ba6");
+}
+
+void TestMandarinUtils::pinyinToZhuyinMalformed()
 {
     std::string result = MandarinUtils::convertPinyinToZhuyin("chzng2 quanr1");
     QCOMPARE(result, "chzng2 ㄑㄩㄢㄦ");
@@ -223,6 +290,12 @@ void TestMandarinUtils::pinyinToIPASimple()
 #else
     QCOMPARE(result, "pä˥˥  tä˧˥  tʰʊŋ˥˥");
 #endif
+}
+
+void TestMandarinUtils::pinyinToIPAEmpty()
+{
+    std::string result = MandarinUtils::convertPinyinToIPA("");
+    QCOMPARE(result, "");
 }
 
 void TestMandarinUtils::pinyinToIPARejectNoTone()
@@ -334,6 +407,19 @@ void TestMandarinUtils::pinyinToIPAVoicelessInitial()
 #endif
 }
 
+void TestMandarinUtils::pinyinToIPAInvalidInitialAndFinal()
+{
+#ifdef Q_OS_WINDOWS
+    QSKIP("IPA tone comparison doesn't work on Windows, skipping test");
+#endif
+    std::string result = MandarinUtils::convertPinyinToIPA("wz1");
+#ifdef Q_OS_MAC
+    QCOMPARE(result, "wz ˥ ˥");
+#else
+    QCOMPARE(result, "wz˥˥");
+#endif
+}
+
 void TestMandarinUtils::pinyinToIPAToneThree()
 {
 #ifdef Q_OS_WINDOWS
@@ -400,6 +486,13 @@ void TestMandarinUtils::pinyinToIPAOtherTone()
     QCOMPARE(result, "mä");
 #endif
 }
+
+void TestMandarinUtils::pinyinToIPAOnlyTone()
+{
+    std::string result = MandarinUtils::convertPinyinToIPA("66");
+    QCOMPARE(result, "66");
+}
+
 void TestMandarinUtils::pinyinToIPAErhua()
 {
 #ifdef Q_OS_WINDOWS
@@ -417,6 +510,47 @@ void TestMandarinUtils::pinyinToIPAErhua()
     QCOMPARE(result, "t͡ɕʰɥɑɻ ˥ ˥");
 #else
     QCOMPARE(result, "t͡ɕʰɥɑɻ˥˥");
+#endif
+
+    result = MandarinUtils::convertPinyinToIPA("shi2");
+#ifdef Q_OS_MAC
+    QCOMPARE(result, "ʂʐ̩ ˧ ˥");
+#else
+    QCOMPARE(result, "ʂʐ̩˧˥");
+#endif
+
+    result = MandarinUtils::convertPinyinToIPA("shir2");
+#ifdef Q_OS_MAC
+    QCOMPARE(result, "ʂʐ̩ɻ ˧ ˥");
+#else
+    QCOMPARE(result, "ʂʐ̩ɻ˧˥");
+#endif
+
+    result = MandarinUtils::convertPinyinToIPA("ci2");
+#ifdef Q_OS_MAC
+    QCOMPARE(result, "t͡sʰz̩ ˧ ˥");
+#else
+    QCOMPARE(result, "t͡sʰz̩˧˥");
+#endif
+
+    result = MandarinUtils::convertPinyinToIPA("cir2");
+#ifdef Q_OS_MAC
+    QCOMPARE(result, "t͡sʰz̩ɻ ˧ ˥");
+#else
+    QCOMPARE(result, "t͡sʰz̩ɻ˧˥");
+#endif
+}
+
+void TestMandarinUtils::pinyinToIPAGlottal()
+{
+#ifdef Q_OS_WINDOWS
+    QSKIP("IPA tone comparison doesn't work on Windows, skipping test");
+#endif
+    std::string result = MandarinUtils::convertPinyinToIPA("e2");
+#ifdef Q_OS_MAC
+    QCOMPARE(result, "ˀɤ ˧ ˥");
+#else
+    QCOMPARE(result, "ˀɤ˧˥");
 #endif
 }
 
@@ -439,6 +573,24 @@ void TestMandarinUtils::soundChangeZ()
     expected = {"z(h)!uang!?"};
     QCOMPARE(result, expected);
     QCOMPARE(err, false);
+
+    result = {"zhuan"};
+    err = MandarinUtils::pinyinSoundChanges(result);
+    expected = {"z(h)!uang!"};
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    result = {"zhuan3"};
+    err = MandarinUtils::pinyinSoundChanges(result);
+    expected = {"z(h)!uang!3"};
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    result = {"zhuan?"};
+    err = MandarinUtils::pinyinSoundChanges(result);
+    expected = {"z(h)!uang!?"};
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
 }
 
 void TestMandarinUtils::soundChangeC()
@@ -450,6 +602,24 @@ void TestMandarinUtils::soundChangeC()
     QCOMPARE(err, false);
 
     result = {"cong1"};
+    err = MandarinUtils::pinyinSoundChanges(result);
+    expected = {"c(h)!ong1"};
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    result = {"cong?"};
+    err = MandarinUtils::pinyinSoundChanges(result);
+    expected = {"c(h)!ong?"};
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    result = {"chong"};
+    err = MandarinUtils::pinyinSoundChanges(result);
+    expected = {"c(h)!ong"};
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    result = {"chong1"};
     err = MandarinUtils::pinyinSoundChanges(result);
     expected = {"c(h)!ong1"};
     QCOMPARE(result, expected);
@@ -477,6 +647,24 @@ void TestMandarinUtils::soundChangeS()
     QCOMPARE(err, false);
 
     result = {"se?"};
+    err = MandarinUtils::pinyinSoundChanges(result);
+    expected = {"s(h)!e?"};
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    result = {"she"};
+    err = MandarinUtils::pinyinSoundChanges(result);
+    expected = {"s(h)!e"};
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    result = {"she2"};
+    err = MandarinUtils::pinyinSoundChanges(result);
+    expected = {"s(h)!e2"};
+    QCOMPARE(result, expected);
+    QCOMPARE(err, false);
+
+    result = {"she?"};
     err = MandarinUtils::pinyinSoundChanges(result);
     expected = {"s(h)!e?"};
     QCOMPARE(result, expected);
@@ -774,6 +962,14 @@ void TestMandarinUtils::segmentPinyinDigitsApostrophe()
     QCOMPARE(result, expected);
 }
 
+void TestMandarinUtils::segmentPinyinDanglingInitialBeforeWhitespace()
+{
+    std::vector<std::string> result;
+    MandarinUtils::segmentPinyin("guang3 b dong1", result);
+    std::vector<std::string> expected = {"guang3", "b", "dong1"};
+    QCOMPARE(result, expected);
+}
+
 void TestMandarinUtils::segmentPinyinRemoveSpecialCharacters()
 {
     std::vector<std::string> result;
@@ -869,6 +1065,17 @@ void TestMandarinUtils::segmentPinyinGlobCharactersTrimWhitespace()
     QCOMPARE(result, expected);
 }
 
+void TestMandarinUtils::segmentPinyinKeepGlobCharactersAfterInvalidCharacter()
+{
+    std::vector<std::string> result;
+    MandarinUtils::segmentPinyin("9*",
+                                 result,
+                                 /* removeSpecialCharacters = */ true,
+                                 /* removeGlobCharacters = */ false);
+    std::vector<std::string> expected = {"9", "*"};
+    QCOMPARE(result, expected);
+}
+
 void TestMandarinUtils::segmentPinyinKeepSpecialCharacters()
 {
     std::vector<std::string> result;
@@ -926,6 +1133,25 @@ void TestMandarinUtils::segmentPinyinMultipleFinals()
                                  /* removeGlobCharacters = */ false);
     std::vector<std::string> expected = {"ang", "ang"};
     QCOMPARE(result, expected);
+}
+
+void TestMandarinUtils::segmentPinyinErhua()
+{
+    std::vector<std::string> result;
+    bool valid = MandarinUtils::segmentPinyin("huar", result);
+    std::vector<std::string> expected = {"huar"};
+    QCOMPARE(result, expected);
+    QCOMPARE(valid, true);
+
+    valid = MandarinUtils::segmentPinyin("huar1", result);
+    expected = {"huar1"};
+    QCOMPARE(result, expected);
+    QCOMPARE(valid, true);
+
+    valid = MandarinUtils::segmentPinyin("huar4 dong1", result);
+    expected = {"huar4", "dong1"};
+    QCOMPARE(result, expected);
+    QCOMPARE(valid, true);
 }
 
 void TestMandarinUtils::segmentPinyinInvalidTone()

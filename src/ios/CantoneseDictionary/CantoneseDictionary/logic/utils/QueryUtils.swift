@@ -44,7 +44,8 @@ nonisolated func prepareJyutpingBindValues(
   var correctedTerm = jyutping
   if !searchExactMatch && useFuzzyJyutping {
     if appendWildcard {
-      correctedTerm = jyutpingAutocorrect(text: jyutping, unsafeSubstitutions: unsafeFuzzyJyutping)
+      correctedTerm = jyutpingAutocorrect(
+        text: correctedTerm, unsafeSubstitutions: unsafeFuzzyJyutping)
     } else {
       correctedTerm = jyutpingAutocorrect(
         text: String(jyutping.prefix(jyutping.count - 1)),
@@ -105,21 +106,24 @@ nonisolated func preparePinyinBindValues(
   pinyin: String,
   useFuzzyPinyin: Bool
 ) -> String {
+  let processedPinyin = pinyin.replacingOccurrences(of: "v", with: "u:")
+    .replacingOccurrences(of: "ü", with: "u:")
+
   let searchExactMatch =
-    pinyin.count >= 3
-    && ((pinyin.hasPrefix("\"")
-      && pinyin.hasSuffix("\""))
-      || (pinyin.hasPrefix("“") && pinyin.hasSuffix("”")))
-  let appendWildcard = !pinyin.hasSuffix("$")
+    processedPinyin.count >= 3
+    && ((processedPinyin.hasPrefix("\"")
+      && processedPinyin.hasSuffix("\""))
+      || (processedPinyin.hasPrefix("“") && processedPinyin.hasSuffix("”")))
+  let appendWildcard = !processedPinyin.hasSuffix("$")
 
   var pinyinSyllables: [String] = []
   if searchExactMatch {
     pinyinSyllables = String(
-      pinyin.dropFirst().dropLast()
+      processedPinyin.dropFirst().dropLast()
     ).components(separatedBy: " ")
   } else {
     (_, pinyinSyllables) = segmentPinyin(
-      text: pinyin,
+      text: processedPinyin,
       removeSpecialCharacters: true,
       removeGlobCharacters: false
     )
@@ -168,13 +172,9 @@ nonisolated func prepareEnglishBindValues(
       && english.hasSuffix("\""))
       || (english.hasPrefix("“") && english.hasSuffix("”")))
 
-  let ftsParam = "\"\(english)\""
-  var likeParam = english
-  if searchExactMatch {
-    likeParam = String(likeParam.dropFirst().dropLast())
-  } else {
-    likeParam = "%\(english)%"
-  }
+  let phrase = searchExactMatch ? String(english.dropFirst().dropLast()) : english
+  let ftsParam = "\"\(phrase.replacingOccurrences(of: "\"", with: "\"\""))\""
+  let likeParam = searchExactMatch ? phrase : "%\(english)%"
 
   return (ftsParam, likeParam)
 }
@@ -313,11 +313,11 @@ nonisolated func parseReturnedEntryRecords(rows: [Row]) -> [Entry] {
 nonisolated func parseReturnedExampleRecords(rows: [Row]) -> [Example] {
   var results: [Example] = []
   for row in rows {
-    let traditional = row["traditional"] as! String
-    let simplified = row["simplified"] as! String
-    let pinyin = row["pinyin"] as! String
-    let jyutping = row["jyutping"] as! String
-    let language = row["language"] as! String
+    let traditional = row["traditional"] as? String ?? ""
+    let simplified = row["simplified"] as? String ?? ""
+    let pinyin = row["pinyin"] as? String ?? ""
+    let jyutping = row["jyutping"] as? String ?? ""
+    let language = row["language"] as? String ?? ""
 
     var translationSets: [TranslationSet] = []
     do {
@@ -398,7 +398,8 @@ nonisolated func parseReturnedSearchHistoryRecords(rows: [Row]) -> [SearchHistor
     let timestamp = row["timestamp"] as! String
     results.append(
       SearchHistoryItem(
-        searchTerm: searchTerm, inputMethod: InputMethod(rawValue: Int(method)) ?? .autoDetect, timestamp: timestamp))
+        searchTerm: searchTerm, inputMethod: InputMethod(rawValue: Int(method)) ?? .autoDetect,
+        timestamp: timestamp))
   }
   return results
 }

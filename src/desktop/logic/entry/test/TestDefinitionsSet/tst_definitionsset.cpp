@@ -14,9 +14,14 @@ public:
 
 private slots:
     void isEmpty();
-    void addDefinitions();
+    void cloneSimple();
+    void equalsSimple();
+    void getDefinitionsSnippetSimple();
+    void getDefinitionsSnippetEmpty();
+    void definitionsCopy();
+    void sourcesSimple();
 
-    void getSources();
+    void simple();
     void getDefinitions();
 };
 
@@ -30,29 +35,74 @@ void TestDefinitionsSet::isEmpty()
     QCOMPARE(set.isEmpty(), true);
 }
 
-void TestDefinitionsSet::addDefinitions()
+void TestDefinitionsSet::cloneSimple()
 {
-    std::vector<Definition::Definition> definitions{
-        {"香港地區名；係香港嘅政治商業中心，大部份政府機構、銀行總行、跨國金融"
-         "機構、外國領事館嘅所在地",
-         "名詞",
-         {}},
-    };
-    DefinitionsSet set{"粵典—words.hk", definitions};
-    QCOMPARE(set.isEmpty(), false);
-    QCOMPARE(set.getDefinitions().size(), 1);
+    Definition::Definition
+        definition{"Qingyuan, prefecture-level city in Guangdong", "", {}};
+    DefinitionsSet definitionsSet{"CC-CEDICT", {definition}};
 
-    set.pushDefinition({"Central (a place in Hong Kong)", "name", {}});
-    QCOMPARE(set.getDefinitions().size(), 2);
+    DefinitionsSet secondDefinitionsSet = definitionsSet;
+    QCOMPARE(definitionsSet, secondDefinitionsSet);
+    QCOMPARE(&definitionsSet == &secondDefinitionsSet, false);
+
+    definition.definitionContent
+        = "(historical) Qingyuan (a former county of Guangdong, China)";
+    QCOMPARE(definitionsSet, secondDefinitionsSet);
+    QCOMPARE(definitionsSet.getDefinitions()[0].definitionContent,
+             "Qingyuan, prefecture-level city in Guangdong");
+    QCOMPARE(secondDefinitionsSet.getDefinitions()[0].definitionContent,
+             "Qingyuan, prefecture-level city in Guangdong");
 }
 
-void TestDefinitionsSet::getSources()
+void TestDefinitionsSet::equalsSimple()
+{
+    Definition::Definition
+        definition{"Qingyuan, prefecture-level city in Guangdong", "", {}};
+    DefinitionsSet definitionsSet{"CC-CEDICT", {definition}};
+
+    Definition::Definition
+        secondDefinition{"Qingyuan, prefecture-level city in Guangdong", "", {}};
+    DefinitionsSet secondDefinitionsSet{"CC-CEDICT", {secondDefinition}};
+
+    QCOMPARE(definitionsSet, secondDefinitionsSet);
+    QCOMPARE(&definitionsSet == &secondDefinitionsSet, false);
+}
+
+void TestDefinitionsSet::getDefinitionsSnippetSimple()
+{
+    Definition::Definition
+        definition{"Qingyuan, prefecture-level city in Guangdong", "", {}};
+    DefinitionsSet definitionsSet{"CC-CEDICT", {definition}};
+
+    QCOMPARE(definitionsSet.getDefinitionsSnippet(),
+             "Qingyuan, prefecture-level city in Guangdong");
+}
+
+void TestDefinitionsSet::getDefinitionsSnippetEmpty()
+{
+    DefinitionsSet definitionsSet{"CC-CEDICT", {}};
+    QCOMPARE(definitionsSet.getDefinitionsSnippet(), "");
+}
+
+void TestDefinitionsSet::definitionsCopy()
+{
+    Definition::Definition
+        definition{"Qingyuan, prefecture-level city in Guangdong", "", {}};
+    std::vector<Definition::Definition> definitionsList{definition};
+    DefinitionsSet definitionsSet{"CC-CEDICT", definitionsList};
+
+    std::span<const Definition::Definition> s = definitionsSet.getDefinitions();
+    std::vector<Definition::Definition> v;
+    v.assign(s.begin(), s.end());
+    QCOMPARE(v, definitionsList);
+}
+
+void TestDefinitionsSet::sourcesSimple()
 {
     std::string sourceName = "粵典—words.hk";
     std::string sourceShortName = "WHK";
 
-    QCOMPARE(SourceUtils::addSource(sourceName, sourceShortName),
-             true);
+    QCOMPARE(SourceUtils::addSource(sourceName, sourceShortName), true);
 
     std::vector<Definition::Definition> definitions{
         {"香港地區名；係香港嘅政治商業中心，大部份政府機構、銀行總行、跨國金融"
@@ -69,6 +119,19 @@ void TestDefinitionsSet::getSources()
              QString::fromStdString(sourceShortName));
 
     QCOMPARE(SourceUtils::removeSource(sourceName), true);
+}
+
+void TestDefinitionsSet::simple()
+{
+    std::vector<Definition::Definition> definitions{
+        {"香港地區名；係香港嘅政治商業中心，大部份政府機構、銀行總行、跨國金融"
+         "機構、外國領事館嘅所在地",
+         "名詞",
+         {}},
+    };
+    DefinitionsSet set{"粵典—words.hk", definitions};
+    QCOMPARE(set.isEmpty(), false);
+    QCOMPARE(set.getDefinitions().size(), 1);
 }
 
 void TestDefinitionsSet::getDefinitions()

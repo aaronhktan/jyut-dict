@@ -133,27 +133,24 @@ nonisolated private func unfoldJyutpingRegex(jyutping: String) -> [String] {
   }
 
   // If there is a parenthesis, then all of the options must be checked
-  if jyutping.firstIndex(of: "(") != nil
-    && jyutping.firstIndex(of: ")") != nil
-  {
-    let openParenIdx = jyutping.firstIndex(of: "(")
-    var startIdx = jyutping.index(after: openParenIdx!)
-    let endIdx = jyutping.firstIndex(of: ")")
+  let openParenIdx = jyutping.firstIndex(of: "(")
+  let closeParenIdx = jyutping.firstIndex(of: ")")
+  if let openParenIdx, let closeParenIdx, openParenIdx < closeParenIdx {
+    var startIdx = jyutping.index(after: openParenIdx)
     var orIdx = jyutping.firstIndex(of: "|")
-
-    while orIdx != nil && orIdx! > startIdx {
-      let preParen = jyutping[..<openParenIdx!]
+    while orIdx != nil && startIdx < orIdx! && orIdx! < closeParenIdx {
+      let preParen = jyutping[..<openParenIdx]
       let possibility = jyutping[startIdx..<orIdx!]
-      let postParen = jyutping[jyutping.index(after: endIdx!)...]
+      let postParen = jyutping[jyutping.index(after: closeParenIdx)...]
       stringPossibilities.append(
         String(preParen + possibility + postParen)
       )
       startIdx = jyutping.index(after: orIdx!)
       orIdx = jyutping.firstIndex(of: "|", at: startIdx)
     }
-    let preParen = jyutping[..<openParenIdx!]
-    let possibility = jyutping[startIdx..<endIdx!]
-    let postParen = jyutping[jyutping.index(after: endIdx!)...]
+    let preParen = jyutping[..<openParenIdx]
+    let possibility = jyutping[startIdx..<closeParenIdx]
+    let postParen = jyutping[jyutping.index(after: closeParenIdx)...]
     stringPossibilities.append(
       String(preParen + possibility + postParen)
     )
@@ -255,9 +252,7 @@ nonisolated private func convertYaleFinal(syllable: String) -> String {
   )
 
   // Remove the tone number, as Yale doesn't use those
-  yaleSyllable = String(
-    yaleSyllable[..<yaleSyllable.index(before: yaleSyllable.endIndex)]
-  )
+  yaleSyllable = String(yaleSyllable.dropLast(1))
 
   return yaleSyllable
 }
@@ -1388,7 +1383,7 @@ nonisolated func jyutpingAutocorrect(
 
   // Check if the user intends to write an [-yt] or [jɐt], [jyt], [yt] cluster
   do {
-    // Initials for which <initial> + "-yu n-" exist in Jyutping
+    // Initials for which <initial> + "-yu t-" exist in Jyutping
     let closeFrontVowelCluster: Set = ["z", "s", "c", "j"]
     var replacementIdx = out.range(of: "yut")
     while replacementIdx != nil {
@@ -1483,6 +1478,8 @@ nonisolated func jyutpingAutocorrect(
   out = out.replacingOccurrences(of: "ui", with: "(eo|u)i")
   out = out.replacingOccurrences(of: "un", with: "(y!u|a|eo)n")
   out = out.replacingOccurrences(of: "ut", with: "(a|y!u)t")
+  out = out.replacingOccurrences(of: "up", with: "(a|u)p")
+  out = out.replacingOccurrences(of: "uk", with: "(a|u)k")
 
   out = out.replacingOccurrences(of: "o ", with: "(ou!) ")
   out = out.replacingOccurrences(of: "o'", with: "(ou!)'")
@@ -1523,8 +1520,7 @@ nonisolated func jyutpingSoundChanges(text: [String]) -> [String] {
 
     if syllable == "ng"
       || (syllable.count == 3
-        && syllable[..<syllable.index(before: syllable.endIndex)]
-          == "ng"
+        && syllable.dropLast() == "ng"
         && (syllable.last!.isNumber || syllable.last == "?"))
     {
       changedSyllables.append(
@@ -1654,9 +1650,7 @@ nonisolated func jyutpingSoundChanges(text: [String]) -> [String] {
     }
 
     // Final sound changes
-    let choppedSyllable = changedSyllable.prefix(
-      upTo: changedSyllable.index(before: changedSyllable.endIndex)
-    )
+    let choppedSyllable = changedSyllable.dropLast()
     if changedSyllable.hasSuffix("ang") || changedSyllable.hasSuffix("a!ng")
       || changedSyllable.hasSuffix("ong")
       || choppedSyllable.hasSuffix("ang")

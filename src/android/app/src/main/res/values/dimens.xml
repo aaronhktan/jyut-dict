@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<resources>
+    <dimen name="horizontal_padding">16dp</dimen>
+    <dimen name="vertical_padding">16dp</dimen>
+
+    <dimen name="content_padding">16dp</dimen>
+
+    <dimen name="column_spacing">8dp</dimen>
+    <dimen name="row_spacing">8dp</dimen>
+    <dimen name="grid_spacing">8dp</dimen>
+
+    <dimen name="toolbar_button_padding">8dp</dimen>
+    <dimen name="wide_button_padding">12dp</dimen>
+
+    <dimen name="search_pane_default_width">400dp</dimen>
+    <dimen name="search_pane_min_height">800dp</dimen>
+
+    <dimen name="search_edit_icon_spacing">0dp</dimen>
+
+    <dimen name="number_width">24dp</dimen>
+    <dimen name="bullet_width">8dp</dimen>
+
+    <dimen name="language_capsule_padding_horizontal">8dp</dimen>
+    <dimen name="language_capsule_padding_vertical">3dp</dimen>
+
+    <dimen name="section_padding_vertical">32dp</dimen>
+    <dimen name="section_header_padding_vertical">16dp</dimen>
+
+    <dimen name="sheet_elevation">32dp</dimen>
+
+    <dimen name="microphone_circle_padding">32dp</dimen>
+</resources>

@@ -15,6 +15,7 @@ std::vector<Entry> parseEntries(QSqlQuery &query, bool parseDefinitions)
 {
     std::vector<Entry> entries;
 
+    const int idIndex = query.record().indexOf("entry_id");
     const int simplifiedIndex = query.record().indexOf("simplified");
     const int traditionalIndex = query.record().indexOf("traditional");
     const int jyutpingIndex = query.record().indexOf("jyutping");
@@ -25,6 +26,7 @@ std::vector<Entry> parseEntries(QSqlQuery &query, bool parseDefinitions)
 
     while (query.next()) {
         // Get fields from table
+        const int id = query.value(idIndex).toInt();
         const std::string simplified
             = query.value(simplifiedIndex).toString().toStdString();
         const std::string traditional
@@ -65,8 +67,8 @@ std::vector<Entry> parseEntries(QSqlQuery &query, bool parseDefinitions)
                         // Parse each example
                         if (!example.isNull()) {
                             std::vector<Translation::Translation> targetTranslations;
-                            if (!example["translations"].isNull()) {
-                                // Parse each of the example translations
+                            if (!example["translations"]
+                                     .isNull()) { // Parse each of the example translation
                                 for (const QJsonValue &translation :
                                      example["translations"].toArray()) {
                                     targetTranslations.emplace_back(
@@ -81,12 +83,13 @@ std::vector<Entry> parseEntries(QSqlQuery &query, bool parseDefinitions)
                                 example_translations.emplace_back(sourceName, targetTranslations);
                             }
 
-                            examples.emplace_back(example["language"].toString().toStdString(),
-                                                   example["simplified"].toString().toStdString(),
-                                                   example["traditional"].toString().toStdString(),
-                                                   example["jyutping"].toString().toStdString(),
-                                                   example["pinyin"].toString().toStdString(),
-                                                   example_translations);
+                            examples.emplace_back(
+                                example["language"].toString().toStdString(),
+                                example["traditional"].toString().toStdString(),
+                                example["simplified"].toString().toStdString(),
+                                example["jyutping"].toString().toStdString(),
+                                example["pinyin"].toString().toStdString(),
+                                example_translations);
                         }
                     }
 
@@ -105,8 +108,9 @@ std::vector<Entry> parseEntries(QSqlQuery &query, bool parseDefinitions)
             }
         }
 
-        entries.emplace_back(simplified,
+        entries.emplace_back(id,
                              traditional,
+                             simplified,
                              jyutping,
                              pinyin,
                              definitionsSets);
@@ -156,28 +160,29 @@ std::vector<Example> parseExamples(QSqlQuery &query)
                 const std::string translationSourceName
                     = translation_set["source"].toString().toStdString();
 
+                std::vector<Translation::Translation> translations;
+                for (const QJsonValue &translation :
+                     translation_set["translations"].toArray()) {
+                    // Parse each translation in this group
+                    translations.emplace_back(
+                        translation["translation"].toString().toStdString(),
+                        translation["language"].toString().toStdString(),
+                        translation["direct"].toInt() == 1);
+                }
+
                 // If the example has the source it comes from, use it
                 // Otherwise, assume it comes from the same source as the
                 // definition it is linked to (if any)
                 translationSets.emplace_back(translationSourceName.empty()
                                                  ? definitionSourceName
-                                                 : translationSourceName);
-
-                for (const QJsonValue &translation :
-                     translation_set["translations"].toArray()) {
-                    // Parse each translation in this group
-                    std::vector<Translation::Translation> targetTranslations;
-                    translationSets.back().pushTranslation(
-                        {translation["translation"].toString().toStdString(),
-                         translation["language"].toString().toStdString(),
-                         translation["direct"].toInt() == 1});
-                }
+                                                 : translationSourceName,
+                                             translations);
             }
         }
 
         examples.emplace_back(sourceLanguage,
-                              simplified,
                               traditional,
+                              simplified,
                               jyutping,
                               pinyin,
                               translationSets);

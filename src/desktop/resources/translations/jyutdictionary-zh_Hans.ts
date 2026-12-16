@@ -4,25 +4,25 @@
 <context>
     <name>AboutWindow</name>
     <message>
-        <location filename="../../windows/aboutwindow.cpp" line="177"/>
+        <location filename="../../windows/aboutwindow.cpp" line="181"/>
         <source>About %1</source>
         <translation>关于 %1</translation>
     </message>
     <message>
-        <location filename="../../windows/aboutwindow.cpp" line="99"/>
-        <location filename="../../windows/aboutwindow.cpp" line="163"/>
+        <location filename="../../windows/aboutwindow.cpp" line="103"/>
+        <location filename="../../windows/aboutwindow.cpp" line="167"/>
         <source>Build %1</source>
         <translation>版本：%1</translation>
     </message>
     <message>
-        <location filename="../../windows/aboutwindow.cpp" line="127"/>
-        <location filename="../../windows/aboutwindow.cpp" line="167"/>
+        <location filename="../../windows/aboutwindow.cpp" line="131"/>
+        <location filename="../../windows/aboutwindow.cpp" line="171"/>
         <source>Visit website...</source>
         <translation>访问网站…</translation>
     </message>
     <message>
-        <location filename="../../windows/aboutwindow.cpp" line="132"/>
-        <location filename="../../windows/aboutwindow.cpp" line="168"/>
+        <location filename="../../windows/aboutwindow.cpp" line="136"/>
+        <location filename="../../windows/aboutwindow.cpp" line="172"/>
         <source>View on Github...</source>
         <translation>在Github上查看…</translation>
     </message>
@@ -30,236 +30,246 @@
 <context>
     <name>AdvancedTab</name>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="252"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="274"/>
         <source>Enable dark mode:</source>
         <translation>使用深色模式：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="255"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="279"/>
+        <source>Risky fuzzy Jyutping matches:</source>
+        <translation>有风险的模糊粤拼代替：</translation>
+    </message>
+    <message>
+        <location filename="../../components/settings/advancedtab.cpp" line="281"/>
+        <source>	Risky fuzzy Jyutping matches:</source>
+        <translation>	有风险的模糊粤拼代替：</translation>
+    </message>
+    <message>
+        <location filename="../../components/settings/advancedtab.cpp" line="291"/>
         <source>Cantonese text-to-speech:</source>
         <translation>广东话文本语言转换（TTS)：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="256"/>
-        <location filename="../../components/settings/advancedtab.cpp" line="260"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="292"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="296"/>
         <source>Qt</source>
         <translation>Qt</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="257"/>
-        <location filename="../../components/settings/advancedtab.cpp" line="261"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="293"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="297"/>
         <source>Google</source>
         <translation>Google</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="259"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="295"/>
         <source>Mandarin text-to-speech:</source>
         <translation>普通话文本语言转换（TTS)：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="276"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="305"/>
         <source>Export dictionaries file:</source>
         <translation>导出词典文件：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="278"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="307"/>
         <source>Export saved words and history:</source>
         <translation>导出保存的词语和搜索历史：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="279"/>
-        <location filename="../../components/settings/advancedtab.cpp" line="280"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="308"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="309"/>
         <source>Export</source>
         <translation>导出</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="284"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="313"/>
         <source>Restore dictionaries file to last backed up version:</source>
         <translation>使用先前备份的词典文件恢复您的词典：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="286"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="315"/>
         <source>Restore dictionaries file using exported file:</source>
         <translation>使用先前导出的文件恢复您的词典：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="288"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="317"/>
         <source>Restore saved words and history file using exported file:</source>
         <translation>使用先前导出的文件恢复保存的词语和搜索历史：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="289"/>
-        <location filename="../../components/settings/advancedtab.cpp" line="290"/>
-        <location filename="../../components/settings/advancedtab.cpp" line="291"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="318"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="319"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="320"/>
         <source>Restore</source>
         <translation>恢复</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="295"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="324"/>
         <source>Application language:</source>
         <translation>软件语言：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="305"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="334"/>
         <source>Reset all settings</source>
         <translation>重置所有设置</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="625"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="700"/>
         <source>Dictionary export succeeded!</source>
         <translation>词典文件导出成功！</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="626"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="701"/>
         <source>Dictionary export failed.</source>
         <translation>词典文件导出失败。</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="628"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="703"/>
         <source>Exporting dictionaries...</source>
         <translation>正在导出词典文件…</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="673"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="748"/>
         <source>Saved words and history export succeeded!</source>
         <translation>保存的词语和搜索历史导出成功！</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="674"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="749"/>
         <source>Saved words and history export failed.</source>
         <translation>保存的词语和搜索历史导出失败。</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="676"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="751"/>
         <source>Exporting saved words and history...</source>
         <translation>正在导出保存的词语和搜索历史…</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="725"/>
-        <location filename="../../components/settings/advancedtab.cpp" line="770"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="800"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="845"/>
         <source>Dictionary restore succeeded! %1 will now restart.</source>
         <translation>词典恢复成功！%1会立即重新启动。</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="729"/>
-        <location filename="../../components/settings/advancedtab.cpp" line="775"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="804"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="850"/>
         <source>Dictionary restore failed! %1 will now restart.</source>
         <translation>词典恢复失败！%1会立即重新启动。</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="733"/>
-        <location filename="../../components/settings/advancedtab.cpp" line="784"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="808"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="859"/>
         <source>Restoring dictionary...</source>
         <translation>正在恢复词典文件…</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="763"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="838"/>
         <source>Exported dictionary file path</source>
         <translation>另存为</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="821"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="896"/>
         <source>Exported saved words and history path</source>
         <translation>另存为</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="827"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="902"/>
         <source>Saved words and history restore succeeded! %1 will now restart.</source>
         <translation>保存的词语和搜索历史恢复成功！%1会立即重新启动。</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="831"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="906"/>
         <source>Saved words and history restore failed! %1 will now restart.</source>
         <translation>保存的词语和搜索历史恢复成功！%1会立即重新启动。</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="840"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="915"/>
         <source>Restoring saved words and history...</source>
         <translation>正在恢复保存的词语和搜索历史…</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="909"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="993"/>
         <source>Downloading audio files...</source>
         <translation>正在下载音频文件…</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="927"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="1014"/>
         <source>Audio downloaded successfully!</source>
         <translation>音频文件下载成功！</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="928"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="1015"/>
         <source>Audio could not be downloaded, error code %1.</source>
         <translation>音频文件下载失败，错误代码%1。</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="979"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="1066"/>
         <source>Installing downloaded files...</source>
         <translation>正在安装文件…</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="1011"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="1098"/>
         <source>Files installed successfully!</source>
         <translation>文件安装成功！</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="1012"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="1099"/>
         <source>Files could not be installed.</source>
         <translation>文件安装失败。</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="296"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="325"/>
         <source>Use system language</source>
         <translation>系统默认</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="247"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="269"/>
         <source>Automatically check for app updates on startup:</source>
         <translation>自动检查应用程序更新：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="249"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="271"/>
         <source>Automatically check for dictionary updates on startup:</source>
         <translation>自动检查词典更新：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="297"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="326"/>
         <source>English</source>
         <translation>英文</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="302"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="331"/>
         <source>Simplified Chinese</source>
         <translation>简体中文</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="303"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="332"/>
         <source>Traditional Chinese</source>
         <translation>繁体中文</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="616"/>
-        <location filename="../../components/settings/advancedtab.cpp" line="664"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="691"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="739"/>
         <source>Path to save exported database</source>
         <translation>保存文件至</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="298"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="327"/>
         <source>French (CA)</source>
         <translation>法文（加拿大）</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="299"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="328"/>
         <source>French</source>
         <translation>法文</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="300"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="329"/>
         <source>Cantonese (Simplified)</source>
         <translation>简体粤语</translation>
     </message>
     <message>
-        <location filename="../../components/settings/advancedtab.cpp" line="301"/>
+        <location filename="../../components/settings/advancedtab.cpp" line="330"/>
         <source>Cantonese (Traditional)</source>
         <translation>繁体粤语</translation>
     </message>
@@ -267,22 +277,22 @@
 <context>
     <name>ContactTab</name>
     <message>
-        <location filename="../../components/settings/contacttab.cpp" line="158"/>
+        <location filename="../../components/settings/contacttab.cpp" line="163"/>
         <source>Email...</source>
         <translation>发送电子邮件…</translation>
     </message>
     <message>
-        <location filename="../../components/settings/contacttab.cpp" line="159"/>
+        <location filename="../../components/settings/contacttab.cpp" line="164"/>
         <source>Donate...</source>
         <translation>捐款…</translation>
     </message>
     <message>
-        <location filename="../../components/settings/contacttab.cpp" line="160"/>
+        <location filename="../../components/settings/contacttab.cpp" line="165"/>
         <source>View on Github...</source>
         <translation>在Github上查看…</translation>
     </message>
     <message>
-        <location filename="../../components/settings/contacttab.cpp" line="163"/>
+        <location filename="../../components/settings/contacttab.cpp" line="168"/>
         <source>Looking for other Cantonese resources? Try these!</source>
         <translation>在找别的广东话的资源? 试试这些!</translation>
     </message>
@@ -290,106 +300,106 @@
 <context>
     <name>DictionaryTab</name>
     <message>
-        <location filename="../../components/settings/dictionarytab.cpp" line="137"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="153"/>
         <source>The Dictionaries tab allows you to view information about dictionaries, and add or remove them.</source>
         <translation>您在“词典”这一页上可以查看和管理已储存的词典。</translation>
     </message>
     <message>
-        <location filename="../../components/settings/dictionarytab.cpp" line="140"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="156"/>
         <source>Add Dictionary...</source>
         <translation>添加词典…</translation>
     </message>
     <message>
-        <location filename="../../components/settings/dictionarytab.cpp" line="142"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="158"/>
         <source>Delete Dictionary</source>
         <translation>刪除词典</translation>
     </message>
     <message>
-        <location filename="../../components/settings/dictionarytab.cpp" line="143"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="159"/>
         <source>Website</source>
         <translation>网站</translation>
     </message>
     <message>
-        <location filename="../../components/settings/dictionarytab.cpp" line="113"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="129"/>
         <source>Select dictionary file</source>
         <translation>选择词典文件</translation>
     </message>
     <message>
-        <location filename="../../components/settings/dictionarytab.cpp" line="141"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="157"/>
         <source>Find More Dictionaries...</source>
         <translation>获取更多词典…</translation>
     </message>
     <message>
-        <location filename="../../components/settings/dictionarytab.cpp" line="177"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="208"/>
         <source>Version: %1</source>
         <translation>版本： %1</translation>
     </message>
     <message>
-        <location filename="../../components/settings/dictionarytab.cpp" line="227"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="254"/>
         <source>Dropping search indexes...</source>
         <translation>正在删除搜索索引…</translation>
     </message>
     <message>
-        <location filename="../../components/settings/dictionarytab.cpp" line="233"/>
-        <location filename="../../components/settings/dictionarytab.cpp" line="342"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="260"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="369"/>
         <source>Adding source...</source>
         <translation>正在添加新词典…</translation>
     </message>
     <message>
-        <location filename="../../components/settings/dictionarytab.cpp" line="237"/>
-        <location filename="../../components/settings/dictionarytab.cpp" line="346"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="264"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="373"/>
         <source>Adding new entries...</source>
         <translation>正在添加新条目…</translation>
     </message>
     <message>
-        <location filename="../../components/settings/dictionarytab.cpp" line="241"/>
-        <location filename="../../components/settings/dictionarytab.cpp" line="350"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="268"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="377"/>
         <source>Adding new definitions...</source>
         <translation>正在添加新解释…</translation>
     </message>
     <message>
-        <location filename="../../components/settings/dictionarytab.cpp" line="245"/>
-        <location filename="../../components/settings/dictionarytab.cpp" line="354"/>
-        <location filename="../../components/settings/dictionarytab.cpp" line="428"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="272"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="381"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="455"/>
         <source>Rebuilding search indexes...</source>
         <translation>重建搜索索引…</translation>
     </message>
     <message>
-        <location filename="../../components/settings/dictionarytab.cpp" line="310"/>
-        <location filename="../../components/settings/dictionarytab.cpp" line="399"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="337"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="426"/>
         <source>Removing source...</source>
         <translation>正在移除来源…</translation>
     </message>
     <message>
-        <location filename="../../components/settings/dictionarytab.cpp" line="317"/>
-        <location filename="../../components/settings/dictionarytab.cpp" line="405"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="344"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="432"/>
         <source>Removing definitions...</source>
         <translation>正在删除解释…</translation>
     </message>
     <message>
-        <location filename="../../components/settings/dictionarytab.cpp" line="326"/>
-        <location filename="../../components/settings/dictionarytab.cpp" line="414"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="353"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="441"/>
         <source>Deleted entry 0 of %1</source>
         <translation>已删除 0 / %1 个词条</translation>
     </message>
     <message>
-        <location filename="../../components/settings/dictionarytab.cpp" line="334"/>
-        <location filename="../../components/settings/dictionarytab.cpp" line="422"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="361"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="449"/>
         <source>Deleted entry %1 of %2</source>
         <translation>已删除 %1 / %2 个词条</translation>
     </message>
     <message>
-        <location filename="../../components/settings/dictionarytab.cpp" line="433"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="460"/>
         <source>Cleaning up...</source>
         <translation>正在帮您清理…</translation>
     </message>
     <message>
-        <location filename="../../components/settings/dictionarytab.cpp" line="440"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="467"/>
         <source>Done!</source>
         <translation>完成！</translation>
     </message>
     <message>
-        <location filename="../../components/settings/dictionarytab.cpp" line="440"/>
+        <location filename="../../components/settings/dictionarytab.cpp" line="467"/>
         <source>Failed!</source>
         <translation>失败！</translation>
     </message>
@@ -423,12 +433,12 @@
 <context>
     <name>DownloadResultDialog</name>
     <message>
-        <location filename="../../dialogs/downloadresultdialog.cpp" line="14"/>
+        <location filename="../../dialogs/downloadresultdialog.cpp" line="17"/>
         <source>Your download has finished.</source>
         <translation>下载完成。</translation>
     </message>
     <message>
-        <location filename="../../dialogs/downloadresultdialog.cpp" line="16"/>
+        <location filename="../../dialogs/downloadresultdialog.cpp" line="19"/>
         <source>OK</source>
         <translation>确定</translation>
     </message>
@@ -436,32 +446,32 @@
 <context>
     <name>EntryActionWidget</name>
     <message>
-        <location filename="../../components/entryview/entryactionwidget.cpp" line="124"/>
+        <location filename="../../components/entryview/entryactionwidget.cpp" line="129"/>
         <source>Saved!</source>
         <translation>已保存！</translation>
     </message>
     <message>
-        <location filename="../../components/entryview/entryactionwidget.cpp" line="124"/>
+        <location filename="../../components/entryview/entryactionwidget.cpp" line="129"/>
         <source>Save</source>
         <translation>保存</translation>
     </message>
     <message>
-        <location filename="../../components/entryview/entryactionwidget.cpp" line="125"/>
+        <location filename="../../components/entryview/entryactionwidget.cpp" line="130"/>
         <source>Share</source>
         <translation>分享</translation>
     </message>
     <message>
-        <location filename="../../components/entryview/entryactionwidget.cpp" line="126"/>
+        <location filename="../../components/entryview/entryactionwidget.cpp" line="131"/>
         <source>Open in New Window</source>
         <translation>在新窗口中打开</translation>
     </message>
     <message>
-        <location filename="../../components/entryview/entryactionwidget.cpp" line="127"/>
+        <location filename="../../components/entryview/entryactionwidget.cpp" line="132"/>
         <source>Magnify</source>
         <translation>放大</translation>
     </message>
     <message>
-        <location filename="../../components/entryview/entryactionwidget.cpp" line="263"/>
+        <location filename="../../components/entryview/entryactionwidget.cpp" line="269"/>
         <source>Path to save exported image</source>
         <translation>保存文件至</translation>
     </message>
@@ -469,22 +479,22 @@
 <context>
     <name>EntrySpeakErrorDialog</name>
     <message>
-        <location filename="../../dialogs/entryspeakerrordialog.cpp" line="21"/>
+        <location filename="../../dialogs/entryspeakerrordialog.cpp" line="23"/>
         <source>Unable to speak entry!</source>
         <translation>播放失败！</translation>
     </message>
     <message>
-        <location filename="../../dialogs/entryspeakerrordialog.cpp" line="23"/>
+        <location filename="../../dialogs/entryspeakerrordialog.cpp" line="25"/>
         <source>OK</source>
         <translation>确定</translation>
     </message>
     <message>
-        <location filename="../../dialogs/entryspeakerrordialog.cpp" line="25"/>
+        <location filename="../../dialogs/entryspeakerrordialog.cpp" line="27"/>
         <source>Add voice</source>
         <translation>下载新语言</translation>
     </message>
     <message>
-        <location filename="../../dialogs/entryspeakerrordialog.cpp" line="32"/>
+        <location filename="../../dialogs/entryspeakerrordialog.cpp" line="34"/>
         <source>Help</source>
         <translation>帮助</translation>
     </message>
@@ -492,20 +502,34 @@
 <context>
     <name>EntryViewExampleCardSection</name>
     <message>
-        <location filename="../../components/entryview/entryviewexamplecardsection.cpp" line="85"/>
+        <location filename="../../components/entryview/entryviewexamplecardsection.cpp" line="98"/>
+        <location filename="../../components/entryview/entryviewsentencecardsection.cpp" line="92"/>
         <source>View all examples →</source>
         <translation>查看所有例子 →</translation>
     </message>
 </context>
 <context>
+    <name>ExampleSplitter</name>
+    <message>
+        <location filename="../../components/examplewindow/examplesplitter.cpp" line="121"/>
+        <source>Examples for %1 (%2 result)</source>
+        <translation>用“%1“举例子：（%2 条结果）</translation>
+    </message>
+    <message>
+        <location filename="../../components/examplewindow/examplesplitter.cpp" line="125"/>
+        <source>Examples for %1 (%2 results)</source>
+        <translation>用“%1“举例子：（%2 条结果）</translation>
+    </message>
+</context>
+<context>
     <name>ExportDatabaseDialog</name>
     <message>
-        <location filename="../../dialogs/exportdatabasedialog.cpp" line="14"/>
+        <location filename="../../dialogs/exportdatabasedialog.cpp" line="17"/>
         <source>Database export complete!</source>
         <translation>数据库导出完成！</translation>
     </message>
     <message>
-        <location filename="../../dialogs/exportdatabasedialog.cpp" line="16"/>
+        <location filename="../../dialogs/exportdatabasedialog.cpp" line="19"/>
         <source>OK</source>
         <translation>确定</translation>
     </message>
@@ -513,7 +537,7 @@
 <context>
     <name>FavouriteSplitter</name>
     <message>
-        <location filename="../../components/favouritewindow/favouritesplitter.cpp" line="109"/>
+        <location filename="../../components/favouritewindow/favouritesplitter.cpp" line="119"/>
         <source>Saved Words</source>
         <translation>已保存的词语</translation>
     </message>
@@ -521,12 +545,12 @@
 <context>
     <name>HandwritingErrorDialog</name>
     <message>
-        <location filename="../../dialogs/handwritingerrordialog.cpp" line="19"/>
+        <location filename="../../dialogs/handwritingerrordialog.cpp" line="21"/>
         <source>Handwriting could not be started!</source>
         <translation>手写识别失败！</translation>
     </message>
     <message>
-        <location filename="../../dialogs/handwritingerrordialog.cpp" line="20"/>
+        <location filename="../../dialogs/handwritingerrordialog.cpp" line="22"/>
         <source>OK</source>
         <translation>确定</translation>
     </message>
@@ -534,47 +558,47 @@
 <context>
     <name>HandwritingWindow</name>
     <message>
-        <location filename="../../windows/handwritingwindow.cpp" line="345"/>
+        <location filename="../../windows/handwritingwindow.cpp" line="354"/>
         <source>Traditional Chinese</source>
         <translation>繁体中文</translation>
     </message>
     <message>
-        <location filename="../../windows/handwritingwindow.cpp" line="346"/>
+        <location filename="../../windows/handwritingwindow.cpp" line="355"/>
         <source>Simplified Chinese</source>
         <translation>简体中文</translation>
     </message>
     <message>
-        <location filename="../../windows/handwritingwindow.cpp" line="348"/>
+        <location filename="../../windows/handwritingwindow.cpp" line="357"/>
         <source>Clear</source>
         <translation>清除</translation>
     </message>
     <message>
-        <location filename="../../windows/handwritingwindow.cpp" line="349"/>
+        <location filename="../../windows/handwritingwindow.cpp" line="358"/>
         <source>Backspace</source>
         <translation>退格</translation>
     </message>
     <message>
-        <location filename="../../windows/handwritingwindow.cpp" line="350"/>
+        <location filename="../../windows/handwritingwindow.cpp" line="359"/>
         <source>Done</source>
         <translation>完成</translation>
     </message>
     <message>
-        <location filename="../../windows/handwritingwindow.cpp" line="352"/>
+        <location filename="../../windows/handwritingwindow.cpp" line="361"/>
         <source>Handwriting</source>
         <translation>手写识别</translation>
     </message>
     <message>
-        <location filename="../../windows/handwritingwindow.cpp" line="613"/>
+        <location filename="../../windows/handwritingwindow.cpp" line="626"/>
         <source>Handwriting models could not be copied.</source>
         <translation>无法复制手写模型至目标文件夹。</translation>
     </message>
     <message>
-        <location filename="../../windows/handwritingwindow.cpp" line="617"/>
+        <location filename="../../windows/handwritingwindow.cpp" line="630"/>
         <source>A folder for handwriting models could not be created.</source>
         <translation>无法创建手写模型文件夹。</translation>
     </message>
     <message>
-        <location filename="../../windows/handwritingwindow.cpp" line="621"/>
+        <location filename="../../windows/handwritingwindow.cpp" line="634"/>
         <source>An unspecified error occurred.</source>
         <translation>意外错误。</translation>
     </message>
@@ -582,7 +606,7 @@
 <context>
     <name>HandwritingWrapper</name>
     <message>
-        <location filename="../../logic/handwriting/handwritingwrapper.cpp" line="27"/>
+        <location filename="../../logic/handwriting/handwritingwrapper.cpp" line="30"/>
         <source>Preparing handwriting models...</source>
         <translation>正在准备手写模型…</translation>
     </message>
@@ -590,19 +614,19 @@
 <context>
     <name>HistoryWindow</name>
     <message>
-        <location filename="../../windows/historywindow.cpp" line="68"/>
-        <location filename="../../windows/historywindow.cpp" line="79"/>
+        <location filename="../../windows/historywindow.cpp" line="72"/>
+        <location filename="../../windows/historywindow.cpp" line="83"/>
         <source>Search History</source>
         <translation>搜索历史</translation>
     </message>
     <message>
-        <location filename="../../windows/historywindow.cpp" line="69"/>
-        <location filename="../../windows/historywindow.cpp" line="80"/>
+        <location filename="../../windows/historywindow.cpp" line="73"/>
+        <location filename="../../windows/historywindow.cpp" line="84"/>
         <source>Viewed Entries</source>
         <translation>查看历史</translation>
     </message>
     <message>
-        <location filename="../../windows/historywindow.cpp" line="77"/>
+        <location filename="../../windows/historywindow.cpp" line="81"/>
         <source>History</source>
         <translation>历史</translation>
     </message>
@@ -610,7 +634,7 @@
 <context>
     <name>LoadingWidget</name>
     <message>
-        <location filename="../../components/examplecard/loadingwidget.cpp" line="66"/>
+        <location filename="../../components/examplecard/loadingwidget.cpp" line="76"/>
         <source>Searching for examples...</source>
         <translation>搜索例子…</translation>
     </message>
@@ -619,42 +643,42 @@
     <name>MAC_APPLICATION_MENU</name>
     <message>
         <source>Services</source>
-        <translation>服务</translation>
+        <translation type="vanished">服务</translation>
     </message>
     <message>
         <source>Hide %1</source>
-        <translation>隐藏 %1</translation>
+        <translation type="vanished">隐藏 %1</translation>
     </message>
     <message>
         <source>Hide Others</source>
-        <translation>隐藏其他</translation>
+        <translation type="vanished">隐藏其他</translation>
     </message>
     <message>
         <source>Show All</source>
-        <translation>全部显示</translation>
+        <translation type="vanished">全部显示</translation>
     </message>
     <message>
         <source>Preferences...</source>
-        <translation>偏好设置…</translation>
+        <translation type="vanished">偏好设置…</translation>
     </message>
     <message>
         <source>Quit %1</source>
-        <translation>结束 %1</translation>
+        <translation type="vanished">结束 %1</translation>
     </message>
     <message>
         <source>About %1</source>
-        <translation>关于 %1</translation>
+        <translation type="vanished">关于 %1</translation>
     </message>
 </context>
 <context>
     <name>MagnifyScrollAreaWidget</name>
     <message>
-        <location filename="../../components/magnifywindow/magnifyscrollareawidget.cpp" line="151"/>
+        <location filename="../../components/magnifywindow/magnifyscrollareawidget.cpp" line="164"/>
         <source>Traditional</source>
         <translation>繁体字</translation>
     </message>
     <message>
-        <location filename="../../components/magnifywindow/magnifyscrollareawidget.cpp" line="152"/>
+        <location filename="../../components/magnifywindow/magnifyscrollareawidget.cpp" line="165"/>
         <source>Simplified</source>
         <translation>简体字</translation>
     </message>
@@ -662,289 +686,268 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="1796"/>
+        <location filename="../../windows/mainwindow.cpp" line="1693"/>
         <source>Database migration finished!</source>
         <translation>数据库迁移成功！</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="1797"/>
+        <location filename="../../windows/mainwindow.cpp" line="1694"/>
         <source>Database migration failed!</source>
         <translation>数据库迁移失败！</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="332"/>
-        <location filename="../../windows/mainwindow.cpp" line="941"/>
+        <location filename="../../windows/mainwindow.cpp" line="321"/>
+        <location filename="../../windows/mainwindow.cpp" line="950"/>
         <source>&amp;File</source>
         <translation>文件</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="333"/>
-        <location filename="../../windows/mainwindow.cpp" line="942"/>
+        <location filename="../../windows/mainwindow.cpp" line="322"/>
+        <location filename="../../windows/mainwindow.cpp" line="951"/>
         <source>&amp;Edit</source>
         <translation>编辑</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="336"/>
-        <location filename="../../windows/mainwindow.cpp" line="945"/>
+        <location filename="../../windows/mainwindow.cpp" line="325"/>
+        <location filename="../../windows/mainwindow.cpp" line="954"/>
         <source>&amp;Window</source>
         <translation>窗口</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="337"/>
-        <location filename="../../windows/mainwindow.cpp" line="946"/>
+        <location filename="../../windows/mainwindow.cpp" line="326"/>
+        <location filename="../../windows/mainwindow.cpp" line="955"/>
         <source>&amp;Help</source>
         <translation>帮助</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="339"/>
+        <location filename="../../windows/mainwindow.cpp" line="328"/>
         <source>&amp;About</source>
         <translation>关于粤语词典</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="340"/>
+        <location filename="../../windows/mainwindow.cpp" line="329"/>
         <source>Show the application&apos;s About box</source>
         <translation>打开“关于粤语词典”的窗口</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="343"/>
+        <location filename="../../windows/mainwindow.cpp" line="332"/>
         <source>Preferences</source>
         <translation>偏好设置…</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="345"/>
+        <location filename="../../windows/mainwindow.cpp" line="334"/>
         <source>Settings</source>
         <translation>偏好设置…</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="347"/>
-        <location filename="../../windows/mainwindow.cpp" line="960"/>
+        <location filename="../../windows/mainwindow.cpp" line="336"/>
+        <location filename="../../windows/mainwindow.cpp" line="969"/>
         <source>Change settings</source>
         <translation>更改设置</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="349"/>
+        <location filename="../../windows/mainwindow.cpp" line="338"/>
         <source>Close Window</source>
         <translation>关闭窗口</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="351"/>
+        <location filename="../../windows/mainwindow.cpp" line="340"/>
         <source>Undo</source>
         <translation>撤销</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="352"/>
+        <location filename="../../windows/mainwindow.cpp" line="341"/>
         <source>Redo</source>
         <translation>重做</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="353"/>
+        <location filename="../../windows/mainwindow.cpp" line="342"/>
         <source>Cut</source>
         <translation>剪切</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="354"/>
+        <location filename="../../windows/mainwindow.cpp" line="343"/>
         <source>Copy</source>
         <translation>拷贝</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="355"/>
+        <location filename="../../windows/mainwindow.cpp" line="344"/>
         <source>Paste</source>
         <translation>粘贴</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="357"/>
+        <location filename="../../windows/mainwindow.cpp" line="346"/>
         <source>Start a New Search</source>
         <translation>重新搜索</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="358"/>
+        <location filename="../../windows/mainwindow.cpp" line="347"/>
         <source>Select Search Bar Contents</source>
         <translation>全选搜索栏内文字</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="362"/>
+        <location filename="../../windows/mainwindow.cpp" line="351"/>
         <source>Jump to First Item in Search Results</source>
         <translation>跳转到第一个搜索结果</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="363"/>
+        <location filename="../../windows/mainwindow.cpp" line="352"/>
+        <source>Detect search language</source>
+        <translation>自动检测搜索语言</translation>
+    </message>
+    <message>
+        <location filename="../../windows/mainwindow.cpp" line="353"/>
         <source>Search Simplified Chinese</source>
         <translation>搜索简体中文</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="364"/>
+        <location filename="../../windows/mainwindow.cpp" line="354"/>
         <source>Search Traditional Chinese</source>
         <translation>搜索繁体中文</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="335"/>
-        <location filename="../../windows/mainwindow.cpp" line="944"/>
+        <location filename="../../windows/mainwindow.cpp" line="324"/>
+        <location filename="../../windows/mainwindow.cpp" line="953"/>
         <source>E&amp;ntry</source>
         <translation>词条</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="374"/>
+        <location filename="../../windows/mainwindow.cpp" line="366"/>
         <source>View Large Version of Current Entry...</source>
         <translation>放大这条词条…</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="376"/>
+        <location filename="../../windows/mainwindow.cpp" line="368"/>
         <source>View All Examples for Current Entry...</source>
         <translation>查看这条词条的所有例子…</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="411"/>
+        <location filename="../../windows/mainwindow.cpp" line="385"/>
         <source>Check for Dictionary Updates...</source>
         <translation>检查词典更新…</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="1684"/>
+        <location filename="../../windows/mainwindow.cpp" line="1587"/>
         <source>Checking for updates to dictionaries...</source>
         <translation>正在检查词典更新…</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="1752"/>
+        <location filename="../../windows/mainwindow.cpp" line="1652"/>
         <source>Migrating database to new version...
 This might take a few minutes.
 Hang tight!</source>
         <translation>数据库迁移已启动，请稍等几分钟</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="365"/>
+        <location filename="../../windows/mainwindow.cpp" line="355"/>
         <source>Search Jyutping</source>
         <translation>搜索粤语拼音</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="366"/>
+        <location filename="../../windows/mainwindow.cpp" line="356"/>
+        <source>Search Fuzzy Jyutping</source>
+        <translation>搜索模糊粤语拼音</translation>
+    </message>
+    <message>
+        <location filename="../../windows/mainwindow.cpp" line="357"/>
         <source>Search Pinyin</source>
         <translation>搜索汉语拼音</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="367"/>
+        <location filename="../../windows/mainwindow.cpp" line="358"/>
+        <source>Search Fuzzy Pinyin</source>
+        <translation>搜索模糊汉语拼音</translation>
+    </message>
+    <message>
+        <location filename="../../windows/mainwindow.cpp" line="359"/>
         <source>Search English</source>
         <translation>搜索英文</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="369"/>
+        <location filename="../../windows/mainwindow.cpp" line="361"/>
         <source>Save or Unsave Current Entry</source>
         <translation>保存这条词条</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="370"/>
+        <location filename="../../windows/mainwindow.cpp" line="362"/>
         <source>Share Current Entry...</source>
         <translation>分享这条词条…</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="372"/>
+        <location filename="../../windows/mainwindow.cpp" line="364"/>
         <source>Open Current Entry in New Window...</source>
         <translation>在新窗口中显示这条词条…</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="378"/>
+        <location filename="../../windows/mainwindow.cpp" line="370"/>
         <source>Find Entries That Begin With Current Entry</source>
         <translation>在词典里查找以该选择词开头的词条</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="380"/>
+        <location filename="../../windows/mainwindow.cpp" line="372"/>
         <source>Find Entries That Contain Current Entry</source>
         <translation>在词典里查找包含该选择词的词条</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="382"/>
+        <location filename="../../windows/mainwindow.cpp" line="374"/>
         <source>Find Entries That End With Current Entry</source>
         <translation>在词典里查找以该选择词结尾的词条</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="402"/>
+        <location filename="../../windows/mainwindow.cpp" line="376"/>
         <source>View Search History</source>
         <translation>打开历史记录</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="403"/>
+        <location filename="../../windows/mainwindow.cpp" line="377"/>
         <source>Open List of Saved Words</source>
         <translation>显示所有已保存的词语</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="404"/>
+        <location filename="../../windows/mainwindow.cpp" line="378"/>
         <source>Minimize</source>
         <translation>最小化</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="405"/>
+        <location filename="../../windows/mainwindow.cpp" line="379"/>
         <source>Zoom</source>
         <translation>缩放</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="406"/>
+        <location filename="../../windows/mainwindow.cpp" line="380"/>
         <source>Bring All to Front</source>
         <translation>前置全部窗口</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="408"/>
+        <location filename="../../windows/mainwindow.cpp" line="382"/>
         <source>%1 Help</source>
         <translation>%1 帮助</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="410"/>
+        <location filename="../../windows/mainwindow.cpp" line="384"/>
         <source>Check for App Updates...</source>
         <translation>检查应用程式更新…</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="334"/>
-        <location filename="../../windows/mainwindow.cpp" line="943"/>
+        <location filename="../../windows/mainwindow.cpp" line="323"/>
+        <location filename="../../windows/mainwindow.cpp" line="952"/>
         <source>&amp;Search</source>
         <translation>搜索</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="1595"/>
+        <location filename="../../windows/mainwindow.cpp" line="1498"/>
         <source>Checking for update...</source>
         <translation>正在检查更新…</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="359"/>
+        <location filename="../../windows/mainwindow.cpp" line="348"/>
         <source>Start Dictation</source>
         <translation>打开听写</translation>
     </message>
     <message>
-        <location filename="../../windows/mainwindow.cpp" line="360"/>
+        <location filename="../../windows/mainwindow.cpp" line="349"/>
         <source>Start Handwriting</source>
         <translation>打开手写</translation>
-    </message>
-    <message>
-        <location filename="../../windows/mainwindow.cpp" line="386"/>
-        <location filename="../../windows/mainwindow.cpp" line="1384"/>
-        <source>Disable Automatic Search Language Switching</source>
-        <translation>停用自动检测搜索语言</translation>
-    </message>
-    <message>
-        <location filename="../../windows/mainwindow.cpp" line="389"/>
-        <location filename="../../windows/mainwindow.cpp" line="1374"/>
-        <source>Enable Automatic Search Language Switching</source>
-        <translation>启用自动检测搜索语言</translation>
-    </message>
-    <message>
-        <location filename="../../windows/mainwindow.cpp" line="392"/>
-        <location filename="../../windows/mainwindow.cpp" line="1396"/>
-        <source>Disable Fuzzy Jyutping</source>
-        <translation>停用模糊粤拼</translation>
-    </message>
-    <message>
-        <location filename="../../windows/mainwindow.cpp" line="394"/>
-        <location filename="../../windows/mainwindow.cpp" line="1393"/>
-        <source>Enable Fuzzy Jyutping</source>
-        <translation>启用模糊粤拼</translation>
-    </message>
-    <message>
-        <location filename="../../windows/mainwindow.cpp" line="397"/>
-        <location filename="../../windows/mainwindow.cpp" line="1408"/>
-        <source>Disable Fuzzy Pinyin</source>
-        <translation>停用模糊汉语拼音</translation>
-    </message>
-    <message>
-        <location filename="../../windows/mainwindow.cpp" line="399"/>
-        <location filename="../../windows/mainwindow.cpp" line="1405"/>
-        <source>Enable Fuzzy Pinyin</source>
-        <translation>启用模糊汉语拼音</translation>
     </message>
 </context>
 <context>
@@ -992,15 +995,15 @@ Hang tight!</source>
     <name>QMessageBox</name>
     <message>
         <source>Help</source>
-        <translation>帮助</translation>
+        <translation type="vanished">帮助</translation>
     </message>
     <message>
         <source>OK</source>
-        <translation>确定</translation>
+        <translation type="vanished">确定</translation>
     </message>
     <message>
         <source>About Qt</source>
-        <translation>关于Qt</translation>
+        <translation type="vanished">关于Qt</translation>
     </message>
     <message>
         <source>&lt;p&gt;This program uses Qt version %1.&lt;/p&gt;</source>
@@ -1008,47 +1011,47 @@ Hang tight!</source>
     </message>
     <message>
         <source>Show Details...</source>
-        <translation>显示详细信息…</translation>
+        <translation type="vanished">显示详细信息…</translation>
     </message>
     <message>
         <source>Hide Details...</source>
-        <translation>隐藏详细信息…</translation>
+        <translation type="vanished">隐藏详细信息…</translation>
     </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
     <message>
         <source>Cancel</source>
-        <translation>取消</translation>
+        <translation type="vanished">取消</translation>
     </message>
     <message>
         <source>&amp;Yes</source>
-        <translation>是</translation>
+        <translation type="vanished">是</translation>
     </message>
     <message>
         <source>OK</source>
-        <translation>确定</translation>
+        <translation type="vanished">确定</translation>
     </message>
 </context>
 <context>
     <name>RelatedButtonContentWidget</name>
     <message>
-        <location filename="../../components/related/relatedbuttoncontentwidget.cpp" line="79"/>
+        <location filename="../../components/related/relatedbuttoncontentwidget.cpp" line="83"/>
         <source>Find entries that begin with this entry</source>
         <translation>在词典里查找以该选择词开头的词条</translation>
     </message>
     <message>
-        <location filename="../../components/related/relatedbuttoncontentwidget.cpp" line="83"/>
+        <location filename="../../components/related/relatedbuttoncontentwidget.cpp" line="87"/>
         <source>Find entries that contain this entry</source>
         <translation>在词典里查找包含该选择词的词条</translation>
     </message>
     <message>
-        <location filename="../../components/related/relatedbuttoncontentwidget.cpp" line="87"/>
+        <location filename="../../components/related/relatedbuttoncontentwidget.cpp" line="91"/>
         <source>Find entries that end with this entry</source>
         <translation>在词典里查找以该选择词结尾的词条</translation>
     </message>
     <message>
-        <location filename="../../components/related/relatedbuttoncontentwidget.cpp" line="91"/>
+        <location filename="../../components/related/relatedbuttoncontentwidget.cpp" line="95"/>
         <source>Search →</source>
         <translation>查词典 →</translation>
     </message>
@@ -1056,12 +1059,12 @@ Hang tight!</source>
 <context>
     <name>ResetSettingsDialog</name>
     <message>
-        <location filename="../../dialogs/resetsettingsdialog.cpp" line="14"/>
+        <location filename="../../dialogs/resetsettingsdialog.cpp" line="12"/>
         <source>Are you sure you want to reset all settings?</source>
         <translation>您确定要重置全部设置吗？</translation>
     </message>
     <message>
-        <location filename="../../dialogs/resetsettingsdialog.cpp" line="15"/>
+        <location filename="../../dialogs/resetsettingsdialog.cpp" line="13"/>
         <source>There is no way to restore them!</source>
         <translation>重置之后，无法恢复您的设置！</translation>
     </message>
@@ -1069,12 +1072,12 @@ Hang tight!</source>
 <context>
     <name>RestoreDatabaseDialog</name>
     <message>
-        <location filename="../../dialogs/restoredatabasedialog.cpp" line="14"/>
+        <location filename="../../dialogs/restoredatabasedialog.cpp" line="17"/>
         <source>Database restore complete!</source>
         <translation>数据库恢复完成！</translation>
     </message>
     <message>
-        <location filename="../../dialogs/restoredatabasedialog.cpp" line="16"/>
+        <location filename="../../dialogs/restoredatabasedialog.cpp" line="19"/>
         <source>OK</source>
         <translation>确定</translation>
     </message>
@@ -1082,45 +1085,45 @@ Hang tight!</source>
 <context>
     <name>ResultListModel</name>
     <message>
-        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="80"/>
-        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="81"/>
+        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="93"/>
+        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="94"/>
         <source>Welcome!</source>
         <translation>欢迎使用粤语词典！</translation>
     </message>
     <message>
-        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="87"/>
+        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="100"/>
         <source>Start typing to search for words</source>
         <translation>开始输入并搜索</translation>
     </message>
     <message>
-        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="98"/>
-        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="99"/>
+        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="112"/>
+        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="113"/>
         <source>No results...</source>
         <translation>找不到结果</translation>
     </message>
     <message>
-        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="103"/>
+        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="119"/>
         <source>Simplified Chinese, Traditional Chinese, Jyutping, Pinyin, and English are options beneath the search bar.</source>
         <translation>您在搜索栏下能选择使用哪种语言进行搜索。可选的语言包括简体中文，繁体中文，粤语拼音（粤拼），汉语拼音，和英文。</translation>
     </message>
     <message>
-        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="109"/>
+        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="125"/>
         <source>Try switching between languages!</source>
         <translation>试用搜索栏下的按钮选择搜索语言！</translation>
     </message>
     <message>
-        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="114"/>
-        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="115"/>
+        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="131"/>
+        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="132"/>
         <source>Nothing saved...</source>
         <translation>您还没保存词语啊！</translation>
     </message>
     <message>
-        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="120"/>
+        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="139"/>
         <source>Clicking the &quot;save&quot; button when viewing a word or phrase adds it to this list. Try adding a word that sounds cool!</source>
         <translation>按“保存“按钮即可保存词语。最好加一个有趣的吧！</translation>
     </message>
     <message>
-        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="126"/>
+        <location filename="../../components/entrysearchresult/resultlistmodel.cpp" line="145"/>
         <source>Save a word to get started!</source>
         <translation>—</translation>
     </message>
@@ -1128,52 +1131,52 @@ Hang tight!</source>
 <context>
     <name>SQLDatabaseUtils</name>
     <message>
-        <location filename="../../logic/database/sqldatabaseutils.cpp" line="625"/>
+        <location filename="../../logic/database/sqldatabaseutils.cpp" line="688"/>
         <source>Failed to delete source from database...</source>
         <translation>移除词典失败</translation>
     </message>
     <message>
-        <location filename="../../logic/database/sqldatabaseutils.cpp" line="644"/>
+        <location filename="../../logic/database/sqldatabaseutils.cpp" line="707"/>
         <source>Failed to remove definitions...</source>
         <translation>未能移除解释…</translation>
     </message>
     <message>
-        <location filename="../../logic/database/sqldatabaseutils.cpp" line="650"/>
+        <location filename="../../logic/database/sqldatabaseutils.cpp" line="713"/>
         <source>Failed to remove examples...</source>
         <translation>未能移除例子…</translation>
     </message>
     <message>
-        <location filename="../../logic/database/sqldatabaseutils.cpp" line="1044"/>
+        <location filename="../../logic/database/sqldatabaseutils.cpp" line="1107"/>
         <source>Database versions do not match. Only dictionaries with the same versions can be added.</source>
         <translation>数据库版本不匹配！只能可添加一样版本的词典。</translation>
     </message>
     <message>
-        <location filename="../../logic/database/sqldatabaseutils.cpp" line="1047"/>
+        <location filename="../../logic/database/sqldatabaseutils.cpp" line="1110"/>
         <source>Current version is %1, file version is %2.</source>
         <translation>当前版本：%1，文件版本：%2。</translation>
     </message>
     <message>
-        <location filename="../../logic/database/sqldatabaseutils.cpp" line="1080"/>
+        <location filename="../../logic/database/sqldatabaseutils.cpp" line="1143"/>
         <source>Could not add new dictionaries. We couldn&apos;t remove a dictionary that you already had installed with the same name.</source>
         <translation>添加词典失败。无法移除一部同名的词典。</translation>
     </message>
     <message>
-        <location filename="../../logic/database/sqldatabaseutils.cpp" line="1084"/>
+        <location filename="../../logic/database/sqldatabaseutils.cpp" line="1147"/>
         <source>Try manually deleting the dictionaries yourself before adding the new dictionary.</source>
         <translation>在添加新词典之前，请试试手动移除同名的词典。</translation>
     </message>
     <message>
-        <location filename="../../logic/database/sqldatabaseutils.cpp" line="1149"/>
+        <location filename="../../logic/database/sqldatabaseutils.cpp" line="1212"/>
         <source>Unable to add definitions...</source>
         <translation>未能添加解释…</translation>
     </message>
     <message>
-        <location filename="../../logic/database/sqldatabaseutils.cpp" line="1153"/>
+        <location filename="../../logic/database/sqldatabaseutils.cpp" line="1216"/>
         <source>Unable to add examples...</source>
         <translation>未能添加例子…</translation>
     </message>
     <message>
-        <location filename="../../logic/database/sqldatabaseutils.cpp" line="1137"/>
+        <location filename="../../logic/database/sqldatabaseutils.cpp" line="1200"/>
         <source>Could not insert source. Could it be a duplicate of a dictionary you already installed?</source>
         <translation>添加词典失败。您已经添加过这个词典吗？</translation>
     </message>
@@ -1181,7 +1184,7 @@ Hang tight!</source>
 <context>
     <name>SearchHistoryListDelegate</name>
     <message>
-        <location filename="../../components/historyview/searchhistorylistdelegate.cpp" line="114"/>
+        <location filename="../../components/historyview/searchhistorylistdelegate.cpp" line="118"/>
         <source>After searching for a word, you will find it in this list. Selecting a word will allow you to do the same search again.</source>
         <translation>您查词典之后就会在这里找到您的搜素历史。如果您想再次搜素，您可以选择表中的任何一个词语。</translation>
     </message>
@@ -1189,7 +1192,7 @@ Hang tight!</source>
 <context>
     <name>SearchHistoryListModel</name>
     <message>
-        <location filename="../../components/historyview/searchhistorylistmodel.cpp" line="42"/>
+        <location filename="../../components/historyview/searchhistorylistmodel.cpp" line="45"/>
         <source>No search history...</source>
         <translation>无搜素历史…</translation>
     </message>
@@ -1197,7 +1200,7 @@ Hang tight!</source>
 <context>
     <name>SearchHistoryTab</name>
     <message>
-        <location filename="../../components/historyview/searchhistorytab.cpp" line="82"/>
+        <location filename="../../components/historyview/searchhistorytab.cpp" line="87"/>
         <source>Clear All Search History</source>
         <translation>清除搜索历史</translation>
     </message>
@@ -1205,7 +1208,7 @@ Hang tight!</source>
 <context>
     <name>SearchLineEdit</name>
     <message>
-        <location filename="../../components/mainwindow/searchlineedit.cpp" line="154"/>
+        <location filename="../../components/mainwindow/searchlineedit.cpp" line="208"/>
         <source>Search</source>
         <translation>搜索</translation>
     </message>
@@ -1213,210 +1216,154 @@ Hang tight!</source>
 <context>
     <name>SearchOptionsRadioGroupBox</name>
     <message>
-        <location filename="../../components/mainwindow/searchoptionsradiogroupbox.cpp" line="184"/>
+        <location filename="../../components/mainwindow/searchoptionsradiogroupbox.cpp" line="312"/>
         <source>Searching:</source>
         <translation>搜索语言：</translation>
     </message>
     <message>
-        <location filename="../../components/mainwindow/searchoptionsradiogroupbox.cpp" line="185"/>
-        <source>Simplified Chinese</source>
-        <translation>简体中文</translation>
-    </message>
-    <message>
-        <location filename="../../components/mainwindow/searchoptionsradiogroupbox.cpp" line="186"/>
-        <source>Traditional Chinese</source>
-        <translation>繁体中文</translation>
-    </message>
-    <message>
-        <location filename="../../components/mainwindow/searchoptionsradiogroupbox.cpp" line="187"/>
-        <source>Jyutping</source>
-        <translation>粤语拼音</translation>
-    </message>
-    <message>
-        <location filename="../../components/mainwindow/searchoptionsradiogroupbox.cpp" line="188"/>
-        <source>Pinyin</source>
-        <translation>汉语拼音</translation>
-    </message>
-    <message>
-        <location filename="../../components/mainwindow/searchoptionsradiogroupbox.cpp" line="189"/>
-        <source>English</source>
-        <translation>英文</translation>
-    </message>
-    <message>
-        <location filename="../../components/mainwindow/searchoptionsradiogroupbox.cpp" line="191"/>
+        <location filename="../../components/mainwindow/searchoptionsradiogroupbox.cpp" line="317"/>
         <source>Search Simplified Chinese</source>
         <translation>搜索简体中文</translation>
     </message>
     <message>
-        <location filename="../../components/mainwindow/searchoptionsradiogroupbox.cpp" line="192"/>
+        <location filename="../../components/mainwindow/searchoptionsradiogroupbox.cpp" line="316"/>
         <source>Search Traditional Chinese</source>
         <translation>搜索繁体中文</translation>
     </message>
     <message>
-        <location filename="../../components/mainwindow/searchoptionsradiogroupbox.cpp" line="193"/>
+        <location filename="../../components/mainwindow/searchoptionsradiogroupbox.cpp" line="315"/>
+        <source>Search and detect language automatically</source>
+        <translation>自动检测搜索语言</translation>
+    </message>
+    <message>
+        <location filename="../../components/mainwindow/searchoptionsradiogroupbox.cpp" line="318"/>
         <source>Search Jyutping</source>
         <translation>搜索粤语拼音</translation>
     </message>
     <message>
-        <location filename="../../components/mainwindow/searchoptionsradiogroupbox.cpp" line="194"/>
+        <location filename="../../components/mainwindow/searchoptionsradiogroupbox.cpp" line="319"/>
+        <source>Search Fuzzy Jyutping</source>
+        <translation>搜索模糊粤语拼音</translation>
+    </message>
+    <message>
+        <location filename="../../components/mainwindow/searchoptionsradiogroupbox.cpp" line="320"/>
         <source>Search Pinyin</source>
         <translation>搜索汉语拼音</translation>
     </message>
     <message>
-        <location filename="../../components/mainwindow/searchoptionsradiogroupbox.cpp" line="195"/>
+        <location filename="../../components/mainwindow/searchoptionsradiogroupbox.cpp" line="321"/>
+        <source>Search Fuzzy Pinyin</source>
+        <translation>搜索模糊汉语拼音</translation>
+    </message>
+    <message>
+        <location filename="../../components/mainwindow/searchoptionsradiogroupbox.cpp" line="322"/>
         <source>Search English</source>
         <translation>搜索英文</translation>
     </message>
-</context>
-<context>
-    <name>SearchTab</name>
     <message>
-        <location filename="../../components/settings/searchtab.cpp" line="144"/>
-        <source>Auto-detect search language:</source>
-        <translation>自动检测搜索语言：</translation>
-    </message>
-    <message>
-        <location filename="../../components/settings/searchtab.cpp" line="146"/>
-        <source>Jyutping:</source>
-        <translation>粤拼：</translation>
-    </message>
-    <message>
-        <location filename="../../components/settings/searchtab.cpp" line="148"/>
-        <source>Fuzzy Jyutping matching:</source>
-        <translation>模糊粤拼：</translation>
-    </message>
-    <message>
-        <location filename="../../components/settings/searchtab.cpp" line="151"/>
-        <source>Risky fuzzy Jyutping matches:</source>
-        <translation>有风险的模糊粤拼代替：</translation>
-    </message>
-    <message>
-        <location filename="../../components/settings/searchtab.cpp" line="153"/>
-        <source>	Risky fuzzy Jyutping matches:</source>
-        <translation>	有风险的模糊粤拼代替：</translation>
-    </message>
-    <message>
-        <location filename="../../components/settings/searchtab.cpp" line="156"/>
-        <source>Hanyu Pinyin:</source>
-        <translation>汉语拼音：</translation>
-    </message>
-    <message>
-        <location filename="../../components/settings/searchtab.cpp" line="158"/>
-        <source>Fuzzy Pinyin matching:</source>
-        <translation>模糊汉语拼音：</translation>
-    </message>
-</context>
-<context>
-    <name>ExampleSplitter</name>
-    <message>
-        <location filename="../../components/examplewindow/examplesplitter.cpp" line="111"/>
-        <source>Examples for %1 (%2 result)</source>
-        <translation>用“%1“举例子：（%2 条结果）</translation>
-    </message>
-    <message>
-        <location filename="../../components/examplewindow/examplesplitter.cpp" line="115"/>
-        <source>Examples for %1 (%2 results)</source>
-        <translation>用“%1“举例子：（%2 条结果）</translation>
+        <location filename="../../components/mainwindow/searchoptionsradiogroupbox.cpp" line="552"/>
+        <source>Detected language: </source>
+        <translation>检测到搜索语言：</translation>
     </message>
 </context>
 <context>
     <name>SettingsTab</name>
     <message>
-        <location filename="../../components/settings/settingstab.cpp" line="211"/>
+        <location filename="../../components/settings/settingstab.cpp" line="218"/>
         <source>In search results and examples:</source>
         <translation>搜索结果和例句：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/settingstab.cpp" line="217"/>
+        <location filename="../../components/settings/settingstab.cpp" line="224"/>
         <source>	Show pronunciation for:</source>
         <translation>词条拼音：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/settingstab.cpp" line="215"/>
+        <location filename="../../components/settings/settingstab.cpp" line="222"/>
         <source>Show pronunciation for:</source>
         <translation>词条拼音：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/settingstab.cpp" line="219"/>
+        <location filename="../../components/settings/settingstab.cpp" line="226"/>
         <source>only Cantonese</source>
         <translation>仅显示粤语拼音</translation>
     </message>
     <message>
-        <location filename="../../components/settings/settingstab.cpp" line="220"/>
+        <location filename="../../components/settings/settingstab.cpp" line="227"/>
         <source>only Mandarin</source>
         <translation>仅显示普通话拼音</translation>
     </message>
     <message>
-        <location filename="../../components/settings/settingstab.cpp" line="222"/>
+        <location filename="../../components/settings/settingstab.cpp" line="229"/>
         <source>both languages, prefer Cantonese</source>
         <translation>优先显示粤语拼音</translation>
     </message>
     <message>
-        <location filename="../../components/settings/settingstab.cpp" line="224"/>
+        <location filename="../../components/settings/settingstab.cpp" line="231"/>
         <source>both languages, prefer Mandarin</source>
         <translation>优先显示普通话拼音</translation>
     </message>
     <message>
-        <location filename="../../components/settings/settingstab.cpp" line="227"/>
-        <location filename="../../components/settings/settingstab.cpp" line="247"/>
+        <location filename="../../components/settings/settingstab.cpp" line="234"/>
+        <location filename="../../components/settings/settingstab.cpp" line="254"/>
         <source>Show Cantonese:</source>
         <translation>粤语显示下列拼音：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/settingstab.cpp" line="228"/>
-        <location filename="../../components/settings/settingstab.cpp" line="248"/>
+        <location filename="../../components/settings/settingstab.cpp" line="235"/>
+        <location filename="../../components/settings/settingstab.cpp" line="255"/>
         <source>Jyutping</source>
         <translation>粤语拼音</translation>
     </message>
     <message>
-        <location filename="../../components/settings/settingstab.cpp" line="229"/>
-        <location filename="../../components/settings/settingstab.cpp" line="249"/>
+        <location filename="../../components/settings/settingstab.cpp" line="236"/>
+        <location filename="../../components/settings/settingstab.cpp" line="256"/>
         <source>Yale</source>
         <translation>耶鲁拼音</translation>
     </message>
     <message>
-        <location filename="../../components/settings/settingstab.cpp" line="230"/>
-        <location filename="../../components/settings/settingstab.cpp" line="250"/>
+        <location filename="../../components/settings/settingstab.cpp" line="237"/>
+        <location filename="../../components/settings/settingstab.cpp" line="257"/>
         <source>Cantonese IPA</source>
         <translation>国际音标</translation>
     </message>
     <message>
-        <location filename="../../components/settings/settingstab.cpp" line="236"/>
+        <location filename="../../components/settings/settingstab.cpp" line="243"/>
         <source>	Show Mandarin:</source>
         <translation>	普通话显示下列拼音：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/settingstab.cpp" line="234"/>
-        <location filename="../../components/settings/settingstab.cpp" line="252"/>
+        <location filename="../../components/settings/settingstab.cpp" line="241"/>
+        <location filename="../../components/settings/settingstab.cpp" line="259"/>
         <source>Show Mandarin:</source>
         <translation>普通话显示下列拼音：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/settingstab.cpp" line="238"/>
-        <location filename="../../components/settings/settingstab.cpp" line="253"/>
+        <location filename="../../components/settings/settingstab.cpp" line="245"/>
+        <location filename="../../components/settings/settingstab.cpp" line="260"/>
         <source>Pinyin</source>
         <translation>汉语拼音</translation>
     </message>
     <message>
-        <location filename="../../components/settings/settingstab.cpp" line="239"/>
-        <location filename="../../components/settings/settingstab.cpp" line="254"/>
+        <location filename="../../components/settings/settingstab.cpp" line="246"/>
+        <location filename="../../components/settings/settingstab.cpp" line="261"/>
         <source>Pinyin with digits</source>
         <translation>汉语拼音（数字）</translation>
     </message>
     <message>
-        <location filename="../../components/settings/settingstab.cpp" line="240"/>
-        <location filename="../../components/settings/settingstab.cpp" line="255"/>
+        <location filename="../../components/settings/settingstab.cpp" line="247"/>
+        <location filename="../../components/settings/settingstab.cpp" line="262"/>
         <source>Zhuyin</source>
         <translation>注音</translation>
     </message>
     <message>
-        <location filename="../../components/settings/settingstab.cpp" line="241"/>
-        <location filename="../../components/settings/settingstab.cpp" line="256"/>
+        <location filename="../../components/settings/settingstab.cpp" line="248"/>
+        <location filename="../../components/settings/settingstab.cpp" line="263"/>
         <source>Mandarin IPA</source>
         <translation>国际音标</translation>
     </message>
     <message>
-        <location filename="../../components/settings/settingstab.cpp" line="244"/>
+        <location filename="../../components/settings/settingstab.cpp" line="251"/>
         <source>In the header at the top of an entry:</source>
         <translation>词条标题：</translation>
     </message>
@@ -1424,65 +1371,60 @@ Hang tight!</source>
 <context>
     <name>SettingsWindow</name>
     <message>
-        <location filename="../../windows/settingswindow.cpp" line="167"/>
+        <location filename="../../windows/settingswindow.cpp" line="173"/>
         <source>General</source>
         <translation>通用</translation>
     </message>
     <message>
-        <location filename="../../windows/settingswindow.cpp" line="169"/>
+        <location filename="../../windows/settingswindow.cpp" line="174"/>
         <source>Text</source>
         <translation>文字</translation>
     </message>
     <message>
-        <location filename="../../windows/settingswindow.cpp" line="170"/>
+        <location filename="../../windows/settingswindow.cpp" line="175"/>
         <source>Dictionaries</source>
         <translation>词典</translation>
     </message>
     <message>
-        <location filename="../../windows/settingswindow.cpp" line="171"/>
+        <location filename="../../windows/settingswindow.cpp" line="176"/>
         <source>Advanced</source>
         <translation>高级设置</translation>
     </message>
     <message>
-        <location filename="../../windows/settingswindow.cpp" line="172"/>
+        <location filename="../../windows/settingswindow.cpp" line="177"/>
         <source>Contact</source>
         <translation>联系我们</translation>
     </message>
     <message>
-        <location filename="../../windows/settingswindow.cpp" line="175"/>
+        <location filename="../../windows/settingswindow.cpp" line="180"/>
         <source>Preferences</source>
         <translation>设置</translation>
     </message>
     <message>
-        <location filename="../../windows/settingswindow.cpp" line="177"/>
+        <location filename="../../windows/settingswindow.cpp" line="182"/>
         <source>Settings</source>
         <translation>设置</translation>
-    </message>
-    <message>
-        <location filename="../../windows/settingswindow.cpp" line="168"/>
-        <source>Search</source>
-        <translation>搜索</translation>
     </message>
 </context>
 <context>
     <name>SourceUpdateModel</name>
     <message>
-        <location filename="../../components/sourceupdatelist/sourceupdatemodel.cpp" line="145"/>
+        <location filename="../../components/sourceupdatelist/sourceupdatemodel.cpp" line="147"/>
         <source>Name</source>
         <translation>词典</translation>
     </message>
     <message>
-        <location filename="../../components/sourceupdatelist/sourceupdatemodel.cpp" line="147"/>
+        <location filename="../../components/sourceupdatelist/sourceupdatemodel.cpp" line="149"/>
         <source>Installed</source>
         <translation>已安裝版本</translation>
     </message>
     <message>
-        <location filename="../../components/sourceupdatelist/sourceupdatemodel.cpp" line="149"/>
+        <location filename="../../components/sourceupdatelist/sourceupdatemodel.cpp" line="151"/>
         <source>Available</source>
         <translation>可用版本</translation>
     </message>
     <message>
-        <location filename="../../components/sourceupdatelist/sourceupdatemodel.cpp" line="151"/>
+        <location filename="../../components/sourceupdatelist/sourceupdatemodel.cpp" line="153"/>
         <source>Update?</source>
         <translation>更新</translation>
     </message>
@@ -1490,47 +1432,47 @@ Hang tight!</source>
 <context>
     <name>SourceUpdateResultWindow</name>
     <message>
-        <location filename="../../windows/sourceupdateresultwindow.cpp" line="137"/>
+        <location filename="../../windows/sourceupdateresultwindow.cpp" line="138"/>
         <source>All dictionary updates succeeded!</source>
         <translation>所有词典已更新好啦！</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdateresultwindow.cpp" line="141"/>
+        <location filename="../../windows/sourceupdateresultwindow.cpp" line="142"/>
         <source>Some dictionary updates succeeded!</source>
         <translation>更新词典时发现错误！</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdateresultwindow.cpp" line="145"/>
+        <location filename="../../windows/sourceupdateresultwindow.cpp" line="146"/>
         <source>Dictionary updates failed!</source>
         <translation>更新词典时发现错误！</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdateresultwindow.cpp" line="152"/>
+        <location filename="../../windows/sourceupdateresultwindow.cpp" line="153"/>
         <source>Click &apos;Show Details&apos; for more information. Please report errors to the developer of the application.</source>
         <translation>若要详细了解，点击「显示详细信息」。请把错误报告给开发人员！</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdateresultwindow.cpp" line="154"/>
+        <location filename="../../windows/sourceupdateresultwindow.cpp" line="155"/>
         <source>Show Details</source>
         <translation>显示详细信息…</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdateresultwindow.cpp" line="155"/>
+        <location filename="../../windows/sourceupdateresultwindow.cpp" line="156"/>
         <source>OK</source>
         <translation>确定</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdateresultwindow.cpp" line="158"/>
+        <location filename="../../windows/sourceupdateresultwindow.cpp" line="159"/>
         <source>Dictionary Update Results</source>
         <translation>词典更新结果</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdateresultwindow.cpp" line="223"/>
+        <location filename="../../windows/sourceupdateresultwindow.cpp" line="227"/>
         <source>Hide details</source>
         <translation>隐藏详细信息…</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdateresultwindow.cpp" line="245"/>
+        <location filename="../../windows/sourceupdateresultwindow.cpp" line="249"/>
         <source>Show details</source>
         <translation>显示详细信息…</translation>
     </message>
@@ -1538,87 +1480,87 @@ Hang tight!</source>
 <context>
     <name>SourceUpdateWindow</name>
     <message>
-        <location filename="../../windows/sourceupdatewindow.cpp" line="283"/>
+        <location filename="../../windows/sourceupdatewindow.cpp" line="309"/>
         <source>New versions of your dictionaries are available for download!</source>
         <translation>您的词典有可用的更新！</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdatewindow.cpp" line="285"/>
+        <location filename="../../windows/sourceupdatewindow.cpp" line="311"/>
         <source>A new version of a dictionary is available for download!</source>
         <translation>您的词典有可用的更新！</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdatewindow.cpp" line="288"/>
+        <location filename="../../windows/sourceupdatewindow.cpp" line="314"/>
         <source>Disable automatic checking for dictionary updates</source>
         <translation>别再显示这些通知</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdatewindow.cpp" line="289"/>
+        <location filename="../../windows/sourceupdatewindow.cpp" line="315"/>
         <source>Skip</source>
         <translation>跳过</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdatewindow.cpp" line="290"/>
+        <location filename="../../windows/sourceupdatewindow.cpp" line="316"/>
         <source>Download Updates...</source>
         <translation>下载更新…</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdatewindow.cpp" line="292"/>
+        <location filename="../../windows/sourceupdatewindow.cpp" line="318"/>
         <source>Dictionary Updates</source>
         <translation>词典更新</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdatewindow.cpp" line="439"/>
+        <location filename="../../windows/sourceupdatewindow.cpp" line="469"/>
         <source>Deselect All</source>
         <translation>全不选</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdatewindow.cpp" line="440"/>
+        <location filename="../../windows/sourceupdatewindow.cpp" line="470"/>
         <source>Select All</source>
         <translation>全选</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdatewindow.cpp" line="580"/>
+        <location filename="../../windows/sourceupdatewindow.cpp" line="610"/>
         <source>Downloading dictionary updates...</source>
         <translation>正在下载词典更新…</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdatewindow.cpp" line="710"/>
+        <location filename="../../windows/sourceupdatewindow.cpp" line="740"/>
         <source>Removing old version...</source>
         <translation>正在卸载旧版本…</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdatewindow.cpp" line="718"/>
+        <location filename="../../windows/sourceupdatewindow.cpp" line="751"/>
         <source>Removing definitions from old version...</source>
         <translation>正在删除旧版本嘅解释…</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdatewindow.cpp" line="727"/>
+        <location filename="../../windows/sourceupdatewindow.cpp" line="760"/>
         <source>Deleted entry 0 of %1 from old version</source>
         <translation>已删除0个条目</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdatewindow.cpp" line="736"/>
+        <location filename="../../windows/sourceupdatewindow.cpp" line="769"/>
         <source>Deleted entry %1 of %2 from old version</source>
         <translation>已删除%1个条目</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdatewindow.cpp" line="745"/>
+        <location filename="../../windows/sourceupdatewindow.cpp" line="778"/>
         <source>Adding new version...</source>
         <translation>正在添加新版本…</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdatewindow.cpp" line="749"/>
+        <location filename="../../windows/sourceupdatewindow.cpp" line="782"/>
         <source>Adding new entries...</source>
         <translation>正在添加新条目…</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdatewindow.cpp" line="753"/>
+        <location filename="../../windows/sourceupdatewindow.cpp" line="789"/>
         <source>Adding new definitions...</source>
         <translation>正在添加新解释…</translation>
     </message>
     <message>
-        <location filename="../../windows/sourceupdatewindow.cpp" line="757"/>
+        <location filename="../../windows/sourceupdatewindow.cpp" line="793"/>
         <source>Rebuilding search indexes...</source>
         <translation>重建搜索索引…</translation>
     </message>
@@ -1626,114 +1568,114 @@ Hang tight!</source>
 <context>
     <name>TextTab</name>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="127"/>
+        <location filename="../../components/settings/texttab.cpp" line="150"/>
         <source>Character set:</source>
         <translation>字体：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="132"/>
+        <location filename="../../components/settings/texttab.cpp" line="155"/>
         <source>	Show simplified/traditional characters:</source>
         <translation>词条字体：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="130"/>
+        <location filename="../../components/settings/texttab.cpp" line="153"/>
         <source>Show simplified/traditional characters:</source>
         <translation>词条字体：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="134"/>
+        <location filename="../../components/settings/texttab.cpp" line="157"/>
         <source>Only Simplified</source>
         <translation>仅显示简体中文</translation>
     </message>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="135"/>
+        <location filename="../../components/settings/texttab.cpp" line="158"/>
         <source>Only Traditional</source>
         <translation>仅显示繁体中文</translation>
     </message>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="136"/>
+        <location filename="../../components/settings/texttab.cpp" line="159"/>
         <source>Both, Prefer Simplified</source>
         <translation>优先显示简体中文</translation>
     </message>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="137"/>
+        <location filename="../../components/settings/texttab.cpp" line="160"/>
         <source>Both, Prefer Traditional</source>
         <translation>优先显示繁体中文</translation>
     </message>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="139"/>
+        <location filename="../../components/settings/texttab.cpp" line="162"/>
         <source>Interface:</source>
         <translation>界面：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="141"/>
+        <location filename="../../components/settings/texttab.cpp" line="164"/>
         <source>Interface size:</source>
         <translation>文字显示尺寸：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="142"/>
+        <location filename="../../components/settings/texttab.cpp" line="165"/>
         <source>Smallest</source>
         <translation>最小</translation>
     </message>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="143"/>
+        <location filename="../../components/settings/texttab.cpp" line="166"/>
         <source>Largest</source>
         <translation>最大</translation>
     </message>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="145"/>
+        <location filename="../../components/settings/texttab.cpp" line="168"/>
         <source>Tone colouring:</source>
         <translation>字体颜色作为拼音声调提示：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="147"/>
+        <location filename="../../components/settings/texttab.cpp" line="170"/>
         <source>Colour characters by tone using:</source>
         <translation>使用哪一种拼音：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="148"/>
+        <location filename="../../components/settings/texttab.cpp" line="171"/>
         <source>No Colours</source>
         <translation>不显示</translation>
     </message>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="149"/>
+        <location filename="../../components/settings/texttab.cpp" line="172"/>
         <source>Cantonese</source>
         <translation>粤语</translation>
     </message>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="150"/>
+        <location filename="../../components/settings/texttab.cpp" line="173"/>
         <source>Mandarin</source>
         <translation>普通话</translation>
     </message>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="152"/>
+        <location filename="../../components/settings/texttab.cpp" line="175"/>
         <source>Cantonese tone colours:</source>
         <translation>拼音声调的对应颜色（粤语）：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="157"/>
+        <location filename="../../components/settings/texttab.cpp" line="180"/>
         <source>	Mandarin tone colours:</source>
         <translation>	拼音声调的对应颜色（普通话）：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="155"/>
+        <location filename="../../components/settings/texttab.cpp" line="178"/>
         <source>Mandarin tone colours:</source>
         <translation>拼音声调的对应颜色（普通话）：</translation>
     </message>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="165"/>
-        <location filename="../../components/settings/texttab.cpp" line="179"/>
+        <location filename="../../components/settings/texttab.cpp" line="188"/>
+        <location filename="../../components/settings/texttab.cpp" line="202"/>
         <source>No Tone</source>
         <translation>未知声调</translation>
     </message>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="169"/>
-        <location filename="../../components/settings/texttab.cpp" line="187"/>
+        <location filename="../../components/settings/texttab.cpp" line="192"/>
+        <location filename="../../components/settings/texttab.cpp" line="210"/>
         <source>Tone %1</source>
         <translation>第 %1 声</translation>
     </message>
     <message>
-        <location filename="../../components/settings/texttab.cpp" line="183"/>
+        <location filename="../../components/settings/texttab.cpp" line="206"/>
         <source>Neutral</source>
         <translation>轻声</translation>
     </message>
@@ -1741,27 +1683,27 @@ Hang tight!</source>
 <context>
     <name>TranscriptionErrorDialog</name>
     <message>
-        <location filename="../../dialogs/transcriptionerrordialog.cpp" line="21"/>
+        <location filename="../../dialogs/transcriptionerrordialog.cpp" line="23"/>
         <source>Dictation could not be started!</source>
         <translation>听写失败！</translation>
     </message>
     <message>
-        <location filename="../../dialogs/transcriptionerrordialog.cpp" line="23"/>
+        <location filename="../../dialogs/transcriptionerrordialog.cpp" line="25"/>
         <source>OK</source>
         <translation>明白</translation>
     </message>
     <message>
-        <location filename="../../dialogs/transcriptionerrordialog.cpp" line="26"/>
+        <location filename="../../dialogs/transcriptionerrordialog.cpp" line="28"/>
         <source>Microphone access...</source>
         <translation>控制对麦克风的访问…</translation>
     </message>
     <message>
-        <location filename="../../dialogs/transcriptionerrordialog.cpp" line="33"/>
+        <location filename="../../dialogs/transcriptionerrordialog.cpp" line="35"/>
         <source>Dictation access...</source>
         <translation>控制对语音识别的访问…</translation>
     </message>
     <message>
-        <location filename="../../dialogs/transcriptionerrordialog.cpp" line="40"/>
+        <location filename="../../dialogs/transcriptionerrordialog.cpp" line="42"/>
         <source>Keyboard languages...</source>
         <translation>键盘语言…</translation>
     </message>
@@ -1769,55 +1711,55 @@ Hang tight!</source>
 <context>
     <name>TranscriptionWindow</name>
     <message>
-        <location filename="../../windows/transcriptionwindow.cpp" line="347"/>
-        <location filename="../../windows/transcriptionwindow.cpp" line="349"/>
-        <location filename="../../windows/transcriptionwindow.cpp" line="558"/>
-        <location filename="../../windows/transcriptionwindow.cpp" line="643"/>
+        <location filename="../../windows/transcriptionwindow.cpp" line="357"/>
+        <location filename="../../windows/transcriptionwindow.cpp" line="359"/>
+        <location filename="../../windows/transcriptionwindow.cpp" line="569"/>
+        <location filename="../../windows/transcriptionwindow.cpp" line="654"/>
         <source>Listening...</source>
         <translation>正在聆听…</translation>
     </message>
     <message>
-        <location filename="../../windows/transcriptionwindow.cpp" line="352"/>
+        <location filename="../../windows/transcriptionwindow.cpp" line="362"/>
         <source>Cantonese</source>
         <translation>粤语</translation>
     </message>
     <message>
-        <location filename="../../windows/transcriptionwindow.cpp" line="353"/>
+        <location filename="../../windows/transcriptionwindow.cpp" line="363"/>
         <source>Mandarin</source>
         <translation>普通话</translation>
     </message>
     <message>
-        <location filename="../../windows/transcriptionwindow.cpp" line="354"/>
+        <location filename="../../windows/transcriptionwindow.cpp" line="364"/>
         <source>English</source>
         <translation>英语</translation>
     </message>
     <message>
-        <location filename="../../windows/transcriptionwindow.cpp" line="355"/>
+        <location filename="../../windows/transcriptionwindow.cpp" line="365"/>
         <source>Done</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../windows/transcriptionwindow.cpp" line="358"/>
+        <location filename="../../windows/transcriptionwindow.cpp" line="368"/>
         <source>Dictation</source>
         <translation>听写</translation>
     </message>
     <message>
-        <location filename="../../windows/transcriptionwindow.cpp" line="602"/>
+        <location filename="../../windows/transcriptionwindow.cpp" line="613"/>
         <source>Speech recognition service could not be started.</source>
         <translation>语音识别系统失败。</translation>
     </message>
     <message>
-        <location filename="../../windows/transcriptionwindow.cpp" line="606"/>
+        <location filename="../../windows/transcriptionwindow.cpp" line="617"/>
         <source>Permission to access audio for speech recognition denied.</source>
         <translation>您好像关闭了语音识别或者麦克风的访问权限。</translation>
     </message>
     <message>
-        <location filename="../../windows/transcriptionwindow.cpp" line="611"/>
+        <location filename="../../windows/transcriptionwindow.cpp" line="622"/>
         <source>No keyboard for the specified language could be found.</source>
         <translation>找不到这个语言的键盘。</translation>
     </message>
     <message>
-        <location filename="../../windows/transcriptionwindow.cpp" line="615"/>
+        <location filename="../../windows/transcriptionwindow.cpp" line="626"/>
         <source>An unspecified error occurred.</source>
         <translation>意外错误。</translation>
     </message>
@@ -1825,42 +1767,42 @@ Hang tight!</source>
 <context>
     <name>UpdateAvailableWindow</name>
     <message>
-        <location filename="../../windows/updatewindow.cpp" line="137"/>
+        <location filename="../../windows/updatewindow.cpp" line="138"/>
         <source>A new version of %1 is available!</source>
         <translation>%1的新版本已可用！</translation>
     </message>
     <message>
-        <location filename="../../windows/updatewindow.cpp" line="141"/>
+        <location filename="../../windows/updatewindow.cpp" line="142"/>
         <source>%1 version %2 is available — you have version %3. Click &quot;Download&quot; to get the new version.</source>
         <translation>%1 %2 已可用 — 您所使用的版本是 %3。点击“下载”按钮以获取新版本。</translation>
     </message>
     <message>
-        <location filename="../../windows/updatewindow.cpp" line="148"/>
+        <location filename="../../windows/updatewindow.cpp" line="149"/>
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
     <message>
-        <location filename="../../windows/updatewindow.cpp" line="149"/>
+        <location filename="../../windows/updatewindow.cpp" line="150"/>
         <source>Show Details</source>
         <translation>显示详细信息…</translation>
     </message>
     <message>
-        <location filename="../../windows/updatewindow.cpp" line="150"/>
+        <location filename="../../windows/updatewindow.cpp" line="151"/>
         <source>Download</source>
         <translation>下载</translation>
     </message>
     <message>
-        <location filename="../../windows/updatewindow.cpp" line="153"/>
+        <location filename="../../windows/updatewindow.cpp" line="154"/>
         <source>Update Available!</source>
         <translation>更新可用！</translation>
     </message>
     <message>
-        <location filename="../../windows/updatewindow.cpp" line="218"/>
+        <location filename="../../windows/updatewindow.cpp" line="222"/>
         <source>Hide details</source>
         <translation>隐藏详细信息…</translation>
     </message>
     <message>
-        <location filename="../../windows/updatewindow.cpp" line="237"/>
+        <location filename="../../windows/updatewindow.cpp" line="241"/>
         <source>Show details</source>
         <translation>显示详细信息…</translation>
     </message>
@@ -1868,18 +1810,18 @@ Hang tight!</source>
 <context>
     <name>ViewHistoryListModel</name>
     <message>
-        <location filename="../../components/historyview/viewhistorylistmodel.cpp" line="37"/>
-        <location filename="../../components/historyview/viewhistorylistmodel.cpp" line="38"/>
+        <location filename="../../components/historyview/viewhistorylistmodel.cpp" line="43"/>
+        <location filename="../../components/historyview/viewhistorylistmodel.cpp" line="44"/>
         <source>No viewed items...</source>
         <translation>无查看历史…</translation>
     </message>
     <message>
-        <location filename="../../components/historyview/viewhistorylistmodel.cpp" line="42"/>
+        <location filename="../../components/historyview/viewhistorylistmodel.cpp" line="50"/>
         <source>After viewing an entry, you can find it in this list. Selecting an item in this list will let you see that entry again.</source>
         <translation>您查看词语之后就会在这里找到您的查看历史。您选择表中的一个词语就可以在词典里面再次查看那一个词语。</translation>
     </message>
     <message>
-        <location filename="../../components/historyview/viewhistorylistmodel.cpp" line="48"/>
+        <location filename="../../components/historyview/viewhistorylistmodel.cpp" line="56"/>
         <source>—</source>
         <translation>—</translation>
     </message>
@@ -1887,52 +1829,15 @@ Hang tight!</source>
 <context>
     <name>ViewHistoryTab</name>
     <message>
-        <location filename="../../components/historyview/viewhistorytab.cpp" line="82"/>
+        <location filename="../../components/historyview/viewhistorytab.cpp" line="88"/>
         <source>Clear All View History</source>
         <translation>清除查看历史</translation>
-    </message>
-</context>
-<context>
-    <name>WelcomeWindow</name>
-    <message>
-        <location filename="../../windows/welcomewindow.cpp" line="143"/>
-        <source>Welcome to %1 %2!</source>
-        <translation>欢迎使用%1 %2！</translation>
-    </message>
-    <message>
-        <location filename="../../windows/welcomewindow.cpp" line="148"/>
-        <source>New Feature: Easier Search In Cantonese</source>
-        <translation>新功能：模糊粤拼</translation>
-    </message>
-    <message>
-        <location filename="../../windows/welcomewindow.cpp" line="151"/>
-        <location filename="../../windows/welcomewindow.cpp" line="274"/>
-        <location filename="../../windows/welcomewindow.cpp" line="291"/>
-        <source>Would you like to enable this feature?</source>
-        <translation>您是否想启用这个功能？</translation>
-    </message>
-    <message>
-        <location filename="../../windows/welcomewindow.cpp" line="152"/>
-        <source>No</source>
-        <translation>否</translation>
-    </message>
-    <message>
-        <location filename="../../windows/welcomewindow.cpp" line="153"/>
-        <source>OK</source>
-        <translation>是</translation>
-    </message>
-    <message>
-        <location filename="../../windows/welcomewindow.cpp" line="271"/>
-        <location filename="../../windows/welcomewindow.cpp" line="288"/>
-        <source>New Feature: Easier Search In Mandarin</source>
-        <translation>新功能：模糊汉语拼音</translation>
     </message>
 </context>
 <context>
     <name>strings</name>
     <message>
         <location filename="../../logic/strings/strings.h" line="16"/>
-        <location filename="../../logic/strings/strings.h" line="179"/>
         <source>JP</source>
         <translation>粤拼</translation>
     </message>
@@ -1948,7 +1853,6 @@ Hang tight!</source>
     </message>
     <message>
         <location filename="../../logic/strings/strings.h" line="19"/>
-        <location filename="../../logic/strings/strings.h" line="180"/>
         <source>PY</source>
         <translation>汉语拼音</translation>
     </message>
@@ -2069,6 +1973,7 @@ Hang tight!</source>
     </message>
     <message>
         <location filename="../../logic/strings/strings.h" line="169"/>
+        <location filename="../../logic/strings/strings.h" line="182"/>
         <source>English</source>
         <translation>英文</translation>
     </message>
@@ -2099,28 +2004,38 @@ Hang tight!</source>
     </message>
     <message>
         <location filename="../../logic/strings/strings.h" line="176"/>
-        <source>SC</source>
+        <source>Simplified Chinese</source>
         <translation>简体中文</translation>
     </message>
     <message>
         <location filename="../../logic/strings/strings.h" line="177"/>
-        <source>TC</source>
+        <source>Traditional Chinese</source>
         <translation>繁体中文</translation>
     </message>
     <message>
         <location filename="../../logic/strings/strings.h" line="178"/>
-        <source>CN</source>
-        <translation>中文</translation>
+        <source>Jyutping</source>
+        <translation>粤语拼音</translation>
+    </message>
+    <message>
+        <location filename="../../logic/strings/strings.h" line="179"/>
+        <source>Fuzzy Jyutping</source>
+        <translation>模糊粤语拼音</translation>
+    </message>
+    <message>
+        <location filename="../../logic/strings/strings.h" line="180"/>
+        <source>Pinyin</source>
+        <translation>汉语拼音</translation>
     </message>
     <message>
         <location filename="../../logic/strings/strings.h" line="181"/>
-        <source>EN</source>
-        <translation>英文</translation>
+        <source>Fuzzy Pinyin</source>
+        <translation>模糊汉语拼音</translation>
     </message>
     <message>
-        <location filename="../../logic/strings/strings.h" line="182"/>
-        <source>AUTO</source>
-        <translation>自动</translation>
+        <location filename="../../logic/strings/strings.h" line="183"/>
+        <source>Detect language</source>
+        <translation>自动检测搜索语言</translation>
     </message>
     <message>
         <location filename="../../logic/strings/strings.h" line="68"/>
@@ -2155,29 +2070,9 @@ Debug: Locale: %1, Language: Chinese - Mainland</source>
         <translation>&lt;p style=&quot;color: %1&quot;&gt;用模糊粤拼系统改字母有时有风险。 例如，&lt;span&gt;(1) ts -&gt; c&lt;/span&gt;，和 &lt;span&gt;(2) kwu -&gt; (g|k)w?u。&lt;/span&gt; 您明白这个设置的后果才启用啊！&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../../logic/strings/strings.h" line="127"/>
-        <source>&lt;p style=&quot;color: %1&quot;&gt;Fuzzy Jyutping finds results for non-Jyutping spellings and informal pronunciations. For example, &quot;gum yut&quot; will find &quot;今日&quot; (&quot;gam1 jat6&quot; in Jyutping); &quot;lay&quot; will find &quot;你&quot; (&quot;nei5&quot;). Please note that this feature will increase time before results are found.&lt;/p&gt;</source>
-        <translation>&lt;p style=&quot;color: %1&quot;&gt;如果您打了非标准粤拼，或者打了非标准发音，模糊粤拼可以帮您找到结果。例如，写了「gum yut」都会找到「今日」 （标准粤拼写「gam1 jat6」)， 写咗「lay」都会找到 「你」 (标准粤拼写「nei5」)。请注意：这个功能会减慢结果显示的速度。&lt;/p&gt;</translation>
-    </message>
-    <message>
-        <location filename="../../logic/strings/strings.h" line="135"/>
-        <source>&lt;p style=&quot;color: %1&quot;&gt;Fuzzy Jyutping finds results for non-Jyutping spellings and informal pronunciations. For example, &quot;gum yut&quot; will find &quot;今日&quot; (&quot;gam1 jat6&quot; in Jyutping); &quot;lay&quot; will find &quot;你&quot; (&quot;nei5&quot;).&lt;/p&gt;</source>
-        <translation>&lt;p style=&quot;color: %1&quot;&gt;如果您打了非标准粤拼，或者打了非标准发音，模糊粤拼可以帮您找到结果。例如，写了「gum yut」都会找到「今日」 （标准粤拼写「gam1 jat6」)， 写咗「lay」都会找到 「你」 (标准粤拼写「nei5」)。&lt;/p&gt;</translation>
-    </message>
-    <message>
         <location filename="../../logic/strings/strings.h" line="31"/>
         <source>Icon based on &lt;a href=https://commons.wikimedia.org/wiki/Commons:Ancient_Chinese_characters_project style=&quot;color: %1; text-decoration: none&quot;&gt;Wikimedia Ancient Chinese characters project&lt;/a&gt; files.&lt;br&gt;UI icons from &lt;a href=https://feathericons.com style=&quot;color: %1; text-decoration: none&quot;&gt;Feather Icons&lt;/a&gt; and &lt;a href=https://github.com/microsoft/fluentui-system-icons style=&quot;color: %1; text-decoration: none&quot;&gt;Fluent UI System Icons&lt;/a&gt;.&lt;br&gt;Contains FlowLayout code from &lt;a href=&quot;file://%2&quot; style=&quot;color: %1; text-decoration: none&quot;&gt;Qt&lt;/a&gt;, &lt;a href=&quot;file://%3&quot; style=&quot;color: %1; text-decoration: none&quot;&gt;libzinnia&lt;/a&gt; from the Tegaki project, and &lt;a href=&quot;https://invent.kde.org/frameworks/karchive&quot; style=&quot;color: %1; text-decoration: none&quot;&gt;KArchive&lt;/a&gt; code from KDE.&lt;br&gt;Made with &lt;a href=&quot;#&quot; style=&quot;color: %1; text-decoration: none&quot;&gt;Qt&lt;/a&gt;.</source>
         <translation>图标使用 &lt;a href=https://commons.wikimedia.org/wiki/Commons:Ancient_Chinese_characters_project style=&quot;color: %1; text-decoration: none&quot;&gt;Wikimedia Commons 古汉字计划&lt;/a&gt; 的图片创造。&lt;br&gt;界面图标来源：&lt;a href=https://feathericons.com style=&quot;color: %1; text-decoration: none&quot;&gt;Feather Icons&lt;/a&gt; 和 &lt;a href=https://github.com/microsoft/fluentui-system-icons style=&quot;color: %1; text-decoration: none&quot;&gt;Fluent UI System Icons&lt;/a&gt;。&lt;br&gt;使用 &lt;a href=&quot;file://%2&quot; style=&quot;color: %1; text-decoration: none&quot;&gt;Qt&lt;/a&gt; 的 FlowLayout、Tegaki 的 &lt;a href=&quot;file://%3&quot; style=&quot;color: %1; text-decoration: none&quot;&gt;libzinnia&lt;/a&gt;、 和 KDE 的 &lt;a href=&quot;https://invent.kde.org/frameworks/karchive&quot; style=&quot;color: %1; text-decoration: none&quot;&gt;KArchive&lt;/a&gt; 编程。&lt;br&gt;使用 &lt;a href=&quot;#&quot; style=&quot;color: %1; text-decoration: none&quot;&gt;Qt&lt;/a&gt; 编程。</translation>
-    </message>
-    <message>
-        <location filename="../../logic/strings/strings.h" line="149"/>
-        <source>&lt;p style=&quot;color: %1&quot;&gt;Fuzzy Pinyin finds results for non-official pronunciations. For example, &quot;zong1 guo2&quot; will match &quot;zhōng guó&quot;, &quot;pin1&quot; will match &quot;pīng&quot;. Please note that this feature will increase time before results are found.&lt;/p&gt;</source>
-        <translation>&lt;p style=&quot;color: %1&quot;&gt;如果您打了非标准汉语拼音，或者打了非标准发音，模糊拼音可以帮你找到结果。例如，写了「zong1 guo2」都会找到「中国」 （标准粤拼写「zhong1 guo2」)， 写了「pin1」都会找到 「乒」 (标准粤拼写「ping1」)。请注意：这个功能会减慢结果显示的速度。&lt;/p&gt;</translation>
-    </message>
-    <message>
-        <location filename="../../logic/strings/strings.h" line="156"/>
-        <source>&lt;p style=&quot;color: %1&quot;&gt;Fuzzy Pinyin finds results for non-official pronunciations. For example, &quot;zong1 guo2&quot; will match &quot;zhōng guó&quot;, &quot;pin1&quot; will match &quot;pīng&quot;.&lt;/p&gt;</source>
-        <translation>&lt;p style=&quot;color: %1&quot;&gt;如果您打了非标准汉语拼音，或者打了非标准发音，模糊拼音可以帮你找到结果。例如，写了「zong1 guo2」都会找到「中国」 （标准粤拼写「zhong1 guo2」)， 写了「pin1」都会找到 「乒」 (标准粤拼写「ping1」)。&lt;/p&gt;</translation>
     </message>
 </context>
 </TS>

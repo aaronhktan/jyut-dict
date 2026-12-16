@@ -97,7 +97,7 @@ nonisolated let mandarinIPAFinals: [String: String] = [
   "ir": "iə̯ɻ", "iu": "joʊ̯", "iur": "jɤʊ̯ɻʷ", "m": "m̩",
   "n": "n̩", "ng": "ŋ̍", "o": "wɔ", "ong": "ʊŋ",
   "ongr": "ʊ̃ɻ", "or": "wɔɻ", "ou": "oʊ̯", "our": "ɤʊ̯ɻʷ",
-  "u": "u", "ua": "wä", "uai": "waɪ̯", "uair": "wɑɻ",
+  "u": "u", "ua": "u̯ä", "uai": "waɪ̯", "uair": "wɑɻ",
   "uan": "wän", "uang": "wɑŋ", "uangr": "wɑ̃ɻ", "uanr": "wɑɻ",
   "uar": "u̯ɑɻ", "ue": "ɥɛ", "ui": "weɪ̯", "uir": "wəɻ",
   "un": "wən", "unr": "wəɻ", "uo": "wɔ", "uor": "wɔɻ",
@@ -141,9 +141,6 @@ nonisolated func createPrettyPinyin(pinyin: String) -> String {
 
   var processedSyllables: [String] = []
   let (_, syllables) = segmentPinyin(text: pinyin)
-  if syllables.isEmpty {
-    return pinyin
-  }
 
   for s in syllables {
     var syllable = s
@@ -227,7 +224,7 @@ nonisolated func convertPinyinToZhuyin(
   var pinyinCopy = ""
   if useSpacesToSegment {
     // Insert a space before and after every special character, so that the
-    // IPA conversion doesn't attempt to convert special characters.
+    // zhuyin conversion doesn't attempt to convert special characters.
     specialCharacters.forEach { c in
       pinyinCopy = pinyin.split(separator: c).joined(
         separator: " " + String(c) + " "
@@ -334,7 +331,6 @@ nonisolated func convertPinyinToZhuyin(
       logger.error(
         "Invalid pinyin final found in zhuyin conversion: \(pinyin)"
       )
-      zhuyinSyllables.append(syllable)
       return pinyin
     }
     var final: String? = nil
@@ -383,6 +379,9 @@ private nonisolated func convertIPAMandarinSyllable(
   var ipaInitial: String = ""
   var ipaFinal: String = ""
 
+  var ipaInitialMatch: String = ""
+  var ipaFinalMatch: String = ""
+
   if syllable == "ng" {
     ipaFinal = mandarinIPAFinals["ng"]!
   } else {
@@ -392,8 +391,11 @@ private nonisolated func convertIPAMandarinSyllable(
       return ("", syllable)
     }
 
-    ipaInitial = mandarinIPAInitials[String(match[1].substring!)] ?? ""
-    ipaFinal = mandarinIPAFinals[String(match[2].substring!)] ?? ""
+    ipaInitialMatch = String(match[1].substring!)
+    ipaFinalMatch = String(match[2].substring!)
+
+    ipaInitial = mandarinIPAInitials[ipaInitialMatch] ?? ""
+    ipaFinal = mandarinIPAFinals[ipaFinalMatch] ?? ""
 
     if ipaInitial.isEmpty && ipaFinal.isEmpty {
       logger.error("Could not find initial or final in: \(syllable)")
@@ -407,9 +409,9 @@ private nonisolated func convertIPAMandarinSyllable(
   if ipaInitial == "ʈ͡ʂʰ" || ipaInitial == "ʂ" || ipaInitial == "ʈ͡ʂ"
     || ipaInitial == "ʐ"
   {
-    if ipaFinal == "ir" {
+    if ipaFinalMatch == "ir" {
       ipaFinal = "ʐ̩ɻ"
-    } else if ipaFinal == "i" {
+    } else if ipaFinalMatch == "i" {
       ipaFinal = "ʐ̩"
     }
   }
@@ -418,9 +420,9 @@ private nonisolated func convertIPAMandarinSyllable(
   // fricative (+ voiced retroflex approximant if erhua)
   // in Pinyin starting with c, s, or z
   if ipaInitial == "t͡sʰ" || ipaInitial == "s" || ipaInitial == "t͡s" {
-    if ipaFinal == "ir" {
+    if ipaFinalMatch == "ir" {
       ipaFinal = "z̩ɻ"
-    } else if ipaFinal == "i" {
+    } else if ipaFinalMatch == "i" {
       ipaFinal = "z̩"
     }
   }

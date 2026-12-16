@@ -16,6 +16,12 @@ struct MandarinUtilsTests {
     )
   }
 
+  @Test func prettyPinyinEmpty() async throws {
+    #expect(
+      createPrettyPinyin(pinyin: "") == ""
+    )
+  }
+
   @Test func prettyPinyinRejectNoTone() async throws {
     #expect(
       createPrettyPinyin(pinyin: "ba") == "ba"
@@ -50,9 +56,27 @@ struct MandarinUtilsTests {
     )
   }
 
+  @Test func prettyPinyinNoVowel() async throws {
+    #expect(
+      createPrettyPinyin(pinyin: "mmm") == "mmm"
+    )
+    #expect(
+      createPrettyPinyin(pinyin: "hng5") == "hng5"
+    )
+  }
+
   @Test func prettyPinyinTones() async throws {
     #expect(
       createPrettyPinyin(pinyin: "ma1 ma2 ma3 ma4 ma5") == "mā má mǎ mà ma"
+    )
+  }
+
+  @Test func prettyPinyinInvalidTone() async throws {
+    #expect(
+      createPrettyPinyin(pinyin: "ma0") == "ma"
+    )
+    #expect(
+      createPrettyPinyin(pinyin: "ma6") == "ma6"
     )
   }
 
@@ -71,6 +95,12 @@ struct MandarinUtilsTests {
   @Test func pinyinToZhuyinSimple() async throws {
     #expect(
       convertPinyinToZhuyin(pinyin: "ba1 da2 tong1") == "ㄅㄚ ㄉㄚˊ ㄊㄨㄥ"
+    )
+  }
+
+  @Test func pinyinToZhuyinEmpty() async throws {
+    #expect(
+      convertPinyinToZhuyin(pinyin: "") == ""
     )
   }
 
@@ -138,6 +168,21 @@ struct MandarinUtilsTests {
     )
   }
 
+  @Test func pinyinToZhuyinInvalidFinal() async throws {
+    #expect(
+      convertPinyinToZhuyin(pinyin: "ma1n", useSpacesToSegment: true) == "ma1n"
+    )
+  }
+
+  @Test func pinyinToZhuyinInvalidTone() async throws {
+    #expect(
+      convertPinyinToZhuyin(pinyin: "ba0") == "ㄅㄚ"
+    )
+    #expect(
+      convertPinyinToZhuyin(pinyin: "ba6") == "ba6"
+    )
+  }
+
   @Test func pinyinToZhuyinMalformed() async throws {
     #expect(
       convertPinyinToZhuyin(pinyin: "chzng2 quanr1") == "chzng2 ㄑㄩㄢㄦ"
@@ -147,6 +192,12 @@ struct MandarinUtilsTests {
   @Test func pinyinToIPASimple() async throws {
     #expect(
       convertPinyinToIPA(pinyin: "ba1 da2 tong1") == "pä˥˥ tä˧˥ tʰʊŋ˥˥"
+    )
+  }
+
+  @Test func pinyinToIPAEmpty() async throws {
+    #expect(
+      convertPinyinToIPA(pinyin: "") == ""
     )
   }
 
@@ -212,6 +263,12 @@ struct MandarinUtilsTests {
     )
   }
 
+  @Test func pinyinToIPAInvalidInitialAndFinal() async throws {
+    #expect(
+      convertPinyinToIPA(pinyin: "wz1") == "wz˥˥"
+    )
+  }
+
   @Test func pinyinToIPAToneThree() async throws {
     #expect(
       convertPinyinToIPA(pinyin: "ke3") == "kʰɤ˨˩˦"
@@ -246,6 +303,12 @@ struct MandarinUtilsTests {
     )
   }
 
+  @Test func pinyinToIPAOnlyTone() async throws {
+    #expect(
+      convertPinyinToIPA(pinyin: "66", useSpacesToSegment: true) == "66"
+    )
+  }
+
   @Test func pinyinToIPAErhua() async throws {
     #expect(
       convertPinyinToIPA(pinyin: "huar1") == "xu̯ɑɻ˥˥"
@@ -253,6 +316,28 @@ struct MandarinUtilsTests {
 
     #expect(
       convertPinyinToIPA(pinyin: "quanr1") == "t͡ɕʰɥɑɻ˥˥"
+    )
+
+    #expect(
+      convertPinyinToIPA(pinyin: "shi2") == "ʂʐ̩˧˥"
+    )
+
+    #expect(
+      convertPinyinToIPA(pinyin: "shir2") == "ʂʐ̩ɻ˧˥"
+    )
+
+    #expect(
+      convertPinyinToIPA(pinyin: "ci2") == "t͡sʰz̩˧˥"
+    )
+
+    #expect(
+      convertPinyinToIPA(pinyin: "cir2") == "t͡sʰz̩ɻ˧˥"
+    )
+  }
+
+  @Test func pinyinToIPAGlottal() async throws {
+    #expect(
+      convertPinyinToIPA(pinyin: "e2") == "ˀɤ˧˥"
     )
   }
 
@@ -289,6 +374,12 @@ struct MandarinUtilsTests {
   @Test func segmentPinyinDigitsApostrophe() async throws {
     #expect(
       segmentPinyin(text: "xi1'an") == (true, ["xi1", "an"])
+    )
+  }
+
+  @Test func segmentPinyinDanglingInitialBeforeWhitespace() async throws {
+    #expect(
+      segmentPinyin(text: "guang3 b dong1") == (false, ["guang3", "b", "dong1"])
     )
   }
 
@@ -364,6 +455,14 @@ struct MandarinUtilsTests {
     )
   }
 
+  @Test func segmentPinyinKeepGlobCharactersAfterInvalidCharacter() async throws {
+    #expect(
+      segmentPinyin(text: "9*", removeGlobCharacters: false) == (
+        false, ["9", "*"]
+      )
+    )
+  }
+
   @Test func segmentPinyinKeepSpecialCharacters() async throws {
     #expect(
       segmentPinyin(text: "guang？ dong1", removeSpecialCharacters: false) == (
@@ -404,6 +503,20 @@ struct MandarinUtilsTests {
     )
   }
 
+  @Test func segmentPinyinErhua() async throws {
+    #expect(
+      segmentPinyin(text: "huar") == (true, ["huar"])
+    )
+
+    #expect(
+      segmentPinyin(text: "huar1") == (true, ["huar1"])
+    )
+
+    #expect(
+      segmentPinyin(text: "huar4 dong1") == (true, ["huar4", "dong1"])
+    )
+  }
+
   @Test func segmentPinyinInvalidTone() async throws {
     #expect(
       segmentPinyin(text: "heng0") == (false, ["heng0"])
@@ -432,6 +545,18 @@ struct MandarinUtilsTests {
     #expect(
       pinyinSoundChanges(text: ["zuan?"]) == ["z(h)!uang!?"]
     )
+
+    #expect(
+      pinyinSoundChanges(text: ["zhuan"]) == ["z(h)!uang!"]
+    )
+
+    #expect(
+      pinyinSoundChanges(text: ["zhuan3"]) == ["z(h)!uang!3"]
+    )
+
+    #expect(
+      pinyinSoundChanges(text: ["zhuan?"]) == ["z(h)!uang!?"]
+    )
   }
 
   @Test func soundChangeC() async throws {
@@ -441,6 +566,18 @@ struct MandarinUtilsTests {
 
     #expect(
       pinyinSoundChanges(text: ["cong1"]) == ["c(h)!ong1"]
+    )
+
+    #expect(
+      pinyinSoundChanges(text: ["cong?"]) == ["c(h)!ong?"]
+    )
+
+    #expect(
+      pinyinSoundChanges(text: ["chong"]) == ["c(h)!ong"]
+    )
+
+    #expect(
+      pinyinSoundChanges(text: ["chong1"]) == ["c(h)!ong1"]
     )
 
     #expect(
@@ -459,6 +596,18 @@ struct MandarinUtilsTests {
 
     #expect(
       pinyinSoundChanges(text: ["se?"]) == ["s(h)!e?"]
+    )
+
+    #expect(
+      pinyinSoundChanges(text: ["she"]) == ["s(h)!e"]
+    )
+
+    #expect(
+      pinyinSoundChanges(text: ["she2"]) == ["s(h)!e2"]
+    )
+
+    #expect(
+      pinyinSoundChanges(text: ["she?"]) == ["s(h)!e?"]
     )
   }
 
