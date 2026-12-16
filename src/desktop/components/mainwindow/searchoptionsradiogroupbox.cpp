@@ -117,6 +117,11 @@ SearchOptionsRadioGroupBox::SearchOptionsRadioGroupBox(
 SearchOptionsRadioGroupBox::~SearchOptionsRadioGroupBox()
 {
     _search->deregisterObserver(this);
+
+    if (_autoDetectAnimation) {
+        _autoDetectAnimation->stop();
+        _autoDetectAnimation.clear();
+    }
 }
 
 void SearchOptionsRadioGroupBox::detectedLanguage(SearchParameters params)
@@ -460,9 +465,24 @@ void SearchOptionsRadioGroupBox::setStyle(bool use_dark)
 void SearchOptionsRadioGroupBox::animateAutoDetectText(QPushButton *button,
                                                        const QString &newText)
 {
-    if (newText == button->text() || newText == button->property("newText")) {
+    if (_autoDetectAnimation && button->property("newText") == newText) {
         return;
     }
+
+    if (_autoDetectAnimation) {
+        _autoDetectAnimation->stop();
+        _autoDetectAnimation.clear();
+
+        button->setGraphicsEffect(nullptr);
+        int w = button->sizeHint().width();
+        button->setMinimumWidth(w);
+        button->setMaximumWidth(w);
+    }
+
+    if (newText == button->text()) {
+        return;
+    }
+
     button->setProperty("newText", newText);
 
     const int oldWidth = button->width();
@@ -471,12 +491,8 @@ void SearchOptionsRadioGroupBox::animateAutoDetectText(QPushButton *button,
     const int newWidth = button->sizeHint().width();
     button->setText(oldText);
 
-    QGraphicsOpacityEffect *opacity = qobject_cast<QGraphicsOpacityEffect *>(
-        button->graphicsEffect());
-    if (!opacity) {
-        opacity = new QGraphicsOpacityEffect(button);
-        button->setGraphicsEffect(opacity);
-    }
+    QGraphicsOpacityEffect *opacity = new QGraphicsOpacityEffect(button);
+    button->setGraphicsEffect(opacity);
 
     auto animate = [](QObject *target,
                       const char *property,
@@ -517,6 +533,7 @@ void SearchOptionsRadioGroupBox::animateAutoDetectText(QPushButton *button,
         button->update();
     });
 
+    _autoDetectAnimation = fadeInOut;
     fadeInOut->start(QAbstractAnimation::DeleteWhenStopped);
 }
 

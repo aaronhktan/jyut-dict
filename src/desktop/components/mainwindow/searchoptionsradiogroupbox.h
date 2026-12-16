@@ -7,10 +7,12 @@
 #include "logic/search/searchparameters.h"
 
 #include <QGroupBox>
+#include <QPointer>
 #include <QSettings>
 
 class SQLSearch;
 
+class QAbstractAnimation;
 class QEvent;
 class QHBoxLayout;
 class QLabel;
@@ -69,6 +71,8 @@ private:
     QPushButton *_pinyinButton;
     QPushButton *_fuzzyPinyinButton;
     QPushButton *_englishButton;
+
+    QPointer<QAbstractAnimation> _autoDetectAnimation;
 
 public slots:
     void changeAutoDetectText(SearchParameters parameters);
