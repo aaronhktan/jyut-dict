@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		9353989630D54E7D00545925 /* icon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 9353989530D54E7D00545925 /* icon.icon */; };
 		93B3FD7E306E26DC00797DCF /* MLKitDigitalInkRecognition in Frameworks */ = {isa = PBXBuildFile; productRef = 93B3FD7D306E26DC00797DCF /* MLKitDigitalInkRecognition */; };
 		93DCCF0B3049F49B009A62D3 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = 93DCCF0A3049F49B009A62D3 /* GRDB */; };
 /* End PBXBuildFile section */
@@ -32,6 +33,7 @@
 		932E3917304918A700FC8504 /* CantoneseDictionary.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CantoneseDictionary.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		932E3924304918A800FC8504 /* CantoneseDictionaryTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CantoneseDictionaryTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		932E392E304918A800FC8504 /* CantoneseDictionaryUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CantoneseDictionaryUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		9353989530D54E7D00545925 /* icon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = icon.icon; sourceTree = "<group>"; };
 		93B3FDDB307DB5F900797DCF /* Accelerate.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Accelerate.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.1.sdk/System/Library/Frameworks/Accelerate.framework; sourceTree = DEVELOPER_DIR; };
 /* End PBXFileReference section */
 
@@ -100,6 +102,7 @@
 				932E3927304918A800FC8504 /* CantoneseDictionaryTests */,
 				932E3931304918A800FC8504 /* CantoneseDictionaryUITests */,
 				93B3FDDA307DB5F800797DCF /* Frameworks */,
+				9353989530D54E7D00545925 /* icon.icon */,
 				932E3918304918A700FC8504 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -248,6 +251,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9353989630D54E7D00545925 /* icon.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -436,7 +440,7 @@
 			baseConfigurationReferenceAnchor = 932E3919304918A700FC8504 /* CantoneseDictionary */;
 			baseConfigurationReferenceRelativePath = Config.xcconfig;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = icon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CantoneseDictionary/CantoneseDictionary.entitlements;
 				CODE_SIGN_STYLE = Automatic;
@@ -494,7 +498,7 @@
 			baseConfigurationReferenceAnchor = 932E3919304918A700FC8504 /* CantoneseDictionary */;
 			baseConfigurationReferenceRelativePath = Config.xcconfig;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = icon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CantoneseDictionary/CantoneseDictionary.entitlements;
 				CODE_SIGN_STYLE = Automatic;
