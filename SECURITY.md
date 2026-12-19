@@ -4,8 +4,8 @@
 
 | Version     | Supported          |
 | ----------- | ------------------ |
-| 4.25.0623   | :white_check_mark: |
-| < 4.25.0623 | :x:                |
+| 5.26.1218   | :white_check_mark: |
+| < 5.26.1218 | :x:                |
 
 ## Reporting a Vulnerability
 
