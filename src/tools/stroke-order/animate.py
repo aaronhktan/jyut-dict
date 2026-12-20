@@ -1,10 +1,12 @@
-"""Generate self-contained stroke animations for the Han rows of charcount.csv."""
+"""Animate a single UKai character or the Han rows of charcount.csv."""
 
 import argparse
 import csv
 import json
 import math
+import re
 import shutil
+import sys
 import unicodedata
 from collections import Counter
 from datetime import date
@@ -14,7 +16,7 @@ from xml.etree import ElementTree as ET
 
 from fontTools.pens.svgPathPen import SVGPathPen
 
-from strokes import REPOS, SOURCES, outline
+from graphics import REPOS, SOURCES, outline
 
 
 IDS = REPOS / "jyut-dict-character-strokes/tools/stroke_order/ids.txt"
@@ -82,9 +84,14 @@ DONORS = {
 }
 
 
+def decompositions(ids):
+    with ids.open(encoding="utf-8-sig") as stream:
+        return {r[1]: r[2].split("[")[0].split("$")[0].lstrip("^")
+                for r in csv.reader(stream, delimiter="\t") if len(r) >= 3}
+
+
 def components(g, ids, hant=GRAPHICS[2]):
-    with ids.open(encoding="utf-8") as stream:
-        parts = {r[1]: r[2].split("[")[0] for r in csv.reader(stream, delimiter="\t") if len(r) >= 3}
+    parts = decompositions(ids)
     parts.update({
         "𮃹": "⿱穴爪", "𬛸": "⿱臼工", "漒": "⿰氵強",
         "蔃": "⿱艹強", "鏹": "⿰金強", "踭": "⿰𧾷爭", "睩": "⿰目彔",
@@ -115,10 +122,16 @@ def components(g, ids, hant=GRAPHICS[2]):
               + fit(g["灬"], 110, 760, 925, 945),
     })
 
+    return component_builder(g.get, parts), parts
+
+
+def component_builder(lookup, parts):
+    """Compose ordered outline/median pairs from IDS and a graphics lookup."""
     @lru_cache(maxsize=2048)
     def build(c):
-        if c in g:
-            return g[c]
+        strokes = lookup(c)
+        if strokes:
+            return strokes
         if c in parts.get(c, ""):
             raise ValueError(f"Recursive decomposition: {c}")
         tokens = iter(parts[c])
@@ -134,7 +147,8 @@ def components(g, ids, hant=GRAPHICS[2]):
                     return fit(first, 53, 100, 650, 918) + fit(second, 674, 74, 939, 952)
                 if a in DONORS:
                     donor, n = DONORS[a]
-                    first = g[donor][:n]
+                    if donor_strokes := lookup(donor):
+                        first = donor_strokes[:n]
                 split = 490 if a not in DONORS else 380
                 if a and a in "亻忄氵扌口彳阝冫纟讠饣":
                     split = 315
@@ -148,9 +162,10 @@ def components(g, ids, hant=GRAPHICS[2]):
                 return fit(first, 48, top, split, base) + fit(second, split+18, 59+inset, 975, 955-inset)
             if op == "⿱":
                 if a == "竹":
-                    first = g["⺮"]
+                    first = lookup("⺮") or first
                 if a == "雨":
-                    first = g["雪"][:8]
+                    if snow := lookup("雪"):
+                        first = snow[:8]
                 split = {"艹": 262, "艹": 260, "宀": 285, "冖": 245, "亠": 250,
                          "竹": 310, "穴": 360, "雨": 383, "罒": 298, "山": 337,
                          "𦥯": 530}.get(a, 478)
@@ -182,7 +197,7 @@ def components(g, ids, hant=GRAPHICS[2]):
             raise ValueError(f"Invalid decomposition: {c}")
         return result
 
-    return build, parts
+    return build
 
 
 STYLE = """
@@ -195,7 +210,7 @@ STYLE = """
 """
 
 
-def animation(c, strokes, source):
+def animation(c, strokes, source, *, y_down=False):
     svg = ET.Element("svg", xmlns="http://www.w3.org/2000/svg",
                      viewBox="0 0 1024 1024", attrib={"data-source": source})
     if source.startswith("GlyphWiki"):
@@ -209,7 +224,9 @@ def animation(c, strokes, source):
     ET.SubElement(svg, "style").text = STYLE
     ET.SubElement(svg, "path", d="M0 0L1024 1024M0 1024L1024 0M512 0V1024M0 512H1024",
                   fill="none", stroke="lightgray", **{"stroke-dasharray": "4 4", "stroke-width": "4"})
-    group = ET.SubElement(svg, "g", transform="translate(0 900) scale(1 -1)")
+    group = ET.SubElement(svg, "g")
+    if not y_down:
+        group.set("transform", "translate(0 900) scale(1 -1)")
     defs = ET.SubElement(group, "defs")
     # Keep pending outlines behind every completed stroke, even at crossings.
     grey = ET.SubElement(group, "g", fill="#ccc")
@@ -238,14 +255,62 @@ def animation(c, strokes, source):
     return svg
 
 
+def single_character(char, graphics=None, guides=None, ids=None):
+    """Animate the exact UKai cuts and writing order selected by strokes.py."""
+    from strokes import SOURCES, UKAI, split
+
+    segmented, medians = split(UKAI, char, graphics or SOURCES, guides, ids, with_medians=True)
+    pairs = zip((p.get("d") for p in segmented), medians, strict=True)
+    svg = animation(char, pairs, segmented.get("data-source"), y_down=True)
+    svg.attrib.update(segmented.attrib)
+    return svg
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("csv", type=Path, nargs="?", default=Path.home()/"Downloads/charcount.csv")
-    parser.add_argument("--ids", type=Path, default=IDS)
-    parser.add_argument("-o", "--output", type=Path, default=Path("output/animated"))
+    parser.add_argument("csv", type=Path, nargs="?")
+    parser.add_argument("-c", "--character", help="Animate one UKai glyph, e.g. 啱 or U+5571")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--graphics", type=Path, action="append", help="Template source for -c")
+    mode.add_argument("--guides", type=Path, help="Ordered stroke polylines for -c")
+    parser.add_argument("--ids", type=Path)
+    parser.add_argument("-o", "--output", type=Path,
+                        help="SVG file for -c (default stdout), or batch directory (default output/animated)")
     args = parser.parse_args()
+    if args.character is not None:
+        from strokes import MissingGlyph
+        from pathops import PathOpsError
+
+        if args.csv:
+            parser.error("Use either --character or a CSV file")
+        char = args.character
+        try:
+            if re.fullmatch(r"U\+[0-9a-fA-F]{4,6}", char):
+                char = chr(int(char[2:], 16))
+            if len(char) != 1:
+                parser.error("--character requires one character or a U+ code point")
+            svg = single_character(char, args.graphics, args.guides, args.ids)
+            if args.output:
+                args.output.parent.mkdir(parents=True, exist_ok=True)
+                ET.ElementTree(svg).write(args.output, encoding="utf-8")
+            else:
+                print(ET.tostring(svg, encoding="unicode"))
+        except MissingGlyph as exc:
+            parser.exit(1, f"{exc}\n")
+        except (OSError, ValueError, ET.ParseError, PathOpsError) as exc:
+            parser.error(str(exc))
+        message = f"{char}: {len(svg.findall('.//polyline'))} strokes, {svg.get('data-source')}"
+        if "data-decomposition" in svg.attrib:
+            message += f" (guessed from {svg.get('data-decomposition')})"
+        print(message, file=sys.stderr)
+        return
+
+    if args.graphics or args.guides:
+        parser.error("--graphics and --guides require --character")
+    args.csv = args.csv or Path.home()/"Downloads/charcount.csv"
+    args.output = args.output or Path("output/animated")
     graphics, sources = load()
-    compose, parts = components(graphics, args.ids)
+    compose, parts = components(graphics, args.ids or IDS)
     args.output.mkdir(parents=True, exist_ok=True)
     manifest = []
     for c, freq in frequencies(args.csv).items():

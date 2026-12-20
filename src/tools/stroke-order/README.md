@@ -103,6 +103,20 @@ Keep the same inputs for reproducible results. Some upstream datasets change
 over time. The verifier accepts the same input flags and reads only the files
 needed for its checks.
 
+## Animate a single UKai character
+
+```sh
+.venv/bin/python animate.py -c 啱 -o output/animated/啱.svg
+.venv/bin/python animate.py -c U+6728 -o output/animated/木.svg
+```
+
+Open the SVG in a browser and reload to replay. Omit `-o` to write SVG to
+stdout. No frequency CSV is needed. This mode runs `strokes.py`'s segmentation
+and uses its ordered UKai outlines, including component guesses. The blue
+brush follows the selected template's centerlines mapped onto the glyph.
+Use `--ids`, `--graphics` or `--guides` as for single glyph segmentation
+below. Custom graphics files need a `medians` entry for each stroke.
+
 ## Animated export from words.hk frequency data
 
 After installing the requirements below, run:
@@ -146,6 +160,9 @@ python3 -m venv .venv
 
 The default input is `fonts-arphic-ukai/svg/ar-pl-ukai-cn.svg`. The script
 looks for that checkout, `makemeahanzi`, and `animCJK` beside this repository.
+Missing files default to the corresponding downloads in `src/tools/data/`.
+If UKai has no outline for the character, the script reports the character
+and code point on stderr and exits with status 1 before writing any output.
 To use your own filled outline:
 
 ```sh
@@ -186,7 +203,21 @@ stroke count can cause misplaced cuts or disconnected pieces.
 
 ## Characters without a template
 
-Supply rough centerlines as a JSON array in writing order. Each entry is
+If no whole-character template matches, the script tries to build one from
+ordered component strokes. It looks for `data/cjkvi/ids.txt`, then
+`data/IDS.TXT`, then the animation tool's IDS checkout. Use `--ids PATH`
+to select a specific decomposition file. These inputs are read locally.
+
+```sh
+.venv/bin/python strokes.py -c 啱 --color -o output/啱.svg
+```
+
+For 啱, `⿰口岩` places the three strokes of 口 before the eight of 岩.
+The script logs the guess and records `data-source="components"` and
+`data-decomposition="⿰口岩"` in the SVG. Layout and order are approximate.
+
+For unsupported layouts, missing parts, or corrections, supply rough
+centerlines as a JSON array in writing order. Each entry is
 a polyline of `[x, y]` points in the input viewBox, with y increasing down.
 For example, for a 十 spanning a 100 × 100 viewBox, save as `guides.json`:
 

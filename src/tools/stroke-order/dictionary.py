@@ -387,10 +387,10 @@ if __name__ == "__main__":
     parser.add_argument("--typeface", choices=("ukai", "mincho"), default="ukai",
                         help="Use the existing mixed sources (ukai) or GlyphWiki Mincho throughout")
     parser.add_argument("-o", "--output", type=Path,
-                        help="Export directory (default: output/dictionary or output/dictionary-mincho)")
+                        help="Export directory (default: output/dictionary-ukai or output/dictionary-mincho)")
     args = parser.parse_args()
     if args.output is None:
-        args.output = Path("output/dictionary-mincho" if args.typeface == "mincho" else "output/dictionary")
+        args.output = Path("output/dictionary-mincho" if args.typeface == "mincho" else "output/dictionary-ukai")
     try:
         prepare(args)
     except (OSError, subprocess.CalledProcessError) as exc:

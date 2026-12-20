@@ -1,7 +1,31 @@
 import unittest
 from xml.etree import ElementTree as ET
 
-from animate import GRAPHICS, IDS, animation, components, load, outline
+from animate import GRAPHICS, IDS, animation, components, load, outline, single_character
+from strokes import IDS_FILES, SOURCES, UKAI, split
+
+
+@unittest.skipUnless(UKAI.exists() and SOURCES[0].exists(), "Needs UKai and graphics")
+class SingleCharacterTests(unittest.TestCase):
+    def check_segmented_animation(self, char):
+        static = split(UKAI, char)
+        svg = single_character(char)
+        for key, value in static.attrib.items():
+            self.assertEqual(svg.get(key), value)
+        self.assertIsNone(svg.find("g").get("transform"))
+        paths = svg.findall(".//path[@class='outline']")
+        self.assertEqual([p.get("d") for p in paths], [p.get("d") for p in static])
+        for path, brush in zip(paths, svg.findall(".//polyline"), strict=True):
+            shape = outline(path.get("d"))
+            points = [tuple(map(float, point.split(","))) for point in brush.get("points").split()]
+            self.assertTrue(any(shape.contains(point) for point in points))
+
+    def test_direct(self):
+        self.check_segmented_animation("木")
+
+    @unittest.skipUnless(any(p.exists() for p in IDS_FILES), "Needs IDS data")
+    def test_components(self):
+        self.check_segmented_animation("啱")
 
 
 @unittest.skipUnless(all(p.exists() for p in GRAPHICS), "Needs local graphics checkouts")

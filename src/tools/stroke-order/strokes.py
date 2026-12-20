@@ -5,6 +5,7 @@ import colorsys
 import json
 import re
 import sys
+from functools import cache
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -13,25 +14,26 @@ import numpy as np
 import pathops
 from defusedxml.ElementTree import iterparse
 from fontTools.pens.svgPathPen import SVGPathPen
-from fontTools.svgLib.path import parse_path
 from svgelements import Matrix
 
+from animate import IDS, component_builder, decompositions
+from dictionary_data import DEFAULTS
+from graphics import REPOS, SOURCES as CHECKOUTS, outline
 
-REPOS = Path(__file__).resolve().parents[3]
+
+DATA = Path(__file__).resolve().parent / "data"
 UKAI = REPOS / "fonts-arphic-ukai/svg/ar-pl-ukai-cn.svg"
-SOURCES = [
-    REPOS / "makemeahanzi/graphics.txt",
-    REPOS / "animCJK/graphicsZhHans.txt",
-    REPOS / "animCJK/graphicsZhHant.txt",
-]
+if not UKAI.exists():
+    UKAI = DATA / DEFAULTS["font"]
+SOURCES = [p if p.exists() else DATA / DEFAULTS[key]
+           for p, key in zip(CHECKOUTS, ("hanzi", "hans", "hant"), strict=True)]
+IDS_FILES = (DATA / DEFAULTS["ids"], DATA / DEFAULTS["babelstone_ids"], IDS)
 SIZE = 512
 PAD = 16
 
 
-def outline(d):
-    path = pathops.Path()
-    parse_path(d, path.getPen())
-    return path
+class MissingGlyph(ValueError):
+    """The requested font has no usable outline for the character."""
 
 
 def union(paths):
@@ -61,7 +63,8 @@ def read_svg(filename, char):
                 return pathops.simplify(glyph), {"viewBox": f"0 0 {width} {em:g}"}
             node.clear()
     if font is not None:
-        raise ValueError(f"No outline for {char} in {filename}")
+        name = "UKai" if filename == UKAI else filename
+        raise MissingGlyph(f"No outline for {char} (U+{ord(char):04X}) in {name}")
 
     paths = []
 
@@ -90,7 +93,7 @@ def read_svg(filename, char):
     return union(paths), attrs
 
 
-def references(files, char):
+def stroke_data(files, char):
     for filename in files:
         if not filename.exists() and filename in SOURCES:
             continue
@@ -99,8 +102,31 @@ def references(files, char):
                 if char in line or "\\u" in line:
                     row = json.loads(line)
                     if row["character"] == char and row["strokes"]:
-                        yield filename, [outline(d) for d in row["strokes"]]
+                        medians = row.get("medians") or []
+                        yield filename, [(d, medians[i] if i < len(medians) else [])
+                                         for i, d in enumerate(row["strokes"])]
                         break
+
+
+def guess_template(files, char, ids):
+    """Keep each component's brush paths paired with its outlines."""
+    @cache
+    def lookup(c):
+        if c != char:  # The whole-character search already failed.
+            for _, strokes in stroke_data(files, c):
+                return strokes
+
+    parts = {}
+    for filename in ([ids] if ids else IDS_FILES):
+        if ids or filename.is_file():
+            parts.update(decompositions(filename))
+            if char in parts:
+                try:
+                    strokes = component_builder(lookup, parts)(char)
+                except (KeyError, ValueError, StopIteration, RecursionError):
+                    continue
+                return parts[char], strokes
+    raise ValueError(f"No stroke template for {char}; supply --ids, --graphics or --guides")
 
 
 def raster(path):
@@ -123,8 +149,9 @@ def raster(path):
     return cv2.fillPoly(mask, contours, 255)
 
 
-def fit(template, target):
+def fit(strokes, target):
     # Both graphics.txt formats use upward-positive font coordinates.
+    template = [outline(d) for d, _ in strokes]
     left, bottom, right, top = union(template).bounds
     x, y, xmax, ymax = target.bounds
     sx, sy = (xmax - x) / (right - left), (ymax - y) / (top - bottom)
@@ -135,16 +162,34 @@ def fit(template, target):
     # Backward flow maps each input pixel to its location in the template.
     flow = cv2.calcOpticalFlowFarneback(ink, combined, None, .5, 4, 35, 5, 7, 1.5, 0)
     grid = np.indices(ink.shape, dtype=np.float32)[::-1].transpose(1, 2, 0)
-    mapping = grid + np.clip(flow, -32, 32)
+    flow = np.clip(flow, -32, 32)
+    mapping = grid + flow
     aligned = [cv2.remap(m, mapping, None, cv2.INTER_LINEAR) >= 128 for m in masks]
     covered = np.logical_or.reduce(aligned)
     score = np.count_nonzero(covered & (ink > 0)) / np.count_nonzero(covered | (ink > 0))
-    return score, aligned
+    return score, aligned, (sx, sy, x - sx * left, y + sy * top, flow)
 
 
-def guide_masks(filename, target, scale, dx, dy):
+def brush_paths(strokes, registration, scale, dx, dy):
+    """Invert the mask registration at each median point, then undo raster scaling."""
+    sx, sy, tx, ty, flow = registration
+    paths = []
+    for _, median in strokes:
+        if len(median) < 2:
+            raise ValueError("Animation needs stroke medians; supply --guides or another --graphics")
+        points = np.asarray(median, dtype=float) * [sx, -sy] + [tx, ty]
+        pos = points.copy()
+        # The registration maps glyph pixels back to the template. Refine the
+        # opposite mapping using the residual at the current glyph position.
+        for _ in range(4):
+            offsets = cv2.remap(flow, pos[None].astype(np.float32), None, cv2.INTER_LINEAR)
+            pos = points - offsets[0]
+        paths.append(np.rint((pos - [dx, dy]) / scale).astype(int).tolist())
+    return paths
+
+
+def guide_masks(guides, target, scale, dx, dy):
     """Turn ordered polylines in the input viewBox into rough stroke masks."""
-    guides = json.loads(filename.read_text(encoding="utf-8"))
     radius = cv2.distanceTransform(raster(target), cv2.DIST_L2, 5)
     masks = []
     for guide in guides:
@@ -193,7 +238,8 @@ def segment(glyph, aligned, inverse):
         yield stroke
 
 
-def split(filename, char, files=SOURCES, guides=None):
+def split(filename, char, files=SOURCES, guides=None, ids=None, *, with_medians=False):
+    """Return the segmented SVG and optionally its ordered brush paths in SVG coordinates."""
     glyph, attrs = read_svg(filename, char)
     x, y, right, bottom = glyph.bounds
     if not glyph.area:
@@ -204,26 +250,34 @@ def split(filename, char, files=SOURCES, guides=None):
     svg = ET.Element("svg", xmlns="http://www.w3.org/2000/svg", **attrs)
     svg.set("data-character", char)
     if guides:
-        source = guides
-        aligned = guide_masks(guides, target, scale, dx, dy)
+        svg.set("data-source", f"{guides.parent.name}/{guides.name}")
+        medians = json.loads(guides.read_text(encoding="utf-8"))
+        aligned = guide_masks(medians, target, scale, dx, dy)
     else:
         best = None
-        for source, template in references(files, char):
-            score, aligned = fit(template, target)
+        files = tuple(files)
+        for source, template in stroke_data(files, char):
+            score, aligned, registration = fit(template, target)
             if best is None or score > best[0]:
-                best = score, source, aligned
+                best = score, source, aligned, template, registration
         if best is None:
-            raise ValueError(f"No stroke template for {char}; supply --graphics or --guides")
-        score, source, aligned = best
+            desc, template = guess_template(files, char, ids)
+            svg.set("data-decomposition", desc)
+            svg.set("data-source", "components")
+            score, aligned, registration = fit(template, target)
+        else:
+            score, source, aligned, template, registration = best
+            svg.set("data-source", f"{source.parent.name}/{source.name}")
         svg.set("data-iou", f"{score:.4f}")
-    svg.set("data-source", f"{source.parent.name}/{source.name}")
+        if with_medians:
+            medians = brush_paths(template, registration, scale, dx, dy)
     inverse = (1 / scale, 0, 0, 1 / scale, -dx / scale, -dy / scale)
     for i, stroke in enumerate(segment(glyph, aligned, inverse), 1):
         pen = SVGPathPen(None, ntos=lambda n: str(round(n, 5)))
         stroke.draw(pen)
         ET.SubElement(svg, "path", id=f"stroke-{i}", d=pen.getCommands())
     ET.indent(svg)
-    return svg
+    return (svg, medians) if with_medians else svg
 
 
 def main():
@@ -233,6 +287,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--graphics", type=Path, action="append", help="Override template sources")
     mode.add_argument("--guides", type=Path, help="JSON array of ordered stroke polylines")
+    parser.add_argument("--ids", type=Path, help="CJKVI or BabelStone IDS file for missing templates")
     parser.add_argument("--color", action="store_true", help="Give each stroke a distinct fill")
     parser.add_argument("-o", "--output", type=Path, help="Default: stdout")
     args = parser.parse_args()
@@ -242,12 +297,14 @@ def main():
             char = chr(int(char[2:], 16))
         if len(char) != 1:
             parser.error("Specify the glyph with --character")
-        svg = split(args.input, char, args.graphics or SOURCES, args.guides)
+        svg = split(args.input, char, args.graphics or SOURCES, args.guides, args.ids)
         if args.color:
             for i, stroke in enumerate(svg):
                 rgb = colorsys.hsv_to_rgb((i * .618) % 1, .8, .8)
                 stroke.set("fill", "#" + "".join(f"{round(v * 255):02x}" for v in rgb))
         message = f"{char}: {len(svg)} strokes, {svg.get('data-source')}"
+        if "data-decomposition" in svg.attrib:
+            message += f" (guessed from {svg.get('data-decomposition')})"
         if "data-iou" in svg.attrib:
             message += f", template IoU {svg.get('data-iou')}"
         print(message, file=sys.stderr)
@@ -256,6 +313,8 @@ def main():
             ET.ElementTree(svg).write(args.output, encoding="utf-8")
         else:
             print(ET.tostring(svg, encoding="unicode"))
+    except MissingGlyph as exc:
+        parser.exit(1, f"{exc}\n")
     except (OSError, ValueError, ET.ParseError, pathops.PathOpsError) as exc:
         parser.error(str(exc))
 
