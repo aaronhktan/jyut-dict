@@ -1,0 +1,6 @@
+defusedxml>=0.7
+fonttools>=4.50
+numpy>=2
+opencv-python-headless>=4.10
+skia-pathops>=0.9
+svgelements>=1.9
