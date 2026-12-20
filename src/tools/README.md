@@ -1,5 +1,36 @@
 # Split a Chinese glyph into SVG strokes
 
+## Animated export from words.hk frequency data
+
+After installing the requirements below, run:
+
+```sh
+.venv/bin/python animate.py ~/Downloads/charcount.csv -o output/animated
+```
+
+The first row is the source URL. Each subsequent Han ideograph, CJK or
+Kangxi radical, and 〇 gets a `{character}-{frequency}.svg` file. The
+frequency is the raw count. Each SVG plays once when opened in a browser;
+reload to replay. The grey outlines become black as each blue brush finishes.
+Open the files separately or embed as images so their local IDs stay scoped.
+
+The exporter reads the sibling Make Me a Hanzi and AnimCJK checkouts, plus
+the CJKVI/CHISE decomposition table at
+`../jyut-dict-character-strokes/tools/stroke_order/ids.txt` relative to the
+repository root. Override the latter with `--ids PATH`.
+
+`manifest.csv` records the source, count and reference for each character.
+The exporter prefers complete outline/median pairs in Make Me a Hanzi, then
+AnimCJK's Chinese and Japanese datasets. It reorders the Japanese data for
+黌 and 糴 to follow the corresponding Make Me a Hanzi components. Other
+Japanese entries may follow Japanese conventions. Compatibility characters
+use their NFKC reference but retain the original title and filename.
+Entries marked `components` use fitted parts and approximate layouts. Review
+these and regional variants before treating the set as a handwriting standard.
+Keep the accompanying Arphic license and attribution with the SVGs.
+
+## Single glyph segmentation
+
 Run from `src/tools` with Python 3.11+:
 
 ```sh
