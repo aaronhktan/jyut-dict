@@ -2,8 +2,18 @@
 
 ## Dictionary export
 
-Run `.venv/bin/python dictionary.py` from `src/tools` with the local checkouts
-and data below. The database is opened read-only. Output is in
+Run from `src/tools` with Python 3.11+, Node.js and npm:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python dictionary.py
+```
+
+The first run downloads missing inputs into `data/`, extracts the database
+from the Jyut Dictionary 4.25.0623 portable release and installs KAGE 0.7.0
+under `data/kage/`. Allow several GB for downloads, extracted files and SVGs.
+Subsequent runs reuse these files. The database is opened read-only. Output is in
 `output/dictionary/` and `output/dictionary.zip`, separate from the earlier CSV
 export. The scan includes both headword forms, both example forms, definitions
 and translations. It selects individual Han code points through Unicode 17,
@@ -14,42 +24,84 @@ that normalize to other code points get their own `compatibility/U+…/` folders
 Run `.venv/bin/python verify_dictionary.py` to compare the archive against the
 database, font and reference coverage and check stroke geometry.
 
+To render every character with GlyphWiki's KAGE Mincho outlines, run:
+
+```sh
+.venv/bin/python dictionary.py --typeface mincho
+.venv/bin/python verify_dictionary.py output/dictionary-mincho.zip
+```
+
+This writes `output/dictionary-mincho/` and `output/dictionary-mincho.zip`.
+Use `-o PATH` to override the destination. The default `--typeface ukai`
+keeps the original mix of sources. In both modes `--font` supplies the UKai
+coverage comparison only.
+
 * `manifest.csv` lists all files, their first database table and their source.
 * `missing-ukai.csv` lists exact code points without a nonempty `glyph` outline
   in `ar-pl-ukai-cn.svg`. Presence in UKai is checked independently of rendering.
 * `inferred.csv` lists every character without an exact Make Me a Hanzi or
   AnimCJK graphics record, including those borrowing a normalized form.
+  In Mincho mode every character is listed because segmentation is inferred.
 * `count-review.csv` flags discrepancies against Unihan `kTotalStrokes`.
   Regional variants can legitimately have different counts. Equal counts do
   not guarantee the order, segmentation or shape is correct.
 
-The exporter prefers intact graphics records. It also checks AnimCJK Korean
+In Mincho mode the exporter uses the same ordered centerlines as the default
+export, including composed characters. It compares the position, direction
+and shape of each guide with paths of up to four connected GlyphWiki segments.
+Segments can be joined even when separate in construction order, as in the
+last stroke of 佢. The animation uses only GlyphWiki polygons and centerlines.
+`order_source` in the Mincho CSVs identifies the guide source. `skeleton`
+means no guide was available or the bounded search found no close match using
+every segment exactly once. Those characters use the skeleton rules below.
+Matching is approximate, especially when regional forms differ.
+
+The default exporter prefers intact graphics records. It also checks AnimCJK Korean
 data. For uncovered characters it first tries normalized forms and fitted
-components. For difficult layouts and unavailable parts, `kage.cjs` renders
-GlyphWiki skeletons in a Mincho style. The exporter estimates pen turns from
+components. For difficult layouts and unavailable parts, a small JavaScript
+renderer embedded in `dictionary.py` renders GlyphWiki skeletons in a Mincho
+style using the installed KAGE engine. The exporter estimates pen turns from
 touching endpoints, using reference counts where available. When the five
 stroke categories match the published sequence as a multiset, it orders them
 accordingly, preserving relative order within each category. Other skeletons
 retain construction order. Review inferred results before teaching from them.
 
-The data cache is under `output/` and can be recreated with Node.js, npm
-and these commands (upstream changes may affect results):
+### Input and output paths
+
+Use `--data DIR` (`--cache DIR` is an alias) for the input directory and
+`-o DIR` for the exact export directory. The ZIP is created alongside it.
+Paths are relative to the working directory unless absolute. `--download-only`
+prepares the data without exporting. `--offline` disables all downloads and
+npm installation. A supplied file must already exist; it takes precedence
+over the data directory and is never downloaded or overwritten.
+
+The current desktop database can contain more characters than the portable
+release. To use it and the same inputs for verification:
 
 ```sh
-mkdir -p output/kage
-curl -fsSL https://glyphwiki.org/dump.tar.gz -o output/kage/dump.tar.gz
-tar -xzf output/kage/dump.tar.gz -C output/kage dump_newest_only.txt dump_all_versions.txt LICENSE.txt
-npm install --prefix output/kage --ignore-scripts @kurgm/kage-engine@0.7.0
-curl -fsSL https://www.unicode.org/Public/17.0.0/ucd/Unihan.zip -o output/Unihan.zip
-curl -fsSL https://www.babelstone.co.uk/CJK/IDS.TXT -o output/IDS.TXT
-curl -fsSL https://raw.githubusercontent.com/takushun-wu/han-ideographs-stroke-order/main/order.tsv -o output/order.tsv
-curl -fsSL https://raw.githubusercontent.com/takushun-wu/han-ideographs-stroke-order/main/LICENSE -o output/order-LICENSE.txt
+.venv/bin/python dictionary.py --db ../desktop/resources/db/dict.db --download-only
+.venv/bin/python dictionary.py --db ../desktop/resources/db/dict.db --offline \
+  --typeface mincho -o output/desktop-mincho
+.venv/bin/python verify_dictionary.py --db ../desktop/resources/db/dict.db \
+  --offline output/desktop-mincho.zip
 ```
 
-Keep the sibling `unihan-database` checkout for its Unicode license. Sources
-include CJKVI/CHISE and Andrew West's BabelStone IDS, the GlyphWiki Project,
-Unicode 17 Unihan and takushun-wu's stroke categories. Distribute the included
-licenses with the diagrams.
+Run `dictionary.py --help` for each default path. Overrides include:
+
+* `--db`, `--csv`, `--font`: dictionary SQLite database, words.hk character
+  frequencies and UKai SVG font.
+* `--hanzi`, `--hans`, `--hant`, `--ja`, `--ko`: Make Me a Hanzi graphics
+  and AnimCJK simplified Chinese, traditional Chinese, Japanese and Korean graphics.
+* `--ids`, `--babelstone-ids`, `--unihan`, `--order`: CJKVI/CHISE and
+  BabelStone decomposition files, Unihan ZIP and stroke category TSV.
+* `--dump`, `--versions`, `--engine`: current and historical GlyphWiki text
+  dumps and the local `@kurgm/kage-engine` package directory or JS entry file.
+* `--arphic-license`, `--anim-license`, `--glyphwiki-license`,
+  `--unicode-license`, `--order-license`: licenses distributed with the diagrams.
+
+Keep the same inputs for reproducible results. Some upstream datasets change
+over time. The verifier accepts the same input flags and reads only the files
+needed for its checks.
 
 ## Animated export from words.hk frequency data
 

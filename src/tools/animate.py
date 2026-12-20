@@ -29,9 +29,9 @@ def frequencies(filename):
                 unicodedata.name(c, "").startswith(("CJK ", "KANGXI RADICAL "))}
 
 
-def load():
+def load(files=GRAPHICS):
     graphics, sources = {}, {}
-    for file in GRAPHICS:
+    for file in files:
         with file.open(encoding="utf-8") as stream:
             for row in map(json.loads, stream):
                 c = row["character"]
@@ -82,7 +82,7 @@ DONORS = {
 }
 
 
-def components(g, ids):
+def components(g, ids, hant=GRAPHICS[2]):
     with ids.open(encoding="utf-8") as stream:
         parts = {r[1]: r[2].split("[")[0] for r in csv.reader(stream, delimiter="\t") if len(r) >= 3}
     parts.update({
@@ -91,7 +91,7 @@ def components(g, ids):
         "懕": "⿱厭心", "茍": "⿱艹句",
     })
     g = dict(g)
-    with GRAPHICS[2].open(encoding="utf-8") as stream:
+    with hant.open(encoding="utf-8") as stream:
         grass = next(row for row in map(json.loads, stream) if row["character"] == "艹")
     g.update({
         "𡕰": g["傻"][2:], "艹": list(zip(grass["strokes"], grass["medians"], strict=True)),
