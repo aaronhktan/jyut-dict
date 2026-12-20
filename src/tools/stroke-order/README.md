@@ -2,7 +2,9 @@
 
 ## Dictionary export
 
-Run from `src/tools` with Python 3.11+, Node.js and npm:
+Run from `src/tools/stroke-order` with Python 3.11+, Node.js and npm.
+The examples use a local `.venv`; use `../.venv/bin/python` if the
+environment is in `src/tools`:
 
 ```sh
 python3 -m venv .venv
@@ -14,7 +16,7 @@ The first run downloads missing inputs into `data/`, extracts the database
 from the Jyut Dictionary 4.25.0623 portable release and installs KAGE 0.7.0
 under `data/kage/`. Allow several GB for downloads, extracted files and SVGs.
 Subsequent runs reuse these files. The database is opened read-only. Output is in
-`output/dictionary/` and `output/dictionary.zip`, separate from the earlier CSV
+`output/dictionary-ukai/` and `output/dictionary-ukai.zip`, separate from the earlier CSV
 export. The scan includes both headword forms, both example forms, definitions
 and translations. It selects individual Han code points through Unicode 17,
 including radicals, compatibility ideographs, CJK strokes and 〇. The count in
@@ -33,15 +35,59 @@ To render every character with GlyphWiki's KAGE Mincho outlines, run:
 
 This writes `output/dictionary-mincho/` and `output/dictionary-mincho.zip`.
 Use `-o PATH` to override the destination. The default `--typeface ukai`
-keeps the original mix of sources. In both modes `--font` supplies the UKai
-coverage comparison only.
+cuts each animation's strokes from the corresponding AR PL UKai CN glyph
+in `data/ar-pl-ukai-cn.svg` (override with `--font PATH`). Reference graphics,
+fitted components and GlyphWiki skeletons guide stroke order and segmentation
+only. Characters missing from the font are skipped and listed in `missing-ukai.csv`.
+When disconnected regions in the font and guides match one-to-one, the
+exporter aligns and cuts each region separately. For example, the three
+strokes of 口 in 㗅 stay inside its own outline. The matcher can also handle
+one stroke joined in only one of the two sources, such as the final hook in
+㝃 or the dot of 广 in 䆲. Ambiguous layouts use whole-character alignment.
 
-* `manifest.csv` lists all files, their first database table and their source.
+The UKai exporter first partitions the font outline into perimeter arcs at
+its junctions and reconstructs each stroke from those original arcs, bridging
+crossings inside the glyph. Valid reconstructions have
+`data-method="perimeter"`. When an assignment is ambiguous, the inferred
+template cut remains the fallback. `ukai.py` also records reviewed junctions
+and pen paths for 㕭, 䆐, 乮, 乗, 䶉 and 䴴, applied when automatic contour
+assignment is uncertain or the font version lacks matching vertices; these
+SVGs have `data-method="reviewed"`. The UKai animation sizes each brush from
+the distance between its pen path and outline, including the end caps.
+Mincho uses `--font` for the coverage comparison only.
+
+### Noto Sans TC Regular
+
+Place the SVG font in `data/noto-sans-tc-regular.svg` or pass `--font PATH`.
+For the database checked into this repository:
+
+```sh
+../.venv/bin/python dictionary.py --typeface noto-sans-tc --db ../../desktop/resources/db/dict.db
+../.venv/bin/python verify_dictionary.py output/dictionary-noto-sans-tc.zip \
+  --db ../../desktop/resources/db/dict.db --offline
+```
+
+This writes animated SVGs in `output/dictionary-noto-sans-tc/` and a ZIP
+alongside it. Characters without a Noto outline appear in
+`missing-noto-sans-tc.csv` and are skipped. The exporter downloads the
+font license to `data/NotoSansTC-OFL.txt` if missing and includes it in the ZIP.
+
+`data-method="contours"` preserves the font's overlapping contours and
+their original stroke ends. Joined frames such as 口 are split into overlapping
+bars with flat ends. Ordered centerlines from the reference datasets or
+GlyphWiki guide the grouping of pieces into strokes. `data-method="template"`
+indicates a fallback to template cutting for a fused or incompatible outline.
+The manifest records `order_source`; all Noto stroke assignments are inferred.
+Inspect `count-review.csv` and regional variants before relying on the order.
+
+### Export reports
+
+* `manifest.csv` lists all files, their first database table, the outline
+  `source` and the separate `order_source`.
 * `missing-ukai.csv` lists exact code points without a nonempty `glyph` outline
-  in `ar-pl-ukai-cn.svg`. Presence in UKai is checked independently of rendering.
-* `inferred.csv` lists every character without an exact Make Me a Hanzi or
-  AnimCJK graphics record, including those borrowing a normalized form.
-  In Mincho mode every character is listed because segmentation is inferred.
+  in `ar-pl-ukai-cn.svg`.
+* `inferred.csv` lists characters whose strokes were inferred. Reviewed UKai
+  cuts are excluded.
 * `count-review.csv` flags discrepancies against Unihan `kTotalStrokes`.
   Regional variants can legitimately have different counts. Equal counts do
   not guarantee the order, segmentation or shape is correct.
@@ -56,7 +102,7 @@ means no guide was available or the bounded search found no close match using
 every segment exactly once. Those characters use the skeleton rules below.
 Matching is approximate, especially when regional forms differ.
 
-The default exporter prefers intact graphics records. It also checks AnimCJK Korean
+For stroke guides the default exporter prefers intact graphics records. It also checks AnimCJK Korean
 data. For uncovered characters it first tries normalized forms and fitted
 components. For difficult layouts and unavailable parts, a small JavaScript
 renderer embedded in `dictionary.py` renders GlyphWiki skeletons in a Mincho
@@ -103,19 +149,27 @@ Keep the same inputs for reproducible results. Some upstream datasets change
 over time. The verifier accepts the same input flags and reads only the files
 needed for its checks.
 
-## Animate a single UKai character
+## Animate a single character
 
 ```sh
 .venv/bin/python animate.py -c 啱 -o output/animated/啱.svg
 .venv/bin/python animate.py -c U+6728 -o output/animated/木.svg
+.venv/bin/python animate.py -c 啱 --typeface noto-sans-tc -o output/animated/啱-noto.svg
+.venv/bin/python animate.py -c 木 --typeface mincho -o output/animated/木-mincho.svg
 ```
 
 Open the SVG in a browser and reload to replay. Omit `-o` to write SVG to
 stdout. No frequency CSV is needed. This mode runs `strokes.py`'s segmentation
-and uses its ordered UKai outlines, including component guesses. The blue
+and uses its ordered outlines, including component guesses. The blue
 brush follows the selected template's centerlines mapped onto the glyph.
 Use `--ids`, `--graphics` or `--guides` as for single glyph segmentation
 below. Custom graphics files need a `medians` entry for each stroke.
+
+Both single-character tools default to UKai and accept `--font PATH` for
+an SVG font. `--typeface noto-sans-tc` selects the Noto font and contour
+matching. `--typeface mincho` uses GlyphWiki skeletons and requires the local
+KAGE files, Node.js, `Unihan.zip` and `order.tsv` from the dictionary setup.
+Mincho has its own outlines and guides; omit `--font` and `--guides`.
 
 ## Animated export from words.hk frequency data
 
@@ -148,19 +202,21 @@ Keep the accompanying Arphic license and attribution with the SVGs.
 
 ## Single glyph segmentation
 
-Run from `src/tools` with Python 3.11+:
+Run from `src/tools/stroke-order` with Python 3.11+:
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python strokes.py -c 木 -o output/木.svg
 .venv/bin/python strokes.py -c 鬱 --color -o output/鬱-color.svg
+.venv/bin/python strokes.py -c 漢 --typeface noto-sans-tc --color -o output/漢-noto.svg
+.venv/bin/python strokes.py -c 啱 --typeface mincho --color -o output/啱-mincho.svg
 .venv/bin/python -m unittest -v
 ```
 
 The default input is `fonts-arphic-ukai/svg/ar-pl-ukai-cn.svg`. The script
 looks for that checkout, `makemeahanzi`, and `animCJK` beside this repository.
-Missing files default to the corresponding downloads in `src/tools/data/`.
+Missing files default to the corresponding downloads in `src/tools/stroke-order/data/`.
 If UKai has no outline for the character, the script reports the character
 and code point on stderr and exits with status 1 before writing any output.
 To use your own filled outline:
@@ -191,10 +247,15 @@ rendered glyph. It selects the highest silhouette intersection over union
 particular convention, supply `--graphics /path/to/graphicsZhHant.txt` or
 another graphics file. Repeat the flag to compare multiple files.
 
-Matching uses a 512 × 512 grid. Each reference stroke keeps its overlapping
-regions, and unmatched ink goes to the nearest stroke. The resulting polygons
-cut the original vector outline with Skia PathOps. This preserves exterior
-curves while internal cuts are approximate. No model training is required.
+Matching uses a 512 × 512 grid. If the fitted reference strokes reproduce the
+input silhouette exactly, the script keeps their original vector outlines.
+Otherwise it matches shared reference endpoints to contour vertices in the
+input. It follows the input curves between junctions and fits the reference's
+hidden edges and Bézier caps between the matching corners. For overlapping
+KAGE polygons it finds the crossing points on the combined outline first.
+Both strokes can retain ink at a crossing. At ambiguous joins and for manual
+guides, it fits smooth quadratic curves to the boundaries between nearby
+strokes. Skia PathOps clips these regions to the original font outline.
 
 **Review the result.** A high template IoU indicates similar silhouettes.
 It cannot verify stroke order, hidden edges at intersections, or the correct

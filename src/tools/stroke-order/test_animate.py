@@ -1,8 +1,23 @@
 import unittest
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 from animate import GRAPHICS, IDS, animation, components, load, outline, single_character
-from strokes import IDS_FILES, SOURCES, UKAI, split
+from strokes import IDS_FILES, NOTO, SOURCES, UKAI, split
+
+
+class BrushTests(unittest.TestCase):
+    def test_ukai_brush_tracks_stroke_thickness(self):
+        svg = animation("二", [
+            ("M20 20H80V30H20Z", [(20, 25), (80, 25)]),
+            ("M10 50H90V90H10Z", [(10, 70), (90, 70)]),
+        ], "components", typeface="ukai", y_down=True)
+        thin, thick = svg.findall(".//polyline")
+        self.assertLess(float(thin.get("stroke-width")), float(thick.get("stroke-width")))
+        self.assertGreaterEqual(float(thick.get("stroke-width")), 40)
+        for brush in (thin, thick):
+            offset = brush.get("style").split(";")[0].split(":")[1]
+            self.assertEqual(brush.get("stroke-dasharray"), offset)
 
 
 @unittest.skipUnless(UKAI.exists() and SOURCES[0].exists(), "Needs UKai and graphics")
@@ -22,6 +37,26 @@ class SingleCharacterTests(unittest.TestCase):
 
     def test_direct(self):
         self.check_segmented_animation("木")
+
+    @unittest.skipUnless(NOTO.exists(), "Needs Noto Sans TC")
+    def test_noto_animation(self):
+        svg = single_character("木", typeface="noto-sans-tc")
+        self.assertEqual(svg.get("viewBox"), "0 0 1000 1000")
+        self.assertEqual(svg.get("data-typeface"), "noto-sans-tc")
+        self.assertEqual([p.get("d") for p in svg.findall(".//path[@class='outline']")],
+                         [p.get("d") for p in split(NOTO, "木")])
+        self.assertIn("0.9765625", svg.find("path").get("transform"))
+
+    def test_mincho_coordinates(self):
+        # KAGE's exported paths and medians use the same y-up frame as the
+        # dictionary exporter. Single-character SVGs use y-down coordinates.
+        strokes = [("M100 380H900V420H100Z", [(100, 400), (900, 400)])]
+        with patch("dictionary.single_mincho", return_value=(strokes, "GlyphWiki Mincho (inferred)")):
+            svg = single_character("一", typeface="mincho")
+        self.assertEqual(svg.get("data-typeface"), "mincho")
+        self.assertEqual(svg.find(".//polyline").get("points"), "100,500 900,500")
+        path = outline(svg.find(".//path[@class='outline']").get("d"))
+        self.assertEqual(path.bounds, (100, 480, 900, 520))
 
     @unittest.skipUnless(any(p.exists() for p in IDS_FILES), "Needs IDS data")
     def test_components(self):

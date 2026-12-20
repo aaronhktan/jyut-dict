@@ -10,15 +10,21 @@ def chains(raw, count):
     following = [[j for j, (_, q, *_) in enumerate(raw) if math.dist(p[-1], q[0]) <= 7]
                  for _, p, *_ in raw]
 
-    def extend(path):
-        yield path
+    def extend(path, median):
+        yield path, median
         if len(path) < min(4, len(raw) - count + 1):
             for j in following[path[-1]]:
                 if j not in path:
-                    yield from extend(path + (j,))
+                    yield from extend(path + (j,), median + raw[j][1])
+            # In 辶 the descending leg and its short tail both end at the
+            # corner. Offer the reversed tail only as a continuation.
+            if raw[path[-1]][3] == 32:
+                for j, (_, points, _, end) in enumerate(raw):
+                    if end == 7 and j not in path and points[-1] == median[-1]:
+                        yield path + (j,), median + points[::-1]
 
     for i in range(len(raw)):
-        yield from extend((i,))
+        yield from extend((i,), raw[i][1])
 
 
 def samples(points):
@@ -73,8 +79,7 @@ def match_reference(variants, strokes):
     for key, raw in variants.items():
         if len(raw) < len(strokes) or any(len(s[1]) < 2 for s in raw):
             continue
-        paths = list(chains(raw, len(strokes)))
-        medians = [[p for i in path for p in raw[i][1]] for path in paths]
+        paths, medians = zip(*chains(raw, len(strokes)))
         # Printed forms often fill a larger box than the handwriting. Fit only
         # for scoring; keep the original KAGE coordinates for the animation.
         ink = np.array([p for _, points, *_ in raw for p in points])

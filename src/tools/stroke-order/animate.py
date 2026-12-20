@@ -1,4 +1,4 @@
-"""Animate a single UKai character or the Han rows of charcount.csv."""
+"""Animate a single character or the Han rows of charcount.csv."""
 
 import argparse
 import csv
@@ -16,11 +16,12 @@ from xml.etree import ElementTree as ET
 
 from fontTools.pens.svgPathPen import SVGPathPen
 
-from graphics import REPOS, SOURCES, outline
+from graphics import SOURCES, outline
 
+DATA_DIR = Path(__file__).resolve().parent / "data"
 
-IDS = REPOS / "jyut-dict-character-strokes/tools/stroke_order/ids.txt"
-GRAPHICS = [*SOURCES, REPOS / "animCJK/graphicsJa.txt"]
+IDS = DATA_DIR / "cjkvi/ids.txt"
+GRAPHICS = [*SOURCES, DATA_DIR / "animCJK/graphicsJa.txt"]
 
 
 def frequencies(filename):
@@ -166,6 +167,10 @@ def component_builder(lookup, parts):
                 if a == "雨":
                     if snow := lookup("雪"):
                         first = snow[:8]
+                if a == "穴":
+                    # The compact roof has a hooked fifth stroke, unlike standalone 穴.
+                    if cave := lookup("窮"):
+                        first = cave[:5]
                 split = {"艹": 262, "艹": 260, "宀": 285, "冖": 245, "亠": 250,
                          "竹": 310, "穴": 360, "雨": 383, "罒": 298, "山": 337,
                          "𦥯": 530}.get(a, 478)
@@ -210,19 +215,76 @@ STYLE = """
 """
 
 
-def animation(c, strokes, source, *, y_down=False):
+def brush_radius(d, median, unit):
+    """Size the clipped brush to the distance from the pen path to the ink."""
+    segments = []
+    for a, b in zip(median, median[1:]):
+        start = complex(*a)
+        delta = complex(*b) - start
+        if delta:
+            segments.append((start, delta))
+    def distance(point, start, delta):
+        t = min(1, max(0, ((point - start) / delta).real))
+        return abs(point - start - t * delta)
+
+    # Sample edges and curves so rounded caps clear the whole outline.
+    from pathops import PathVerb
+    points, current, first = [], complex(0, 0), None
+    for verb, pts in outline(d):
+        if verb == PathVerb.MOVE:
+            current = complex(*pts[0])
+            if first is None:
+                first = current
+            points.append(current)
+        elif verb == PathVerb.LINE:
+            end = complex(*pts[0])
+            points.extend((1-t)*current + t*end for t in (0.25, 0.5, 0.75, 1))
+            current = end
+        elif verb == PathVerb.QUAD:
+            start, control, end = current, complex(*pts[0]), complex(*pts[1])
+            points.extend((1-t)**2*start + 2*t*(1-t)*control + t*t*end
+                          for t in (0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875))
+            points.append(end)
+            current = end
+        elif verb == PathVerb.CUBIC:
+            start, c1, c2 = current, complex(*pts[0]), complex(*pts[1])
+            end = complex(*pts[2])
+            points.extend((1-t)**3*start + 3*t*(1-t)**2*c1
+                          + 3*t*t*(1-t)*c2 + t**3*end
+                          for t in (t/8 for t in range(1, 8)))
+            points.append(end)
+            current = end
+    if first is not None and current != first:
+        points.extend((1-t)*current + t*first for t in (0.25, 0.5, 0.75, 1))
+    reach = max(min(distance(p, a, v) for a, v in segments) for p in points)
+    return math.ceil(reach + 6 * unit)
+
+
+def animation(c, strokes, source, *, y_down=False, viewbox="0 0 1024 1024", typeface=None,
+              exact_brush=False):
     svg = ET.Element("svg", xmlns="http://www.w3.org/2000/svg",
-                     viewBox="0 0 1024 1024", attrib={"data-source": source})
+                     viewBox=viewbox, attrib={"data-source": source})
+    if typeface:
+        svg.set("data-typeface", typeface)
+    if typeface == "noto-sans-tc":
+        svg.append(ET.Comment(" Noto Sans TC Regular, Copyright 2014-2021 Adobe. "
+                              "SIL Open Font License 1.1 (NotoSansTC-OFL.txt). "))
+    elif typeface == "ukai":
+        svg.append(ET.Comment(f" {date.today()}: AR PL UKai CN outlines segmented for animation. "
+                              "Arphic Public License (ARPHICPL.TXT). "))
     if source.startswith("GlyphWiki"):
-        svg.append(ET.Comment(f" {date.today()}: GlyphWiki skeleton rendered as timed strokes. "
+        svg.append(ET.Comment(f" {date.today()}: GlyphWiki skeleton used for stroke animation. "
                               "Copyright 2009 GlyphWiki Project. See GlyphWiki-LICENSE.txt. "))
-    else:
+    elif typeface not in ("noto-sans-tc", "ukai"):
         svg.append(ET.Comment(f" {date.today()}: converted Make Me a Hanzi / AnimCJK graphics "
                               "to timed SVG strokes, including component composition where needed. "
                               "Arphic Public License (ARPHICPL.TXT). "))
     ET.SubElement(svg, "title").text = c
     ET.SubElement(svg, "style").text = STYLE
+    x, y, w, h = map(float, viewbox.split())
+    unit = max(w, h)/1024
     ET.SubElement(svg, "path", d="M0 0L1024 1024M0 1024L1024 0M512 0V1024M0 512H1024",
+                  transform=f"translate({x:g} {y:g}) scale({w/1024} {h/1024})",
                   fill="none", stroke="lightgray", **{"stroke-dasharray": "4 4", "stroke-width": "4"})
     group = ET.SubElement(svg, "g")
     if not y_down:
@@ -237,8 +299,14 @@ def animation(c, strokes, source, *, y_down=False):
         length = sum(math.dist(a, b) for a, b in zip(median, median[1:]))
         if not d or not length:
             raise ValueError((c, i))
-        duration = round(225 + length * .82)
-        offset = math.ceil(length) + 80
+        duration = round(225 + length * .82 / unit)
+        radius = 72 * unit
+        if typeface == "ukai":
+            measured = brush_radius(d, median, unit)
+            # A remote fragment in an inferred cut should not inflate the brush.
+            radius = measured if exact_brush or source == "ukai.py" else min(measured, radius)
+        offset = math.ceil(length + radius + 8 * unit)
+        dash = offset if typeface == "ukai" else offset + math.ceil(90 * unit)
         ET.SubElement(grey, "path", id=f"s{i}", d=d, **{"class": "outline"})
         # Hide the black copy only until the brush finishes. Its resting state
         # is visible even after the browser discards the finished animation.
@@ -247,21 +315,25 @@ def animation(c, strokes, source, *, y_down=False):
         clip = ET.SubElement(defs, "clipPath", id=f"c{i}")
         ET.SubElement(clip, "use", href=f"#s{i}")
         ET.SubElement(brushes, "polyline", points=" ".join(f"{x},{y}" for x,y in median),
-                      **{"class": "brush", "clip-path": f"url(#c{i})", "stroke-width": "144",
-                         "stroke-dasharray": str(offset+90),
+                      **{"class": "brush", "clip-path": f"url(#c{i})", "stroke-width": f"{2*radius:g}",
+                         "stroke-dasharray": str(dash),
                          "style": f"--offset:{offset};animation-duration:{duration}ms;animation-delay:{start}ms"})
         start += duration + 150
     ET.indent(svg)
     return svg
 
 
-def single_character(char, graphics=None, guides=None, ids=None):
-    """Animate the exact UKai cuts and writing order selected by strokes.py."""
-    from strokes import SOURCES, UKAI, split
+def single_character(char, graphics=None, guides=None, ids=None, *, font=None, typeface=None):
+    """Animate the exact cuts and writing order selected by strokes.py."""
+    from strokes import SOURCES, split
 
-    segmented, medians = split(UKAI, char, graphics or SOURCES, guides, ids, with_medians=True)
+    segmented, medians = split(font, char, graphics or SOURCES, guides, ids,
+                               with_medians=True, typeface=typeface)
     pairs = zip((p.get("d") for p in segmented), medians, strict=True)
-    svg = animation(char, pairs, segmented.get("data-source"), y_down=True)
+    svg = animation(char, pairs, segmented.get("data-order-source", segmented.get("data-source")), y_down=True,
+                    viewbox=segmented.get("viewBox", "0 0 1024 1024"),
+                    typeface=segmented.get("data-typeface"),
+                    exact_brush=segmented.get("data-method") in ("reviewed", "perimeter"))
     svg.attrib.update(segmented.attrib)
     return svg
 
@@ -269,7 +341,9 @@ def single_character(char, graphics=None, guides=None, ids=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("csv", type=Path, nargs="?")
-    parser.add_argument("-c", "--character", help="Animate one UKai glyph, e.g. 啱 or U+5571")
+    parser.add_argument("-c", "--character", help="Animate one glyph, e.g. 啱 or U+5571")
+    parser.add_argument("--typeface", choices=("ukai", "mincho", "noto-sans-tc"))
+    parser.add_argument("--font", type=Path, help="SVG font path for -c")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--graphics", type=Path, action="append", help="Template source for -c")
     mode.add_argument("--guides", type=Path, help="Ordered stroke polylines for -c")
@@ -289,7 +363,8 @@ def main():
                 char = chr(int(char[2:], 16))
             if len(char) != 1:
                 parser.error("--character requires one character or a U+ code point")
-            svg = single_character(char, args.graphics, args.guides, args.ids)
+            svg = single_character(char, args.graphics, args.guides, args.ids,
+                                   font=args.font, typeface=args.typeface)
             if args.output:
                 args.output.parent.mkdir(parents=True, exist_ok=True)
                 ET.ElementTree(svg).write(args.output, encoding="utf-8")
@@ -305,8 +380,8 @@ def main():
         print(message, file=sys.stderr)
         return
 
-    if args.graphics or args.guides:
-        parser.error("--graphics and --guides require --character")
+    if args.graphics or args.guides or args.font or args.typeface:
+        parser.error("--graphics, --guides, --font and --typeface require --character")
     args.csv = args.csv or Path.home()/"Downloads/charcount.csv"
     args.output = args.output or Path("output/animated")
     graphics, sources = load()
@@ -325,8 +400,8 @@ def main():
         writer = csv.writer(stream)
         writer.writerow(("filename", "character", "frequency", "strokes", "source", "reference"))
         writer.writerows(manifest)
-    shutil.copy(REPOS/"makemeahanzi/APL/english/ARPHICPL.TXT", args.output)
-    shutil.copy(REPOS/"animCJK/licenses/COPYING.txt", args.output/"AnimCJK-COPYING.txt")
+    shutil.copy(DATA_DIR / "ARPHICPL.TXT", args.output)
+    shutil.copy(DATA_DIR / "AnimCJK-COPYING.txt", args.output / "AnimCJK-COPYING.txt")
     print(len(manifest), Counter(r[4] for r in manifest))
 
 

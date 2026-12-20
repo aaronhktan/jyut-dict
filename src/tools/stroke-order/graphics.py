@@ -6,11 +6,11 @@ import pathops
 from fontTools.svgLib.path import parse_path
 
 
-REPOS = Path(__file__).resolve().parents[3]
+DATA_DIR = Path(__file__).resolve().parent / "data"
 SOURCES = [
-    REPOS / "makemeahanzi/graphics.txt",
-    REPOS / "animCJK/graphicsZhHans.txt",
-    REPOS / "animCJK/graphicsZhHant.txt",
+    DATA_DIR / "makemeahanzi/graphics.txt",
+    DATA_DIR / "animCJK/graphicsZhHans.txt",
+    DATA_DIR / "animCJK/graphicsZhHant.txt",
 ]
 
 

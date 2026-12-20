@@ -1,6 +1,7 @@
 import argparse
 import csv
 import io
+import shutil
 import sqlite3
 import tarfile
 import tempfile
@@ -11,9 +12,16 @@ from unittest.mock import patch
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-from dictionary import export, font_chars, inventory, kind, render_skeleton
+import cv2
+import numpy as np
+import pathops
+
+from dictionary import (contour_strokes, export, font_chars, inventory, kind,
+                        reference_data, render_skeleton)
 from dictionary_data import DEFAULTS, GLYPHWIKI, add_inputs, prepare, store
 from mincho import match_reference
+from strokes import font_records, font_strokes, outline, raster, raster_frame, read_svg, union
+from verify_dictionary import verify
 
 
 class DictionaryTests(unittest.TestCase):
@@ -81,6 +89,260 @@ class DictionaryTests(unittest.TestCase):
                 with self.assertRaises(FileNotFoundError):
                     prepare(parser.parse_args(["--data", tmp, *options]), ["csv"])
 
+    def test_ukai_uses_font_ink_for_all_guide_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            args = SimpleNamespace(typeface="ukai", output=root/"result",
+                                   **{key: root/name for key, name in DEFAULTS.items()})
+            # A curved outline with a counter, deliberately unlike the guides.
+            glyph = "M50 0Q450 1200 850 0ZM380 100H520V200H380Z"
+            args.font.write_text('<svg><font horiz-adv-x="900"><font-face ascent="800"/>'
+                                 + "".join(f'<glyph unicode="{c}" d="{glyph}"/>' for c in "一蟚蟙")
+                                 + '</font></svg>', encoding="utf-8")
+            def lookup(c, *_):
+                if c != "蟙":
+                    guide = [("M0 0H800V100H0Z", [(0, 50), (800, 50)])]
+                    return guide, "components" if c == "蟚" else "graphics", c
+
+            segment = [[[[20, 100], [180, 100], [180, 105]]], [[20, 100], [180, 100]], 0, 0]
+            with (patch("dictionary.inventory", return_value=dict.fromkeys("一蟚蟙二", "entries")),
+                  patch("dictionary.frequencies", return_value={}),
+                  patch("dictionary.stroke_data", return_value=({}, {})),
+                  patch("dictionary.reference_data", return_value=({}, lookup)),
+                  patch("dictionary.kage_shapes", return_value=[("蟙", {"u87d9": [segment]})]),
+                  patch("dictionary.shutil.copy", side_effect=lambda src, dest: dest.touch())):
+                export(args)
+            with ZipFile(root/"result.zip") as archive:
+                self.assertIn("二,U+4E8C", archive.read("result/missing-ukai.csv").decode())
+                rows = list(csv.DictReader(io.StringIO(archive.read("result/manifest.csv").decode())))
+                self.assertEqual({r["character"]: r["order_source"] for r in rows},
+                                 {"一": "graphics", "蟚": "components", "蟙": "GlyphWiki (inferred)"})
+                for row in rows:
+                    svg = ET.fromstring(archive.read("result/" + row["filename"]))
+                    self.assertEqual(svg.get("data-typeface"), "ukai")
+                    self.assertEqual(svg.get("data-source"), "AR PL UKai CN")
+                    self.assertEqual(svg.get("data-order-source"), row["order_source"])
+                    expected, attrs = read_svg(args.font, row["character"])
+                    self.assertEqual(svg.get("viewBox"), attrs["viewBox"])
+                    actual = union(outline(p.get("d")) for p in svg.find("{*}g")[1])
+                    self.assertLess(pathops.op(expected, actual, pathops.PathOp.XOR).area, .01)
+
+    @unittest.skipUnless(shutil.which("node") and all(
+        (Path("data")/name).exists() for key, name in DEFAULTS.items() if key != "db"),
+        "requires cached dictionary inputs and Node")
+    def test_ukai_font_outlines_and_stroke_ownership(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            args = SimpleNamespace(typeface="ukai", output=root/"result", offline=True,
+                                   data=Path("data"), **{k: Path("data")/v for k,v in DEFAULTS.items()})
+            args.db = root/"test.db"
+            conn = sqlite3.connect(args.db)
+            conn.executescript("""
+                CREATE TABLE entries(traditional, simplified);
+                CREATE TABLE definitions(definition);
+                CREATE TABLE examples(traditional, simplified);
+                CREATE TABLE example_translations(translation);
+                INSERT INTO entries VALUES ('蟚蟙藚䊆㗅㜮㶥㝃䆲圚㕭䆐乮乗䶉䴴', NULL);
+            """)
+            conn.close()
+            export(args)
+            verify(root/"result.zip", args)
+            self.check_reviewed_strokes(args)
+            self.check_contour_segmentation(args)
+            self.check_contour_ukai_regressions(args)
+            # Repositioning the brush on 圚 rasterizes an all-off-curve loop.
+            svg = ET.parse(next(args.output.glob("圚-*.svg"))).getroot()
+            self.assertEqual(len(svg.find("{*}g")[1]), 15)
+            for c, count in [("㗅", 12), ("㜮", 17), ("㶥", 7), ("㝃", 10), ("䆲", 16)]:
+                with self.subTest(character=c):
+                    svg = ET.parse(next(args.output.glob(f"{c}-*.svg"))).getroot()
+                    strokes = [outline(p.get("d")) for p in svg.find("{*}g")[1]]
+                    self.assertEqual(len(strokes), count)
+                    for i, stroke in enumerate(strokes, 1):
+                        self.assertEqual(len(list(stroke.contours)), 1, i)
+                    glyph, _ = read_svg(args.font, c)
+                    difference = pathops.op(glyph, union(strokes), pathops.PathOp.XOR)
+                    self.assertLess(difference.area / glyph.area, .0001)
+                    if c == "㗅":
+                        # The full top-right turn belongs to 口, never 胡.
+                        self.assertTrue(strokes[1].contains((269, 290)))
+                        self.assertGreater(strokes[3].bounds[0], 280)
+                    elif c == "㜮":
+                        # The sloping stroke and the short bar meet near y=350.
+                        self.assertLess(strokes[6].bounds[2], 693)
+                        self.assertGreater(strokes[10].bounds[1], 300)
+                    elif c == "㶥":
+                        # Neither bar of 干 should take a tail from its stem.
+                        self.assertLess(strokes[4].bounds[3], 240)
+                        self.assertLess(strokes[5].bounds[3], 490)
+                        self.assertLess(strokes[6].bounds[2], 670)
+                    elif c == "㝃":
+                        # The last hook is isolated. The lower bar of 免 shares
+                        # ink with the falling stroke, but never with the hook.
+                        self.assert_stroke_owners(strokes, [
+                            (388, 216), (276, 834), (124, 624), (620, 94), (734, 188),
+                            (466, 420), (802, 382), (650, 545), (616, 438), (946, 842),
+                        ])
+                        self.assertGreater(strokes[9].bounds[1], 575)
+                        self.assertTrue(all(p.contains((615, 544)) for p in strokes[7:9]))
+                    elif c == "䆲":
+                        # Check the ends of all five roof strokes and the dot
+                        # and bar of 广 immediately below them.
+                        self.assert_stroke_owners(strokes, [
+                            (564, 108), (206, 312), (713, 228), (281, 347), (752, 282),
+                            (535, 355), (522, 377), (267, 390), (708, 516), (798, 574),
+                            (648, 668), (522, 926), (388, 764), (322, 880), (748, 738),
+                            (798, 898),
+                        ])
+                        self.assertLess(strokes[0].bounds[3], 125)
+                        self.assertGreater(strokes[4].bounds[0], 560)
+                        self.assertGreater(strokes[6].bounds[1], 320)
+            # Boolean comparison itself fails on 䊆, so compare rendered ink.
+            svg = ET.parse(next(args.output.glob("䊆-*.svg"))).getroot()
+            glyph, _ = read_svg(args.font, "䊆")
+            target, scale, dx, dy, _ = raster_frame(glyph)
+            strokes = svg.find("{*}g")[1]
+            self.assertEqual(len(strokes), 12)
+            ink = np.maximum.reduce([raster(outline(p.get("d")).transform(scale, 0, 0, scale, dx, dy))
+                                     for p in strokes])
+            expected = raster(target)
+            self.assertLess(np.count_nonzero(ink != expected), .01 * np.count_nonzero(expected))
+            for c in "蟚蟙藚":
+                svg = ET.parse(next(args.output.glob(f"{c}-*.svg"))).getroot()
+                glyph, _ = read_svg(args.font, c)
+                strokes = [outline(p.get("d")) for p in svg.find("{*}g")[1]]
+                self.assertEqual(len(strokes), 18)
+                difference = pathops.op(glyph, union(strokes), pathops.PathOp.XOR)
+                self.assertLess(difference.area / glyph.area, .0001, c)
+
+    def check_reviewed_strokes(self, args):
+        # Probe the arms as well as the shared ink inside the crossings.
+        examples = {
+            "㕭": (7, {(571, 458): [5, 6], (589, 520): [6]}),
+            "䆐": (30, {(630, 485): [10], (491, 506): [8], (432, 142): [1, 4]}),
+            "乮": (6, {(230, 277): [2], (808, 156): [4]}),
+            "乗": (9, {(361, 436): [3, 4], (510, 417): [3, 7], (375, 525): [4]}),
+            "䶉": (23, {(842, 878): [13], (719, 632): [22], (927, 771): [13]}),
+            "䴴": (16, {(349, 219): [1, 2], (445, 778): [11], (783, 333): [13]}),
+        }
+        for c, (count, probes) in examples.items():
+            with self.subTest(character=c):
+                svg = ET.parse(next(args.output.glob(f"{c}-*.svg"))).getroot()
+                expected_method = "perimeter" if c in "㕭乮乗" else "reviewed"
+                self.assertEqual(svg.get("data-method"), expected_method)
+                _, grey, _, brushes = svg.find("{*}g")
+                strokes = [outline(p.get("d")) for p in grey]
+                self.assertEqual(len(strokes), count)
+                glyph, _ = read_svg(args.font, c)
+                self.assertLess(pathops.op(glyph, union(strokes), pathops.PathOp.XOR).area, .01)
+                for point, expected in probes.items():
+                    self.assertEqual([i for i, p in enumerate(strokes, 1) if p.contains(point)],
+                                     expected, point)
+                for i, (stroke, brush) in enumerate(zip(strokes, brushes, strict=True), 1):
+                    with self.subTest(stroke=i):
+                        self.assertEqual(len(list(stroke.contours)), 1)
+                        # At the end of the blue sweep every part of the cut
+                        # should already be visible before the black copy appears.
+                        ink = raster(stroke.transform(.49, 0, 0, .49))
+                        line = np.ones_like(ink)
+                        points = np.array([q.split(",") for q in brush.get("points").split()], float)
+                        cv2.polylines(line, [np.rint(points * .49).astype(np.int32)], False, 0, 1)
+                        distance = cv2.distanceTransform(line, cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
+                        self.assertLessEqual(distance[ink > 0].max(), .49 * float(brush.get("stroke-width")) / 2)
+
+    def check_contour_segmentation(self, args):
+        """Measure the contour-first path directly, without manual overrides."""
+        from defusedxml.ElementTree import iterparse
+        records = {c: record for c, record in font_records(
+            iterparse(args.font, events=("start", "end"))) if c and c in "㕭乮乗㾀"}
+        _, lookup = reference_data(args, dict.fromkeys("㕭乮乗㾀", "entries"))
+        for c in "㕭乮乗":
+            with self.subTest(character=c):
+                template, _, _ = lookup(c, None, True)
+                automatic = contour_strokes(records[c], template)
+                self.assertIsNotNone(automatic)
+                manual, method = font_strokes(records[c], template, char=c)
+                self.assertEqual(method, "reviewed")
+                glyph = outline(records[c][0]).transform(1, 0, 0, -1, 0, records[c][1])
+                strokes = []
+                for (auto_path, _), (manual_path, _) in zip(automatic, manual, strict=True):
+                    p, q = outline(auto_path), outline(manual_path)
+                    strokes.append(p)
+                    self.assertEqual(len(list(p.contours)), 1)
+                    intersection = pathops.op(p, q, pathops.PathOp.INTERSECTION).area
+                    combined = pathops.op(p, q, pathops.PathOp.UNION).area
+                    self.assertGreater(intersection / combined, .94)
+                self.assertLess(pathops.op(glyph, union(strokes), pathops.PathOp.XOR).area
+                                / glyph.area, .001)
+        # 㾀 has two contours meeting at a repeated vertex. Arc identity must
+        # not depend on coordinate keys.
+        template, _, _ = lookup("㾀", None, True)
+        automatic = contour_strokes(records["㾀"], template)
+        self.assertIsNotNone(automatic)
+        self.assertEqual(len(automatic), len(template))
+        glyph = outline(records["㾀"][0]).transform(1, 0, 0, -1, 0, records["㾀"][1])
+        strokes = [outline(d) for d, _ in automatic]
+        self.assertLess(pathops.op(glyph, union(strokes), pathops.PathOp.XOR).area
+                        / glyph.area, .001)
+
+    def check_contour_ukai_regressions(self, args):
+        """Contour-first cuts for fused/counter-heavy UKai glyphs."""
+        from defusedxml.ElementTree import iterparse
+        expected = {"鱹": 28, "鱫": 24, "鰴": 22, "𤨪": 15, "𦏵": 9}
+        records = {c: record for c, record in font_records(
+            iterparse(args.font, events=("start", "end"))) if c and c in expected}
+        _, lookup = reference_data(args, expected)
+        for c, count in expected.items():
+            with self.subTest(character=c):
+                template, _, _ = lookup(c, None, True)
+                automatic = contour_strokes(records[c], template, char=c)
+                self.assertIsNotNone(automatic)
+                self.assertEqual(len(automatic), count)
+                glyph = pathops.simplify(outline(records[c][0]).transform(
+                    1, 0, 0, -1, 0, records[c][1]))
+                strokes = [outline(d) for d, _ in automatic]
+                self.assertLess(pathops.op(glyph, union(strokes),
+                                           pathops.PathOp.XOR).area / glyph.area, .0001)
+                for i, (stroke, (_, median)) in enumerate(
+                        zip(strokes, automatic, strict=True), 1):
+                    # UKai splits the grass horizontal of 鱹 into two pieces.
+                    expected = 2 if (c, i) == ("鱹", 12) else 1
+                    self.assertEqual(len(list(stroke.contours)), expected, i)
+                    points = [tuple(q) for q in median]
+                    self.assertTrue(all(stroke.contains(q) for q in points), c)
+
+    def assert_stroke_owners(self, strokes, points):
+        """Each probe is inside exactly one stroke, in writing order."""
+        self.assertEqual(len(strokes), len(points))
+        for i, point in enumerate(points, 1):
+            with self.subTest(stroke=i, point=point):
+                owners = [j for j, p in enumerate(strokes, 1) if p.contains(point)]
+                self.assertEqual(owners, [i])
+
+    def test_noto_export_preserves_font_and_reports_absent_glyphs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            args = SimpleNamespace(typeface="noto-sans-tc", data=root, output=root/"result",
+                                   **{key: root/name for key, name in DEFAULTS.items()})
+            args.font.write_text('<svg><font horiz-adv-x="1000"><font-face ascent="880"/>'
+                                 '<glyph unicode="一" d="M50 400H950V320H50Z"/></font></svg>')
+            def lookup(*args):
+                return [("unused", [(50, 410), (950, 410)])], "graphics", "一"
+
+            with (patch("dictionary.inventory", return_value={"一": "entries", "二": "entries"}),
+                  patch("dictionary.frequencies", return_value={"一": 4}),
+                  patch("dictionary.stroke_data", return_value=({"一": 1}, {})),
+                  patch("dictionary.reference_data", return_value=({"一": []}, lookup)),
+                  patch("dictionary.shutil.copy", side_effect=lambda src, dest: dest.touch())):
+                export(args)
+            with ZipFile(root/"result.zip") as archive:
+                svg = ET.fromstring(archive.read("result/一-4.svg"))
+                self.assertEqual(svg.get("data-typeface"), "noto-sans-tc")
+                self.assertEqual(svg.get("data-method"), "contours")
+                self.assertEqual(svg.get("data-order-source"), "graphics")
+                self.assertIn("二,U+4E8C", archive.read("result/missing-noto-sans-tc.csv").decode())
+                self.assertIn("result/NotoSansTC-OFL.txt", archive.namelist())
+
     def test_mincho_uses_skeleton_even_for_common_character(self):
         segment = [[[[20, 100], [180, 100], [180, 105]]], [[20, 100], [180, 100]], 0, 0]
         def lookup(*args):
@@ -123,6 +385,28 @@ class DictionaryTests(unittest.TestCase):
         # An unused, disconnected segment must force fallback, never disappear.
         raw.append(([8], [(10, 180), (20, 190)], 0, 0))
         self.assertIsNone(match_reference({"u4f62-g": raw}, reference))
+
+    def test_mincho_這_writes_言_before_辶(self):
+        # u9019-g draws 辶 first, with two segments ending at (50, 154).
+        segments = [[(23, 25), (56, 56)], [(14, 89), (50, 89)],
+                    [(50, 89), (50, 154)], [(17, 179), (50, 154)],
+                    [(32, 169), (178, 176)], [(107, 14), (128, 40)],
+                    [(70, 49), (186, 49)], [(81, 72), (169, 72)],
+                    [(79, 92), (172, 92)], [(90, 114), (90, 148)],
+                    [(90, 114), (160, 114)], [(160, 114), (160, 148)],
+                    [(90, 148), (156, 148)]]
+        raw = [([i], m, 0, end) for i, (m, end) in enumerate(zip(
+            segments, [8, 2, 32, 7, 0, 8, 0, 0, 0, 13, 2, 23, 2]))]
+        guides = [[(600, 830), (680, 759)], [(435, 628), (862, 674)],
+                  [(527, 527), (728, 560)], [(547, 433), (733, 460)],
+                  [(484, 333), (563, 150)], [(530, 336), (761, 333), (703, 239)],
+                  [(579, 178), (762, 207)], [(226, 775), (341, 680)],
+                  [(101, 483), (294, 497), (255, 371), (302, 262), (274, 198)],
+                  [(89, 153), (295, 176), (769, 31), (982, 68)]]
+        _, groups = match_reference({"u9019-g": raw}, [("", m) for m in guides])
+        self.assertEqual([p for p, _ in groups],
+                         [[5], [6], [7], [8], [9], [10, 11], [12], [0], [1, 2, 3], [4]])
+        self.assertEqual(groups[8][1][-1], (17, 179))
 
     def test_inventory(self):
         with tempfile.TemporaryDirectory() as tmp:
