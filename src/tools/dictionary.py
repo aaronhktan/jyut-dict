@@ -308,6 +308,14 @@ def export(args):
     freq = frequencies(args.csv)
     counts, orders = stroke_data(args.unihan, args.order)
     mincho = args.typeface == "mincho"
+    if not mincho:
+        missing = [c for c in chars if c not in font]
+        if missing:
+            print(f"Ukai font missing {len(missing)} characters, skipping them", flush=True)
+            # Log first few missing characters for reference
+            sample = ", ".join(missing[:20])
+            print(f"  Examples: {sample}{'...' if len(missing) > 20 else ''}", flush=True)
+        chars = {c: origin for c, origin in chars.items() if c in font}
     graphics, lookup = reference_data(args, chars)
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
