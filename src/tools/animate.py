@@ -8,6 +8,7 @@ import shutil
 import unicodedata
 from collections import Counter
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -74,6 +75,10 @@ DONORS = {
     "𧾷": ("路", 7), "魚": ("鮮", 11), "馬": ("騎", 10), "犭": ("獨", 3),
     "彳": ("徑", 3), "目": ("睛", 5), "飠": ("飯", 8), "山": ("峰", 3),
     "礻": ("神", 4), "骨": ("體", 10), "身": ("躲", 7), "革": ("鞋", 9),
+    "王": ("珠", 4), "牛": ("物", 4), "衤": ("被", 5), "阝": ("院", 2),
+    "巾": ("帽", 3), "冫": ("冰", 2), "纟": ("线", 3), "钅": ("银", 5),
+    "讠": ("话", 2), "饣": ("饭", 3), "马": ("骑", 3), "鱼": ("鲜", 8),
+    "耳": ("聰", 6), "弓": ("張", 3), "舟": ("船", 6),
 }
 
 
@@ -110,9 +115,12 @@ def components(g, ids):
               + fit(g["灬"], 110, 760, 925, 945),
     })
 
+    @lru_cache(maxsize=2048)
     def build(c):
         if c in g:
             return g[c]
+        if c in parts.get(c, ""):
+            raise ValueError(f"Recursive decomposition: {c}")
         tokens = iter(parts[c])
 
         def parse(root=False):
@@ -128,7 +136,7 @@ def components(g, ids):
                     donor, n = DONORS[a]
                     first = g[donor][:n]
                 split = 490 if a not in DONORS else 380
-                if a and a in "亻忄氵扌口彳":
+                if a and a in "亻忄氵扌口彳阝冫纟讠饣":
                     split = 315
                 if len(second) <= 5:
                     split += 50
@@ -141,9 +149,12 @@ def components(g, ids):
             if op == "⿱":
                 if a == "竹":
                     first = g["⺮"]
+                if a == "雨":
+                    first = g["雪"][:8]
                 split = {"艹": 262, "艹": 260, "宀": 285, "冖": 245, "亠": 250,
-                         "竹": 310, "穴": 360, "𦥯": 530}.get(a, 478)
-                if len(second) < 5:
+                         "竹": 310, "穴": 360, "雨": 383, "罒": 298, "山": 337,
+                         "𦥯": 530}.get(a, 478)
+                if len(second) < 5 and len(first) > 4:
                     split = max(split, 564)
                 inset = 190 if a in ("日", "自", "口") else 76
                 return fit(first, inset, 60, 1024-inset, split) + fit(second, 73, split+18, 951, 952)
@@ -153,21 +164,22 @@ def components(g, ids):
                     cuts = [55, 310, 540, 975]
                     return sum((fit(s, 102, cuts[i], 922, cuts[i+1]-12) for i,s in enumerate(items)), [])
                 return sum((fit(s, 50+315*i, 85, 350+315*i, 955) for i,s in enumerate(items)), [])
-            if op == "⿴":
+            if op == "⿴" and a == "囗":
                 return first[:2] + fit(second, 337, 287, 685, 719) + first[2:]
-            if op == "⿵":
+            if op == "⿵" and a == "門":
                 return first + fit(second, 344, 446, 670, 825)
             if op == "⿸":
                 box = {"疒": (340, 326, 927, 952), "尸": (345, 420, 949, 956)}[a]
                 return first + fit(second, *box)
-            if op == "⿷":
+            if op == "⿷" and a == "匚":
                 return first[:1] + fit(second, 350, 235, 845, 769) + first[1:]
             if op == "⿺" and a == "辶":
                 return fit(second, 330, 75, 880, 692) + first
             raise ValueError((c, op))
 
         result = parse(root=True)
-        assert next(tokens, None) is None, c
+        if next(tokens, None) is not None:
+            raise ValueError(f"Invalid decomposition: {c}")
         return result
 
     return build, parts
@@ -186,9 +198,13 @@ STYLE = """
 def animation(c, strokes, source):
     svg = ET.Element("svg", xmlns="http://www.w3.org/2000/svg",
                      viewBox="0 0 1024 1024", attrib={"data-source": source})
-    svg.append(ET.Comment(f" {date.today()}: converted Make Me a Hanzi / AnimCJK graphics "
-                          "to timed SVG strokes, including component composition where needed. "
-                          "Arphic Public License (ARPHICPL.TXT). "))
+    if source.startswith("GlyphWiki"):
+        svg.append(ET.Comment(f" {date.today()}: GlyphWiki skeleton rendered as timed strokes. "
+                              "Copyright 2009 GlyphWiki Project. See GlyphWiki-LICENSE.txt. "))
+    else:
+        svg.append(ET.Comment(f" {date.today()}: converted Make Me a Hanzi / AnimCJK graphics "
+                              "to timed SVG strokes, including component composition where needed. "
+                              "Arphic Public License (ARPHICPL.TXT). "))
     ET.SubElement(svg, "title").text = c
     ET.SubElement(svg, "style").text = STYLE
     ET.SubElement(svg, "path", d="M0 0L1024 1024M0 1024L1024 0M512 0V1024M0 512H1024",

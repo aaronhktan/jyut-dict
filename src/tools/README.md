@@ -1,5 +1,56 @@
 # Split a Chinese glyph into SVG strokes
 
+## Dictionary export
+
+Run `.venv/bin/python dictionary.py` from `src/tools` with the local checkouts
+and data below. The database is opened read-only. Output is in
+`output/dictionary/` and `output/dictionary.zip`, separate from the earlier CSV
+export. The scan includes both headword forms, both example forms, definitions
+and translations. It selects individual Han code points through Unicode 17,
+including radicals, compatibility ideographs, CJK strokes and 〇. The count in
+each filename comes from `charcount.csv`; `0` means absent from that list.
+Canonically equivalent names can collide on macOS, so compatibility characters
+that normalize to other code points get their own `compatibility/U+…/` folders.
+Run `.venv/bin/python verify_dictionary.py` to compare the archive against the
+database, font and reference coverage and check stroke geometry.
+
+* `manifest.csv` lists all files, their first database table and their source.
+* `missing-ukai.csv` lists exact code points without a nonempty `glyph` outline
+  in `ar-pl-ukai-cn.svg`. Presence in UKai is checked independently of rendering.
+* `inferred.csv` lists every character without an exact Make Me a Hanzi or
+  AnimCJK graphics record, including those borrowing a normalized form.
+* `count-review.csv` flags discrepancies against Unihan `kTotalStrokes`.
+  Regional variants can legitimately have different counts. Equal counts do
+  not guarantee the order, segmentation or shape is correct.
+
+The exporter prefers intact graphics records. It also checks AnimCJK Korean
+data. For uncovered characters it first tries normalized forms and fitted
+components. For difficult layouts and unavailable parts, `kage.cjs` renders
+GlyphWiki skeletons in a Mincho style. The exporter estimates pen turns from
+touching endpoints, using reference counts where available. When the five
+stroke categories match the published sequence as a multiset, it orders them
+accordingly, preserving relative order within each category. Other skeletons
+retain construction order. Review inferred results before teaching from them.
+
+The data cache is under `output/` and can be recreated with Node.js, npm
+and these commands (upstream changes may affect results):
+
+```sh
+mkdir -p output/kage
+curl -fsSL https://glyphwiki.org/dump.tar.gz -o output/kage/dump.tar.gz
+tar -xzf output/kage/dump.tar.gz -C output/kage dump_newest_only.txt dump_all_versions.txt LICENSE.txt
+npm install --prefix output/kage --ignore-scripts @kurgm/kage-engine@0.7.0
+curl -fsSL https://www.unicode.org/Public/17.0.0/ucd/Unihan.zip -o output/Unihan.zip
+curl -fsSL https://www.babelstone.co.uk/CJK/IDS.TXT -o output/IDS.TXT
+curl -fsSL https://raw.githubusercontent.com/takushun-wu/han-ideographs-stroke-order/main/order.tsv -o output/order.tsv
+curl -fsSL https://raw.githubusercontent.com/takushun-wu/han-ideographs-stroke-order/main/LICENSE -o output/order-LICENSE.txt
+```
+
+Keep the sibling `unihan-database` checkout for its Unicode license. Sources
+include CJKVI/CHISE and Andrew West's BabelStone IDS, the GlyphWiki Project,
+Unicode 17 Unihan and takushun-wu's stroke categories. Distribute the included
+licenses with the diagrams.
+
 ## Animated export from words.hk frequency data
 
 After installing the requirements below, run:
