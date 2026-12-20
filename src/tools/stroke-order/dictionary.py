@@ -183,7 +183,22 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
     preferences = costs.max(axis=1, keepdims=True) - costs
     votes = preferences / np.maximum(preferences.sum(axis=1, keepdims=True), 1e-9)
 
-    def join_edges(chains):
+    def median_fraction(median, point):
+        lengths = np.r_[0, np.cumsum(np.linalg.norm(
+            np.diff(np.asarray(median, float), axis=0), axis=1))]
+        total = max(lengths[-1], 1e-9)
+        best = (math.inf, 0.0)
+        for k, (a, b) in enumerate(zip(median, median[1:])):
+            a, b = np.asarray(a, float), np.asarray(b, float)
+            edge = b - a
+            span = edge @ edge
+            u = 0 if span == 0 else max(0, min(1, ((np.asarray(point, float) - a) @ edge) / span))
+            gap = float(np.linalg.norm(np.asarray(point, float) - (a + u * edge)))
+            if gap < best[0]:
+                best = (gap, (lengths[k] + u * (lengths[k + 1] - lengths[k])) / total)
+        return best[1]
+
+    def join_edges(chains, owner):
         """Close an ordered list of exposed chains with vector bridges or caps."""
         path = pathops.Path()
         pen = path.getPen()
@@ -198,7 +213,26 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
             if len(chains) == 1:
                 x, y = end
                 u, v = following
-                pen.qCurveTo(((x+u)/2 + .4*(v-y), (y+v)/2 - .4*(u-x)), following)
+                control = ((x+u)/2 + .4*(v-y), (y+v)/2 - .4*(u-x))
+                pixel = np.clip(np.rint(np.asarray(control) * scale + [dx, dy]).astype(int),
+                                0, segmentation.SIZE - 1)
+                hits = [j for j, mask in enumerate(aligned) if mask[pixel[1], pixel[0]]]
+                median = medians[owner]
+                t1 = median_fraction(median, end)
+                t2 = median_fraction(median, following)
+                terminal = (t1 <= .25 and t2 <= .25) or (t1 >= .75 and t2 >= .75)
+                length = sum(math.dist(a, b) for a, b in zip(median, median[1:]))
+                width = (float(np.count_nonzero(aligned[owner])) / (scale * scale)
+                         / max(length, 1e-9)) if length else 0
+                chord = math.dist(end, following)
+                if terminal and chord <= 1.25 * max(width, 1e-9):
+                    # A small terminal gap gets a rounded brush cap.
+                    pen.qCurveTo(((x+u)/2 + (v-y), (y+v)/2 - (u-x)), following)
+                elif hits and owner not in hits:
+                    # A cap that only lands inside another stroke is a junction bump.
+                    pen.lineTo(following)
+                else:
+                    pen.qCurveTo(control, following)
             else:
                 pen.lineTo(following)
         pen.closePath()
@@ -254,13 +288,15 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
                     chains[0][0] = last[0]
                     chains[0][1] = last[1] + chains[0][1]
                 try:
-                    path = join_edges(chains)
+                    path = join_edges(chains, i)
                     if path.area <= 0 or path.clockwise:
                         continue
                     clipped = pathops.op(path, body, pathops.PathOp.INTERSECTION)
                     if not clipped.area or len(list(clipped.contours)) != 1:
                         continue
                     candidate = clipped if abs(clipped.area - path.area) > .01 else path
+                    if len(list(candidate.contours)) != 1:
+                        continue
                     hits = sum(candidate.contains(tuple(q)) for q in median)
                     l, bottom, r, top = candidate.bounds
                     mx = [q[0] for q in median]
@@ -310,6 +346,17 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
             return None
         return paths
 
+    def score_candidate(candidate):
+        hits = sum(path.contains(tuple(point))
+                   for path, median in zip(candidate, medians, strict=True)
+                   for point in median)
+        overlap = sum(path.area for path in candidate) - segmentation.union(candidate).area
+        return hits, -overlap, path_guide_score(candidate, medians)
+
+    ranks = np.argsort(-votes, axis=1)
+    margin = [votes[i, ranks[i, 0]] - votes[i, ranks[i, 1]] for i in range(len(arcs))]
+    candidates = sorted(range(len(arcs)), key=lambda i: margin[i])[:8]
+
     result = build(owners)
     if result is not None:
         return result
@@ -318,15 +365,7 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
     def prefer(paths):
         if filled is None:
             return paths
-
-        def score(candidate):
-            hits = sum(path.contains(tuple(point))
-                       for path, median in zip(candidate, medians, strict=True)
-                       for point in median)
-            overlap = sum(path.area for path in candidate) - segmentation.union(candidate).area
-            return hits, -overlap, path_guide_score(candidate, medians)
-
-        return filled if score(filled) > score(paths) else paths
+        return filled if score_candidate(filled) > score_candidate(paths) else paths
 
     # Repair only the least certain arcs, preferring the result closest to the
     # established template cut so uncertain guide regions cannot take over.
@@ -345,9 +384,6 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
             total += intersection / max(combined, 1e-6)
         return total
 
-    ranks = np.argsort(-votes, axis=1)
-    margin = [votes[i, ranks[i, 0]] - votes[i, ranks[i, 1]] for i in range(len(arcs))]
-    candidates = sorted(range(len(arcs)), key=lambda i: margin[i])[:8]
     best = None
     for i in candidates:
         for owner in ranks[i, 1:4]:
@@ -357,7 +393,8 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
             trial[i] = owner
             paths = build(trial)
             if paths is not None:
-                key = (similarity(paths), -(votes[i, owners[i]] - votes[i, owner]))
+                key = (similarity(paths),
+                       -(votes[i, owners[i]] - votes[i, owner]))
                 if best is None or key > best[0]:
                     best = key, paths
     if best:
@@ -365,6 +402,7 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
     if n <= 12:
         # Two neighboring arcs often need to trade owners together around a
         # fused junction. Search only the least certain arcs and alternatives.
+        fallback = None
         for position, i in enumerate(candidates[:8]):
             for j in candidates[position+1:8]:
                 for oi in ranks[i, 1:5]:
@@ -375,18 +413,40 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
                             continue
                         trial = owners.copy()
                         trial[i], trial[j] = oi, oj
+                        loss = (votes[i, owners[i]] + votes[j, owners[j]]
+                                - votes[i, oi] - votes[j, oj])
                         paths = build(trial)
                         if paths is not None:
-                            loss = (votes[i, owners[i]] + votes[j, owners[j]]
-                                    - votes[i, oi] - votes[j, oj])
                             key = (similarity(paths), -loss)
                             if best is None or key > best[0]:
                                 best = key, paths
         if best:
             return prefer(best[1])
+        # Only when no exact cut exists, admit trials with a tiny cap gap.
+        for position, i in enumerate(candidates[:4]):
+            for j in candidates[position+1:4]:
+                for oi in ranks[i, 1:5]:
+                    if oi == owners[i]:
+                        continue
+                    for oj in ranks[j, 1:5]:
+                        if oj == owners[j]:
+                            continue
+                        trial = owners.copy()
+                        trial[i], trial[j] = oi, oj
+                        paths = build(trial)
+                        if paths is None:
+                            paths = build(trial, allow_missing=True)
+                        if paths is None:
+                            continue
+                        loss = (votes[i, owners[i]] + votes[j, owners[j]]
+                                - votes[i, oi] - votes[j, oj])
+                        key = (*score_candidate(paths), similarity(paths), -loss)
+                        if fallback is None or key > fallback[0]:
+                            fallback = key, paths
+        if fallback:
+            return prefer(fallback[1])
     # If the ownership is already sound, close tiny cap gaps instead.
     return filled
-
 
 def snap_median(median, path, scale, dx, dy):
     """Move guide points inside a stroke, preferring its thick interior."""
@@ -403,19 +463,30 @@ def snap_median(median, path, scale, dx, dy):
     for point in median:
         pixel = np.clip(np.rint(np.asarray(point) * scale + [dx, dy]).astype(int),
                         0, segmentation.SIZE - 1)
-        if mask[pixel[1], pixel[0]]:
+        if mask[pixel[1], pixel[0]] and path.contains(
+                (float(point[0]), float(point[1]))):
             moved.append(point)
             continue
-        x, y = lookup[labels[pixel[1], pixel[0]]].astype(int)
+        if mask[pixel[1], pixel[0]]:
+            x, y = int(pixel[0]), int(pixel[1])
+        else:
+            x, y = lookup[labels[pixel[1], pixel[0]]].astype(int)
         # Move an exterior point into the thick interior of its own stroke.
         left, top = max(0, x-30), max(0, y-30)
         patch = depth[top:min(segmentation.SIZE, y+31), left:min(segmentation.SIZE, x+31)]
         rows, cols = np.nonzero(patch)
+        result = None
         if len(rows):
             score = patch[rows, cols] - .15 * np.hypot(cols+left-x, rows+top-y)
-            best = score.argmax()
-            x, y = cols[best] + left, rows[best] + top
-        moved.append([int(round((x - dx) / scale)), int(round((y - dy) / scale))])
+            for best in np.argsort(-score)[:64]:
+                xx, yy = int(cols[best]) + left, int(rows[best]) + top
+                candidate = [int(round((xx - dx) / scale)), int(round((yy - dy) / scale))]
+                if path.contains((candidate[0], candidate[1])):
+                    result = candidate
+                    break
+        if result is None:
+            result = [int(round((x - dx) / scale)), int(round((y - dy) / scale))]
+        moved.append(result)
     return moved
 
 
@@ -550,29 +621,41 @@ def contour_strokes(record, template, char=None):
             for i, slot in enumerate(assignment):
                 groups[slot_bodies[slot]].append(i)
             groups = [(body, ids) for body, ids in zip(bodies, groups) if ids]
-            # A font may split one nominal stroke across disconnected ink
-            # bodies (the broken grass radical in 鱹). Include that stroke in
-            # each body whose ink it substantially covers on both sides.
-            strong_bodies = {}
-            for i in range(len(template)):
-                if not aligned[i].any():
-                    continue
-                pixels = median_pixels[i]
-                covered = [
-                    j for j in range(len(bodies))
-                    if (np.count_nonzero(aligned[i] & masks[j])
-                        / np.count_nonzero(aligned[i]) > .12
-                        and masks[j][pixels[:, 1], pixels[:, 0]].mean() > .2)
-                ]
-                if len(covered) > 1:
-                    strong_bodies[i] = covered
-            shared_groups = []
-            for body, ids in groups:
-                j = bodies.index(body)
-                extras = [i for i, covered in strong_bodies.items()
-                          if j in covered and i not in ids]
-                shared_groups.append((body, sorted(set(ids) | set(extras))))
-            groups = shared_groups
+            # Compare component-box grouping with the global-region assignment
+            # by how well local guides land on each body's ink.
+            try:
+                matched = segmentation.matched_regions(glyph, template)
+            except (ValueError, IndexError, pathops.PathOpsError):
+                matched = []
+            matched_groups = None
+            if (matched and len(matched) == len(bodies)
+                    and sorted(i for _, ids in matched for i in ids)
+                    == list(range(len(template)))):
+                slots = {}
+                for j, body in enumerate(bodies):
+                    slots.setdefault(tuple(round(v, 2) for v in body.bounds), []).append(j)
+                mapped = [None] * len(bodies)
+                for body, ids in matched:
+                    key = tuple(round(v, 2) for v in body.bounds)
+                    if not slots.get(key):
+                        mapped = None
+                        break
+                    j = slots[key].pop()
+                    mapped[j] = (bodies[j], sorted(ids))
+                if mapped and all(mapped):
+                    matched_groups = mapped
+            if matched_groups is not None:
+                def group_error(candidate):
+                    total = 0.0
+                    for body, ids in candidate:
+                        local_strokes = [template[i] for i in ids]
+                        bt, bk, bdx, bdy, _ = segmentation.raster_frame(body)
+                        _, _, breg = segmentation.fit(local_strokes, bt)
+                        raw = segmentation.brush_paths(local_strokes, breg, bk, bdx, bdy)
+                        total += ink_distance(raw, bt, bk, bdx, bdy)
+                    return total
+                if group_error(matched_groups) < group_error(groups):
+                    groups = matched_groups
         except (ValueError, IndexError):
             return None
     pieces = [[] for _ in range(len(template))]
@@ -651,6 +734,8 @@ def contour_strokes(record, template, char=None):
                 parts.append((order, path, points))
             parts.sort(key=lambda item: item[0])
             path = segmentation.union([item[1] for item in parts])
+            if len(list(path.contours)) != 1:
+                return None
             median = []
             for item in parts:
                 for point in item[2]:
@@ -911,6 +996,14 @@ def render_groups(groups):
 
 def reference_data(args, chars):
     graphics, sources = load([args.hanzi, args.hans, args.hant, args.ja])
+    typeface = getattr(args, "typeface", "ukai")
+    if typeface == "ukai" and "角" in graphics and len(graphics["角"]) >= 7:
+        # UKai follows the traditional 角 form whose inner vertical ends at
+        # the bottom bar: the final 土 uses horizontal, vertical, horizontal.
+        graphics = dict(graphics)
+        strokes = list(graphics["角"])
+        strokes[-2], strokes[-1] = strokes[-1], strokes[-2]
+        graphics["角"] = strokes
     ko = args.ko
     for row in map(json.loads, ko.read_text(encoding="utf-8").splitlines()):
         c = row["character"]

@@ -288,7 +288,9 @@ class DictionaryTests(unittest.TestCase):
     def check_contour_ukai_regressions(self, args):
         """Contour-first cuts for fused/counter-heavy UKai glyphs."""
         from defusedxml.ElementTree import iterparse
-        expected = {"鱹": 28, "鱫": 24, "鰴": 22, "𤨪": 15, "𦏵": 9}
+        expected = {"鱹": 28, "鱫": 24, "鰴": 22, "𤨪": 15, "𦏵": 9,
+                    "㪫": 18, "㷫": 15, "㺸": 10, "䁢": 16, "䠷": 13, "唃": 10,
+                    "㕙": 15, "㭲": 11, "㠠": 19}
         records = {c: record for c, record in font_records(
             iterparse(args.font, events=("start", "end"))) if c and c in expected}
         _, lookup = reference_data(args, expected)
@@ -305,11 +307,21 @@ class DictionaryTests(unittest.TestCase):
                                            pathops.PathOp.XOR).area / glyph.area, .0001)
                 for i, (stroke, (_, median)) in enumerate(
                         zip(strokes, automatic, strict=True), 1):
-                    # UKai splits the grass horizontal of 鱹 into two pieces.
-                    expected = 2 if (c, i) == ("鱹", 12) else 1
-                    self.assertEqual(len(list(stroke.contours)), expected, i)
+                    self.assertEqual(len(list(stroke.contours)), 1, i)
                     points = [tuple(q) for q in median]
                     self.assertTrue(all(stroke.contains(q) for q in points), c)
+                if c == "䠷":
+                    # The small head of the bottom 撇 belongs to it, not 竖.
+                    self.assertTrue(strokes[6].contains((408, 530)))
+                    self.assertFalse(strokes[2].contains((408, 530)))
+                elif c == "唃":
+                    # The inner 土 of 角 follows horizontal, vertical, horizontal.
+                    narrow9 = strokes[8].bounds
+                    flat10 = strokes[9].bounds
+                    self.assertGreater(narrow9[3] - narrow9[1], 200)
+                    self.assertLess(narrow9[2] - narrow9[0], 120)
+                    self.assertLess(flat10[3] - flat10[1], 120)
+                    self.assertGreater(flat10[2] - flat10[0], 250)
 
     def assert_stroke_owners(self, strokes, points):
         """Each probe is inside exactly one stroke, in writing order."""

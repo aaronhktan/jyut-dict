@@ -229,7 +229,11 @@ def guide_masks(guides, target, scale, dx, dy):
             raise ValueError("Guide does not intersect the glyph")
         # Estimate the width away from crossings so both strokes can continue
         # through a junction without tapering to a single point.
-        thickness = max(1, round(2 * float(np.median(widths))))
+        ordered = np.sort(np.asarray(widths, dtype=float))
+        middle = len(ordered) // 2
+        centre = (ordered[middle] if len(ordered) % 2
+                  else (ordered[middle-1] + ordered[middle]) / 2)
+        thickness = max(1, round(2 * float(centre)))
         cv2.polylines(mask, [points], False, 255, thickness=thickness)
         masks.append(mask > 0)
     if not masks:
@@ -705,8 +709,12 @@ def cut_region(glyph, template, *, realign=True):
         inside = (np.column_stack((cols, rows)) - [dx, dy]) / scale
         delta = inside[:, None] - median
         distances = (delta**2).sum(axis=2)
-        nearest = delta[distances.argmin(axis=0), np.arange(len(median))]
-        shift = np.median(nearest, axis=0)
+        nearest = np.asarray(delta[distances.argmin(axis=0),
+                                    np.arange(len(median))], dtype=float)
+        ordered = np.sort(nearest, axis=0)
+        middle = len(ordered) // 2
+        shift = (ordered[middle] if len(ordered) % 2
+                 else (ordered[middle-1] + ordered[middle]) / 2)
         if not any(path.contains(tuple(q)) for q in median + shift):
             shift = nearest[distances.min(axis=0).argmin()]
         medians[i] = (median + shift).round(3).tolist()
