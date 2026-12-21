@@ -16,11 +16,12 @@ import cv2
 import numpy as np
 import pathops
 
-from dictionary import (contour_strokes, export, font_chars, inventory, kind,
-                        reference_data, render_skeleton)
+from animate import kind, reference_data, render_skeleton
+from dictionary import export, font_chars, inventory
 from dictionary_data import DEFAULTS, GLYPHWIKI, add_inputs, prepare, store
 from mincho import match_reference
-from strokes import font_records, font_strokes, outline, raster, raster_frame, read_svg, union
+from strokes import (contour_strokes, font_records, font_strokes, outline, raster,
+                     raster_frame, read_svg, union)
 from verify_dictionary import verify
 
 
@@ -238,6 +239,16 @@ class DictionaryTests(unittest.TestCase):
                 for point, expected in probes.items():
                     self.assertEqual([i for i, p in enumerate(strokes, 1) if p.contains(point)],
                                      expected, point)
+                if c == "䆐":
+                    # Straight cap chords plus returned residual ink must not
+                    # leave the reviewed end strokes protruding into neighbors.
+                    for index in (8, 9, 18, 28):
+                        for other in range(len(strokes)):
+                            if other == index:
+                                continue
+                            overlap = pathops.op(strokes[index], strokes[other],
+                                                 pathops.PathOp.INTERSECTION).area
+                            self.assertLess(overlap, .01, (index + 1, other + 1))
                 for i, (stroke, brush) in enumerate(zip(strokes, brushes, strict=True), 1):
                     with self.subTest(stroke=i):
                         self.assertEqual(len(list(stroke.contours)), 1)
@@ -290,7 +301,8 @@ class DictionaryTests(unittest.TestCase):
         from defusedxml.ElementTree import iterparse
         expected = {"鱹": 28, "鱫": 24, "鰴": 22, "𤨪": 15, "𦏵": 9,
                     "㪫": 18, "㷫": 15, "㺸": 10, "䁢": 16, "䠷": 13, "唃": 10,
-                    "㕙": 15, "㭲": 11, "㠠": 19}
+                    "㕙": 15, "㭲": 11, "㠠": 19, "㝢": 12, "㞓": 9,
+                    "㕓": 17, "㶑": 20, "㯴": 17, "䇏": 13, "䎚": 21}
         records = {c: record for c, record in font_records(
             iterparse(args.font, events=("start", "end"))) if c and c in expected}
         _, lookup = reference_data(args, expected)
@@ -322,6 +334,48 @@ class DictionaryTests(unittest.TestCase):
                     self.assertLess(narrow9[2] - narrow9[0], 120)
                     self.assertLess(flat10[3] - flat10[1], 120)
                     self.assertGreater(flat10[2] - flat10[0], 250)
+                elif c in ("㝢", "㞓"):
+                    # Default cuts must not add rounded caps into the adjoining
+                    # stroke; --endcaps opts into those tangent-following caps.
+                    intrusive = {"㝢": [(2, (273, 229))],
+                                 "㞓": [(3, (417, 496)), (7, (482, 787))]}[c]
+                    capped = contour_strokes(records[c], template, char=c, endcaps=True)
+                    self.assertIsNotNone(capped)
+                    for index, point in intrusive:
+                        self.assertFalse(strokes[index].contains(point), point)
+                        self.assertTrue(outline(capped[index][0]).contains(point), point)
+                    for index, (path_data, _) in enumerate(capped, 1):
+                        self.assertEqual(len(list(outline(path_data).contours)), 1, index)
+                elif c == "㕙":
+                    # Stroke 5 must not bleed into the crossing strokes 6/7.
+                    for other in (5, 6):
+                        overlap = pathops.op(strokes[4], strokes[other],
+                                             pathops.PathOp.INTERSECTION).area
+                        self.assertLess(overlap, .01, other + 1)
+                elif c == "㠠":
+                    # The tiny end bevel belongs to stroke 3, not a sliver on 2.
+                    self.assertFalse(strokes[1].contains((326, 495)))
+                    self.assertTrue(strokes[2].contains((326, 495)))
+                elif c == "㪫":
+                    # The 目 vertical, inner bars, and bottom bar stay clean.
+                    self.assertLess(strokes[9].bounds[2], 280)
+                    self.assertLess(strokes[11].bounds[3] - strokes[11].bounds[1], 60)
+                elif c == "㕓":
+                    # The corner lobe at the right end of 黑's first horizontal
+                    # belongs to the vertical hook, not the horizontal.
+                    self.assertFalse(strokes[6].contains((660, 355)))
+                    self.assertTrue(strokes[3].contains((660, 355)))
+                elif c == "㯴":
+                    # Split the right half of 艹 into horizontal plus vertical.
+                    self.assertGreater(strokes[4].bounds[0], 650)
+                    self.assertLess(strokes[6].bounds[2] - strokes[6].bounds[0], 120)
+                elif c == "䇏":
+                    # The first vertical of 口 keeps its full left side.
+                    self.assertGreater(strokes[7].bounds[3] - strokes[7].bounds[1], 120)
+                elif c == "䎚":
+                    # The right arm of the middle horizontal belongs to it.
+                    self.assertTrue(strokes[15].contains((950, 550)))
+                    self.assertFalse(strokes[14].contains((950, 550)))
 
     def assert_stroke_owners(self, strokes, points):
         """Each probe is inside exactly one stroke, in writing order."""

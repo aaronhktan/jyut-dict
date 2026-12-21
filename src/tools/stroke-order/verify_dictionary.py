@@ -8,10 +8,10 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-from dictionary import font_chars, inventory
+from dictionary import inventory
 from dictionary_data import add_inputs, prepare
 from animate import load
-from strokes import NOTO, outline
+from strokes import NOTO, font_chars, outline
 
 
 def verify(path, args):

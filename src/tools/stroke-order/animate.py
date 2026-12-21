@@ -6,17 +6,22 @@ import json
 import math
 import re
 import shutil
+import subprocess
 import sys
 import unicodedata
 from collections import Counter
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
+from zipfile import ZipFile
 
 from fontTools.pens.svgPathPen import SVGPathPen
 
+from dictionary_data import DEFAULTS
 from graphics import SOURCES, outline
+from mincho import match_reference
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 
@@ -321,6 +326,276 @@ def animation(c, strokes, source, *, y_down=False, viewbox="0 0 1024 1024", type
         start += duration + 150
     ET.indent(svg)
     return svg
+
+
+# Render requested GlyphWiki skeletons into centerlines and polygons.
+# KAGE installs under --engine; this helper is code, not downloaded data.
+KAGE_RENDERER = r"""
+const fs = require("node:fs");
+const path = require("node:path");
+const dir = path.resolve(process.argv[2]);
+const { Kage, Polygons } = require(path.resolve(process.argv[3]));
+const kage = new Kage();
+for (const [key, value] of Object.entries(JSON.parse(fs.readFileSync(path.join(dir, "parts.json"))))) {
+  kage.kBuhin.push(key, value);
+}
+function median(s) {
+  const a = [s.x1,s.y1], b = [s.x2,s.y2], c = [s.x3,s.y3], d = [s.x4,s.y4];
+  function curve(...pts) {
+    return Array.from({length: 9}, (_, i) => {
+      const t = i / 8;
+      let p = pts;
+      while (p.length > 1) {
+        p = p.slice(1).map((q, j) => q.map((v, k) => v*t + p[j][k]*(1-t)));
+      }
+      return p[0];
+    });
+  }
+  switch (s.a1_100) {
+    case 1: return [a,b];
+    case 2: return curve(a,b,c);
+    case 3: case 4: return [a,b,c];
+    case 6: return curve(a,b,c,d);
+    case 7: return [a,...curve(b,c,d)];
+    case 12: return [...curve(a,b,c),d];
+    default: return [];
+  }
+}
+function render(key) {
+  const data = kage.kBuhin.search(key);
+  const strokes = kage.getEachStrokes(data);
+  const polygons = new Polygons();
+  const groups = [];
+  for (const [i, draw] of kage.kFont.getDrawers(strokes).entries()) {
+    const s = strokes[i];
+    const pos = polygons.array.length;
+    if (s.a1_100 === 0 && !s.a2_opt) {
+      const {x1, y1, x2, y2} = s;
+      for (const group of groups) {
+        const inside = group[0].some(p => p.array.every(pt =>
+          x1 <= pt.x && pt.x <= x2 && y1 <= pt.y && pt.y <= y2));
+        if (!inside) continue;
+        group[1] = group[1].map(([x,y]) => {
+          if (s.a2_100 === 98) return [x1+x2-x,y];
+          if (s.a2_100 === 97) return [x,y1+y2-y];
+          if (s.a2_100 === 99 && !s.a3_opt) {
+            if (s.a3_100 === 1) return [x1+y2-y,y1+x-x1];
+            if (s.a3_100 === 2) return [x1+x2-x,y1+y2-y];
+            if (s.a3_100 === 3) return [x1+y-y1,y2+x1-x];
+          }
+          return [x,y];
+        });
+      }
+    }
+    draw(polygons);
+    if (polygons.array.length > pos) {
+      groups.push([polygons.array.slice(pos), median(s), s.a2_100, s.a3_100]);
+    }
+  }
+  return groups.map(([shapes, points, start, end]) => [
+    shapes.map(p => p.array.map(({x,y}) => [x,y])), points, start, end
+  ]);
+}
+for (const [c, keys] of Object.entries(JSON.parse(fs.readFileSync(path.join(dir, "requests.json"))))) {
+  const results = {};
+  for (const key of keys) {
+    const strokes = render(key);
+    if (strokes.length) results[key] = strokes;
+  }
+  console.log(JSON.stringify([c, results]));
+}
+"""
+
+
+def stroke_data(unihan, order):
+    with ZipFile(unihan) as archive:
+        counts = {chr(int(key[2:], 16)): int(value.split()[0])
+                  for line in archive.read("Unihan_IRGSources.txt").decode().splitlines()
+                  if "\tkTotalStrokes\t" in line for key, _, value in [line.split("\t")]}
+    with order.open(encoding="utf-8") as stream:
+        orders = {r[1]: r[4] for r in csv.reader(stream, delimiter="\t") if len(r) >= 5}
+    return counts, orders
+
+
+def prepare_kage(directory, chars, dump, versions):
+    # Follow nested component references, including pinned historical versions.
+    # Scan the dumps in passes rather than loading a GB of unrelated records.
+    candidates = {c: [f"u{ord(c):x}{suffix}" for suffix in ("-g", "-h", "-t", "")]
+                  for c in chars}
+    wanted = {name for names in candidates.values() for name in names}
+    records = {}
+    while wanted:
+        keys = {name.replace("@", "\\@").encode() for name in wanted}
+        for versioned, filename in [(False, dump), (True, versions)]:
+            if not any(("@" in k) == versioned for k in wanted):
+                continue
+            with filename.open("rb") as stream:
+                for line in stream:
+                    name, _, rest = line.partition(b"|")
+                    name = name.strip()
+                    if name in keys:
+                        records[name.decode().replace("\\@", "@")] = rest.partition(b"|")[2].strip().decode()
+        wanted = {part.split(":")[7] for key in wanted for part in records.get(key, "").split("$")
+                  if part.startswith("99:")} - records.keys()
+    requests = {c: [key for key in keys if key in records] for c, keys in candidates.items()}
+    (directory/"parts.json").write_text(json.dumps(records))
+    (directory/"requests.json").write_text(json.dumps(requests))
+
+
+def kage_shapes(args, chars):
+    if not chars:
+        return
+    with TemporaryDirectory(dir=args.output) as directory:
+        workspace = Path(directory)
+        prepare_kage(workspace, chars, args.dump, args.versions)
+        renderer = workspace/"render.cjs"
+        renderer.write_text(KAGE_RENDERER, encoding="ascii")
+        command = ["node", renderer, directory, args.engine]
+        with subprocess.Popen(command, stdout=subprocess.PIPE, encoding="utf-8") as process:
+            for line in process.stdout:
+                yield json.loads(line)
+            if process.wait():
+                raise RuntimeError("KAGE rendering failed")
+
+
+def join_fragments(shapes, count):
+    # KAGE often draws the horizontal and vertical legs of a turn separately.
+    # Join adjacent, touching ends, prioritising the explicit corner markers.
+    joins = []
+    for i, (a, b) in enumerate(zip(shapes, shapes[1:])):
+        _, p, _, end = a
+        _, q, start, _ = b
+        gap = math.dist(p[-1], q[0])
+        right = p[-1][0] > p[0][0] + 3
+        down = q[-1][1] > q[0][1] + 3
+        if gap <= 7:
+            priority = 0 if end == 2 and start == 22 else 1 if right and down else 2
+            joins.append((priority, gap, i))
+    needed = max(0, len(shapes)-count) if count else sum(p == 0 for p, _, _ in joins)
+    merge = {i for _, _, i in sorted(joins)[:needed]}
+    result = []
+    for i, (polygons, points, _, _) in enumerate(shapes):
+        if i-1 in merge:
+            result[-1][0].extend(polygons)
+            result[-1][1].extend(points)
+        else:
+            result.append((polygons, points))
+    return result
+
+
+def kind(points):
+    dx = points[-1][0] - points[0][0]
+    dy = points[-1][1] - points[0][1]
+    if len(points) > 2 and any(abs((x-points[0][0])*dy-(y-points[0][1])*dx)
+                               > .21*(dx*dx+dy*dy) for x,y in points[1:-1]):
+        return "5"
+    if dx > 0 and dy < dx*.25:
+        return "1"
+    if abs(dx) < dy*.16:
+        return "2"
+    return "3" if dx < 0 else "4"
+
+
+def render_skeleton(variants, count, order):
+    best = None
+    for key, raw in variants.items():
+        if not raw or any(len(s[1]) < 2 for s in raw):
+            continue
+        groups = join_fragments(raw, count)
+        kinds = "".join(kind(m) for _, m in groups)
+        score = (abs(len(groups)-(count or len(groups))), sum(a != b for a,b in zip(order, kinds)))
+        if best is None or score < best[0]:
+            best = score, key, groups, kinds
+    if not best:
+        raise ValueError("No usable skeleton")
+    _, key, groups, kinds = best
+    # Respect published stroke categories when they match exactly as a multiset.
+    # Otherwise retain component order rather than forcing a different variant.
+    if order and Counter(kinds) == Counter(order):
+        available = list(zip(kinds, groups))
+        groups = [available.pop(next(i for i,(k,_) in enumerate(available) if k == digit))[1]
+                  for digit in order]
+    return render_groups(groups), key
+
+
+def render_groups(groups):
+    extent = max(abs(v-100) for shapes,_ in groups for shape in shapes for pt in shape for v in pt)
+    scale = min(4.9, 505/extent)
+
+    def point(x,y):
+        return round(512+(x-100)*scale), round(388-(y-100)*scale)
+
+    strokes = []
+    for shapes, median in groups:
+        path = ""
+        for shape in shapes:
+            pts = [point(*p) for p in shape]
+            # Give overlapping pieces the same winding.
+            if sum(x*v-y*u for (x,y),(u,v) in zip(pts, pts[1:]+pts[:1])) < 0:
+                pts.reverse()
+            path += "M" + " ".join(f"{x},{y}" for x,y in pts) + "Z"
+        strokes.append((path, [point(*p) for p in median]))
+    return strokes
+
+
+def reference_data(args, chars):
+    graphics, sources = load([args.hanzi, args.hans, args.hant, args.ja])
+    typeface = getattr(args, "typeface", "ukai")
+    if typeface == "ukai" and "角" in graphics and len(graphics["角"]) >= 7:
+        # UKai follows the traditional 角 form whose inner vertical ends at
+        # the bottom bar: the final 土 uses horizontal, vertical, horizontal.
+        graphics = dict(graphics)
+        strokes = list(graphics["角"])
+        strokes[-2], strokes[-1] = strokes[-1], strokes[-2]
+        graphics["角"] = strokes
+    ko = args.ko
+    for row in map(json.loads, ko.read_text(encoding="utf-8").splitlines()):
+        c = row["character"]
+        if c in chars and c not in graphics:
+            graphics[c] = list(zip(row["strokes"], row["medians"], strict=True))
+            sources[c] = f"{ko.parent.name}/{ko.name}"
+    compose, parts = components(graphics, args.ids, args.hant)
+    with args.babelstone_ids.open(encoding="utf-8-sig") as stream:
+        for line in stream:
+            if line.startswith("U+"):
+                _, char, desc, *_ = line.strip().split("\t")
+                parts.setdefault(char, desc.split("$")[0].lstrip("^"))
+
+    def lookup(c, count, frequent):
+        key = unicodedata.normalize("NFKC", c)
+        if c in graphics or key in graphics:
+            ref = c if c in graphics else key
+            strokes = graphics[ref]
+            if ref in "粂鑁":  # AnimCJK outlines extend beyond the viewBox.
+                strokes = fit(strokes, 29, 29, 995, 995)
+            return strokes, sources[ref], ref
+        try:
+            strokes = compose(key)
+        except (KeyError, ValueError, StopIteration, RecursionError):
+            return None
+        # Reject a single bar or dot stretched to fill an entire component box.
+        if (strokes and (count is None or len(strokes) == count or frequent)
+                and all(outline(d).area < 110000 for d,_ in strokes)):
+            return strokes, "components", parts.get(key, key)
+
+    return graphics, lookup
+
+
+def single_mincho(char, template):
+    """Use the dictionary's local KAGE engine and stroke ordering for one glyph."""
+    from strokes import MissingGlyph
+    args = argparse.Namespace(**{key: DATA_DIR/name for key, name in DEFAULTS.items()})
+    counts, orders = stroke_data(args.unihan, args.order)
+    with TemporaryDirectory() as directory:
+        args.output = Path(directory)
+        for _, variants in list(kage_shapes(args, [char])):
+            match = match_reference(variants, template) if template else None
+            if match:
+                return render_groups(match[1]), "GlyphWiki Mincho (inferred)"
+            if variants:
+                pairs, _ = render_skeleton(variants, counts.get(char), orders.get(char, ""))
+                return pairs, "GlyphWiki Mincho (inferred)"
+    raise MissingGlyph(f"No GlyphWiki Mincho skeleton for {char} (U+{ord(char):04X})")
 
 
 def single_character(char, graphics=None, guides=None, ids=None, *, font=None, typeface=None):

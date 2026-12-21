@@ -51,7 +51,7 @@ class SingleCharacterTests(unittest.TestCase):
         # KAGE's exported paths and medians use the same y-up frame as the
         # dictionary exporter. Single-character SVGs use y-down coordinates.
         strokes = [("M100 380H900V420H100Z", [(100, 400), (900, 400)])]
-        with patch("dictionary.single_mincho", return_value=(strokes, "GlyphWiki Mincho (inferred)")):
+        with patch("animate.single_mincho", return_value=(strokes, "GlyphWiki Mincho (inferred)")):
             svg = single_character("一", typeface="mincho")
         self.assertEqual(svg.get("data-typeface"), "mincho")
         self.assertEqual(svg.find(".//polyline").get("points"), "100,500 900,500")

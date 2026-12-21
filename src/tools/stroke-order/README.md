@@ -48,8 +48,11 @@ one stroke joined in only one of the two sources, such as the final hook in
 The UKai exporter first partitions the font outline into perimeter arcs at
 its junctions and reconstructs each stroke from those original arcs, bridging
 crossings inside the glyph. Valid reconstructions have
-`data-method="perimeter"`. When an assignment is ambiguous, the inferred
-template cut remains the fallback. `ukai.py` also records reviewed junctions
+`data-method="perimeter"`. Pass `--endcaps` to give small terminal gaps a
+rounded cubic cap that follows the contour tangents (matching Make Me a
+Hanzi's bridge caps); by default they use the original straight/quadratic
+bridges so caps cannot protrude into neighboring strokes. When an assignment
+is ambiguous, the inferred template cut remains the fallback. `ukai.py` also records reviewed junctions
 and pen paths for 㕭, 䆐, 乮, 乗, 䶉 and 䴴, applied when automatic contour
 assignment is uncertain or the font version lacks matching vertices; these
 SVGs have `data-method="reviewed"`. The UKai animation sizes each brush from

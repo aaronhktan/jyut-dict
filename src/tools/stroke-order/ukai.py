@@ -6,6 +6,8 @@ The next marked vertex on the same contour ends an arc. All exterior curves
 come from the supplied glyph, including those around counters.
 """
 
+import math
+
 import pathops
 
 
@@ -127,11 +129,28 @@ CUTS = {
 
 
 # At a three-way join the cap must reach across both adjoining strokes.
-# These control points extend the diagonal ends into the crossing.
+# These control points extend the diagonal ends into the crossing. A None
+# entry uses the straight chord; any tiny uncovered corner is returned to its
+# nearest stroke after all reviewed paths are built.
 CAPS = {
     "乗": {(482,627): ((510,553), (494,551)), (544,577): ((513,559), (510,561))},
-    "䆐": {(469,449): ((461,412), (487,415)), (541,428): ((508,408), (501,414)),
-           (704,827): ((689,808), (717,806)), (282,827): ((267,808), (295,806))},
+    "䆐": {(469,449): None, (541,428): None, (704,827): None, (282,827): None},
+}
+
+
+# Extra perimeter splits for fused strokes whose shared counter curves carry a
+# small corner from the adjoining stroke. Keys are body bounds, then extra
+# contour vertices, then (start, end) -> 1-based stroke owner for the split arc.
+PERIMETER_SPLITS = {
+    "㕓": [((383, 184, 818, 597), [(640, 357)],
+            {((640.0, 357.0), (686.0, 359.0)): 4})],
+}
+
+
+# Reviewed grouping for component layouts where one connected ink region
+# carries two logical strokes while the sibling region carries one.
+BODY_GROUPS = {
+    "㯴": [((346, 76, 613, 263), [6]), ((661, 16, 904, 272), [5, 7])],
 }
 
 
@@ -163,7 +182,50 @@ BODY_MEDIANS = {
         [[405, 530], [358, 555], [348, 570], [333, 613], [318, 635],
          [249, 716], [153, 803], [84, 844]],
     ],
+    # The component guide shortens the three inner bars of 目 and folds
+    # their left ends into the vertical; these centerlines follow the glyph.
+    ("㪫", (30, 418, 545, 909)): [
+        [[316, 482], [329, 484], [253, 582], [230, 614], [160, 658], [98, 707], [46, 733]],
+        [[319, 512], [323, 510], [326, 491], [326, 491], [417, 587], [467, 626],
+         [460, 619], [516, 558]],
+        [[219, 641], [231, 643], [235, 669], [236, 786], [232, 850], [247, 859]],
+        [[249, 626], [260, 629], [354, 606], [367, 613], [372, 600], [363, 762],
+         [376, 864], [372, 854]],
+        [[280, 703], [300, 697], [332, 688], [364, 683], [384, 685]],
+        [[283, 777], [303, 772], [337, 766], [371, 762], [391, 764]],
+        [[283, 862], [307, 859], [346, 855], [386, 852], [409, 852]],
+    ],
+    # The component guide stops the middle horizontal at the 彐 spine; extend
+    # it through the right arm so the vertical does not take that arm.
+    ("䎚", (477, 67, 992, 705)): [
+        [[767, 195], [758, 200], [879, 172], [925, 169]],
+        [[775, 281], [761, 283], [874, 261], [890, 265]],
+        [[759, 375], [767, 375], [905, 349], [936, 350], [957, 356]],
+        [[789, 79], [811, 99], [825, 117], [818, 238], [791, 442]],
+        [[580, 523], [570, 524], [699, 497], [818, 467], [830, 475], [845, 493],
+         [818, 605], [800, 612]],
+        [[528, 606], [579, 610], [732, 575], [811, 560], [890, 550], [965, 556]],
+        [[589, 689], [564, 688], [787, 645], [824, 643], [845, 650]],
+    ],
 }
+
+
+def reviewed_body_groups(char):
+    rows = BODY_GROUPS.get(char)
+    if not rows:
+        return None
+    return {key: [stroke - 1 for stroke in strokes] for key, strokes in rows}
+
+
+def reviewed_perimeter(char, body):
+    rows = PERIMETER_SPLITS.get(char)
+    if not rows:
+        return [], {}
+    key = tuple(int(round(v)) for v in body.bounds)
+    for bounds, marks, owners in rows:
+        if bounds == key:
+            return [(float(x), float(y)) for x, y in marks], owners
+    return [], {}
 
 
 def reviewed_body_medians(char, body):
@@ -192,6 +254,39 @@ def reviewed_cuts(char, glyph, arcs):
         if pathops.op(path, glyph, pathops.PathOp.DIFFERENCE).area > .001:
             path = pathops.op(path, glyph, pathops.PathOp.INTERSECTION)
         result.append((path, median))
+    from strokes import ink_regions, union
+    covered = union([path for path, _ in result])
+    missing = pathops.op(glyph, covered, pathops.PathOp.DIFFERENCE)
+    if missing.area > .05:
+        if missing.area > min(.01 * glyph.area, 2000):
+            return None
+        for piece in ink_regions(missing) or [missing]:
+            points = piece.points
+            centroid = (sum(point[0] for point in points) / len(points),
+                        sum(point[1] for point in points) / len(points))
+
+            def median_distance(item):
+                best = math.inf
+                for a, b in zip(item[1], item[1][1:]):
+                    dx, dy = b[0] - a[0], b[1] - a[1]
+                    span = dx * dx + dy * dy
+                    along = 0 if not span else max(0, min(
+                        1, ((centroid[0] - a[0]) * dx + (centroid[1] - a[1]) * dy) / span))
+                    best = min(best, math.hypot(centroid[0] - a[0] - along * dx,
+                                                centroid[1] - a[1] - along * dy))
+                return best
+
+            for owner in sorted(range(len(result)), key=lambda i: median_distance(result[i])):
+                joined = pathops.op(result[owner][0], piece, pathops.PathOp.UNION)
+                if joined.area and len(list(joined.contours)) == 1:
+                    result[owner] = (joined, result[owner][1])
+                    break
+            else:
+                return None
+        covered = union([path for path, _ in result])
+        difference = pathops.op(glyph, covered, pathops.PathOp.XOR)
+        if difference.area > .001 * glyph.area or difference.area > .05:
+            return None
     return result
 
 
@@ -207,7 +302,11 @@ def join_arcs(pieces, starts, caps):
         if end == following:
             continue
         if following in caps:
-            pen.curveTo(*caps[following], following)
+            controls = caps[following]
+            if controls is None:
+                pen.lineTo(following)
+            else:
+                pen.curveTo(*controls, following)
         elif len(starts) == 1:
             x, y = end
             u, v = following
