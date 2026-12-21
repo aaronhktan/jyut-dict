@@ -2,6 +2,8 @@
 
 import argparse
 import csv
+import multiprocessing
+import os
 import shutil
 import sqlite3
 import subprocess
@@ -12,6 +14,7 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile, ZIP_DEFLATED
 
 from defusedxml.ElementTree import iterparse
+import cv2
 
 from animate import (animation, frequencies, kage_shapes, reference_data,
                      render_groups, render_skeleton, stroke_data)
@@ -19,6 +22,10 @@ from dictionary_data import add_inputs, download, prepare
 from mincho import match_reference
 from strokes import (NOTO, TYPEFACES, contour_strokes, font_chars, font_records,
                      font_strokes)
+
+# Character workers provide all parallelism; single-threaded OpenCV per process
+# avoids oversubscription and fork deadlocks from OpenCV's worker pool.
+cv2.setNumThreads(1)
 
 
 def inventory(db):
@@ -46,6 +53,71 @@ def inventory(db):
     return origin
 
 
+_EXPORT_WORKER_CONTEXT = None
+
+
+def _init_export_worker(context):
+    global _EXPORT_WORKER_CONTEXT
+    _EXPORT_WORKER_CONTEXT = context
+
+
+def _export_character(task, context=None):
+    """Cut, animate and write one character SVG, returning its manifest row."""
+    (c, record, strokes, source, reference, order_source,
+     origin, unihan_count, frequency, in_font) = task
+    if context is None:
+        context = _EXPORT_WORKER_CONTEXT
+    out = Path(context["output"])
+    noto = context["noto"]
+    mincho = context["mincho"]
+    typeface = context["typeface"]
+    endcaps = context["endcaps"]
+    name = f"{c}-{frequency}.svg"
+    code = f"U+{ord(c):04X}"
+    if unicodedata.normalize("NFD", c) != c:
+        name = f"compatibility/{code}/{name}"
+    path = out/name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not mincho:
+        order_source = source
+        contours = (None if noto or source == "GlyphWiki (inferred)"
+                    else contour_strokes(record, strokes, char=c, endcaps=endcaps))
+        if contours is not None:
+            strokes, method = contours, "perimeter"
+        else:
+            strokes, method = font_strokes(record, strokes, use_contours=noto, char=c)
+        if method == "reviewed":
+            order_source, reference = "ukai.py", c
+        source = "Noto Sans TC Regular" if noto else "AR PL UKai CN"
+        svg = animation(c, strokes, order_source, y_down=True, viewbox=record[2],
+                        typeface=typeface, exact_brush=typeface == "ukai")
+        svg.set("data-source", source)
+        svg.set("data-method", method)
+        svg.set("data-order-source", order_source)
+    else:
+        svg = animation(c, strokes, source)
+    ET.ElementTree(svg).write(path, encoding="utf-8")
+    row = (c, code, name, origin, len(strokes), unihan_count, source, reference,
+           in_font, order_source != "ukai.py", order_source)
+    return c, row
+
+
+def _pool_context():
+    if "fork" in multiprocessing.get_all_start_methods():
+        return multiprocessing.get_context("fork")
+    return multiprocessing.get_context()
+
+
+def _positive_int(value):
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a positive integer") from exc
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return number
+
+
 def export(args):
     chars = inventory(args.db)
     noto = args.typeface == "noto-sans-tc"
@@ -71,55 +143,81 @@ def export(args):
     out.mkdir(parents=True, exist_ok=True)
     rows = {}
     fallback = []
+    row_order = []
+    processes = max(1, int(getattr(args, "processes", 1)))
+    workers = min(processes, max(1, len(chars)))
+    context = {
+        "output": str(out),
+        "noto": noto,
+        "mincho": mincho,
+        "typeface": args.typeface,
+        "endcaps": getattr(args, "endcaps", False),
+    }
+    pool = None
+    pending = []
 
-    def save(c, strokes, source, reference, order_source=""):
-        name = f"{c}-{freq.get(c, 0)}.svg"
-        code = f"U+{ord(c):04X}"
-        if unicodedata.normalize("NFD", c) != c:
-            name = f"compatibility/{code}/{name}"
-        path = out/name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        if not mincho:
-            order_source = source
-            contours = (None if noto or source == "GlyphWiki (inferred)"
-                        else contour_strokes(records[c], strokes, char=c,
-                                             endcaps=getattr(args, "endcaps", False)))
-            if contours is not None:
-                strokes, method = contours, "perimeter"
+    def ensure_pool():
+        nonlocal pool
+        if pool is None and workers > 1:
+            pool = _pool_context().Pool(
+                processes=workers, initializer=_init_export_worker, initargs=(context,))
+        return pool
+
+    def drain(limit=None):
+        while pending and (limit is None or len(pending) > limit):
+            process, c = pending.pop(0)
+            result_c, row = process.get()
+            rows[result_c] = row
+
+    def submit(task):
+        c = task[0]
+        row_order.append(c)
+        if workers > 1:
+            pending.append((ensure_pool().apply_async(_export_character, (task,)), c))
+            if len(pending) >= workers * 2:
+                drain(workers * 2 - 1)
+        else:
+            result_c, row = _export_character(task, context)
+            rows[result_c] = row
+
+    completed = False
+    try:
+        for c in sorted(chars):
+            reference = None if mincho else lookup(c, counts.get(c), c in freq)
+            if reference:
+                strokes, source, reference_id = reference
+                submit((c, None if mincho else records[c], strokes, source, reference_id,
+                        "", chars[c], counts.get(c, ""), freq.get(c, 0), c in font))
             else:
-                strokes, method = font_strokes(records[c], strokes, use_contours=noto, char=c)
-            if method == "reviewed":
-                order_source, reference = "ukai.py", c
-            source = "Noto Sans TC Regular" if noto else "AR PL UKai CN"
-            svg = animation(c, strokes, order_source, y_down=True, viewbox=records[c][2],
-                            typeface=args.typeface,
-                            exact_brush=method in ("reviewed", "perimeter"))
-            svg.set("data-source", source)
-            svg.set("data-method", method)
-            svg.set("data-order-source", order_source)
-        else:
-            svg = animation(c, strokes, source)
-        ET.ElementTree(svg).write(path, encoding="utf-8")
-        rows[c] = (c, code, name, chars[c], len(strokes), counts.get(c, ""), source, reference,
-                   c in font, order_source != "ukai.py", order_source)
-
-    for c in sorted(chars):
-        reference = None if mincho else lookup(c, counts.get(c), c in freq)
-        if reference:
-            save(c, *reference)
-        else:
-            fallback.append(c)
-    print(f"{len(rows)} ready, {len(fallback)} need skeletons", flush=True)
-    for c, variants in kage_shapes(args, fallback):
-        reference = lookup(c, counts.get(c), c in freq) if mincho else None
-        match = match_reference(variants, reference[0]) if reference else None
-        if match:
-            key, groups = match
-            save(c, render_groups(groups), "GlyphWiki Mincho (inferred)", key, reference[1])
-            continue
-        strokes, key = render_skeleton(variants, counts.get(c), orders.get(c, ""))
-        save(c, strokes, "GlyphWiki Mincho (inferred)" if mincho else "GlyphWiki (inferred)",
-             key, "skeleton")
+                fallback.append(c)
+        drain()
+        print(f"{len(rows)} ready, {len(fallback)} need skeletons", flush=True)
+        if fallback and workers > 1:
+            ensure_pool()
+        for c, variants in kage_shapes(args, fallback):
+            reference = lookup(c, counts.get(c), c in freq) if mincho else None
+            match = match_reference(variants, reference[0]) if reference else None
+            if match:
+                key, groups = match
+                task = (c, records[c] if not mincho else None,
+                        render_groups(groups), "GlyphWiki Mincho (inferred)", key,
+                        reference[1], chars[c], counts.get(c, ""), freq.get(c, 0), c in font)
+            else:
+                strokes, key = render_skeleton(variants, counts.get(c), orders.get(c, ""))
+                task = (c, records[c] if not mincho else None, strokes,
+                        "GlyphWiki Mincho (inferred)" if mincho else "GlyphWiki (inferred)",
+                        key, "skeleton", chars[c], counts.get(c, ""), freq.get(c, 0), c in font)
+            submit(task)
+        drain()
+        rows = {c: rows[c] for c in row_order}
+        completed = True
+    finally:
+        if pool is not None:
+            if completed:
+                pool.close()
+            else:
+                pool.terminate()
+            pool.join()
     if rows.keys() != chars.keys():
         raise RuntimeError(f"Missing results: {chars.keys()-rows.keys()}")
     header = ("character", "unicode", "filename", "first_table", "strokes", "unihan_strokes",
@@ -158,7 +256,7 @@ def export(args):
             archive.write(out/name, f"{out.name}/{name}")
 
 
-if __name__ == "__main__":
+def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     add_inputs(parser)
     parser.add_argument("--download-only", action="store_true", help="Prepare inputs and exit")
@@ -167,6 +265,14 @@ if __name__ == "__main__":
                         help="Use rounded terminal caps in contour-first UKai cuts")
     parser.add_argument("-o", "--output", type=Path,
                         help="Export directory (default: output/dictionary-TYPEFACE)")
+    parser.add_argument("-j", "--processes", type=_positive_int,
+                        default=os.cpu_count() or 1,
+                        help="Number of parallel worker processes (default: available CPUs)")
+    return parser
+
+
+if __name__ == "__main__":
+    parser = build_parser()
     args = parser.parse_args()
     if args.output is None:
         args.output = Path(f"output/dictionary-{args.typeface}")

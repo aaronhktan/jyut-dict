@@ -1,11 +1,14 @@
 import argparse
 import csv
 import io
+import multiprocessing
+import os
 import shutil
 import sqlite3
 import tarfile
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -16,16 +19,75 @@ import cv2
 import numpy as np
 import pathops
 
-from animate import kind, reference_data, render_skeleton
-from dictionary import export, font_chars, inventory
+from animate import brush_radius, kind, reference_data, render_skeleton
+from dictionary import build_parser, export, font_chars, inventory
 from dictionary_data import DEFAULTS, GLYPHWIKI, add_inputs, prepare, store
 from mincho import match_reference
-from strokes import (contour_strokes, font_records, font_strokes, outline, raster,
-                     raster_frame, read_svg, union)
+from strokes import (_contour_strokes, contour_strokes, font_records, font_strokes,
+                     outline, raster, raster_frame, read_svg, union)
 from verify_dictionary import verify
 
 
 class DictionaryTests(unittest.TestCase):
+    def test_processes_defaults_to_cpu_count(self):
+        parser = build_parser()
+        self.assertEqual(parser.parse_args([]).processes, os.cpu_count() or 1)
+        self.assertEqual(parser.parse_args(["--processes", "3"]).processes, 3)
+        self.assertEqual(parser.parse_args(["-j", "2"]).processes, 2)
+        with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+            parser.parse_args(["--processes", "0"])
+
+    def test_parallel_export_matches_sequential(self):
+        if "fork" not in multiprocessing.get_all_start_methods():
+            self.skipTest("Patched lookups require fork inheritance")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            font = root/"font.svg"
+            font.write_text(
+                '<svg><font horiz-adv-x="900"><font-face ascent="800"/>'
+                + "".join(f'<glyph unicode="{c}" d="M50 0H850V800H50Z"/>' for c in "一二三")
+                + '</font></svg>', encoding="utf-8")
+
+            def lookup(c, *_):
+                if c in "一二":
+                    return [("unused", [(50, 50), (150, 50)])], "graphics", c
+                return None
+
+            def contour(record, template, char=None, endcaps=False):
+                return [("M20 20H180V80H20Z", [(20, 50), (180, 50)])]
+
+            def font_strokes(record, template, *, use_contours=False, char=None):
+                return [("M30 30H170V90H30Z", [(30, 60), (170, 60)])], "template"
+
+            segment = [[[[20, 100], [180, 100], [180, 105]]], [[20, 100], [180, 100]], 0, 0]
+            with (patch("dictionary.inventory",
+                        return_value={"一": "entries", "二": "entries", "三": "entries"}),
+                  patch("dictionary.frequencies", return_value={"一": 2, "二": 2, "三": 2}),
+                  patch("dictionary.stroke_data", return_value=({"一": 1, "二": 1, "三": 1}, {})),
+                  patch("dictionary.reference_data", return_value=({}, lookup)),
+                  patch("dictionary.contour_strokes", side_effect=contour),
+                  patch("dictionary.font_strokes", side_effect=font_strokes),
+                  patch("dictionary.render_skeleton",
+                        return_value=([("M30 30H170V90H30Z", [(30, 60), (170, 60)])], "u4e09")),
+                  patch("dictionary.kage_shapes",
+                        return_value=[("三", {"u4e09": [segment]})]),
+                  patch("dictionary.shutil.copy", side_effect=lambda src, dest: dest.touch())):
+                for processes, name in [(1, "seq"), (2, "par")]:
+                    args = SimpleNamespace(
+                        typeface="ukai", output=root/name/"result", processes=processes,
+                        **{key: root/name for key in DEFAULTS})
+                    args.font = font
+                    export(args)
+            sequential = root/"seq"/"result"
+            parallel = root/"par"/"result"
+            for path in sorted(sequential.rglob("*")):
+                if path.is_file():
+                    other = parallel/path.relative_to(sequential)
+                    self.assertEqual(other.read_bytes(), path.read_bytes(), path.name)
+            self.assertEqual(
+                {p.relative_to(parallel) for p in parallel.rglob("*") if p.is_file()},
+                {p.relative_to(sequential) for p in sequential.rglob("*") if p.is_file()})
+
     def test_cached_archives_and_custom_dump(self):
         parser = argparse.ArgumentParser()
         add_inputs(parser)
@@ -90,6 +152,46 @@ class DictionaryTests(unittest.TestCase):
                 with self.assertRaises(FileNotFoundError):
                     prepare(parser.parse_args(["--data", tmp, *options]), ["csv"])
 
+    def test_kage_workspace_under_relative_output(self):
+        import os
+        import animate
+        with tempfile.TemporaryDirectory() as tmp:
+            previous = os.getcwd()
+            os.chdir(tmp)
+            try:
+                output = Path("output/dictionary-ukai")
+                output.mkdir(parents=True)
+                args = SimpleNamespace(output=output, dump=Path("dump"),
+                                       versions=Path("versions"), engine=Path("engine"))
+                recorded = {}
+
+                def prepare_kage(workspace, chars, dump, versions):
+                    recorded["workspace"] = workspace
+                    (workspace/"parts.json").write_text("{}")
+
+                class Process:
+                    stdout = iter(())
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *args):
+                        return False
+
+                    def wait(self):
+                        return 0
+
+                with patch("animate.prepare_kage", prepare_kage), patch(
+                        "animate.subprocess.Popen", return_value=Process()) as popen:
+                    self.assertEqual(list(animate.kage_shapes(args, ["一"])), [])
+                workspace = recorded["workspace"]
+                self.assertTrue(workspace.is_absolute())
+                self.assertEqual(workspace.parent, output.resolve())
+                self.assertEqual(popen.call_args.args[0][1], str(workspace/"render.cjs"))
+                self.assertEqual(popen.call_args.args[0][2], str(workspace))
+            finally:
+                os.chdir(previous)
+
     def test_ukai_uses_font_ink_for_all_guide_sources(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -143,7 +245,7 @@ class DictionaryTests(unittest.TestCase):
                 CREATE TABLE definitions(definition);
                 CREATE TABLE examples(traditional, simplified);
                 CREATE TABLE example_translations(translation);
-                INSERT INTO entries VALUES ('蟚蟙藚䊆㗅㜮㶥㝃䆲圚㕭䆐乮乗䶉䴴', NULL);
+                INSERT INTO entries VALUES ('蟚蟙藚䊆㗅㜮㶥㝃䆲圚㕭䆐乮乗䶉䴴㞠', NULL);
             """)
             conn.close()
             export(args)
@@ -151,6 +253,23 @@ class DictionaryTests(unittest.TestCase):
             self.check_reviewed_strokes(args)
             self.check_contour_segmentation(args)
             self.check_contour_ukai_regressions(args)
+            self.check_template_fallback_connectivity(args)
+            # Template fallback strokes still use the measured brush radius,
+            # so the clipped brush covers every part of the outline.
+            svg = ET.parse(next(args.output.glob("㞠-*.svg"))).getroot()
+            self.assertEqual(svg.get("data-method"), "template")
+            _, grey, _, brushes = svg.find("{*}g")
+            for i, (path, brush) in enumerate(zip(grey, brushes, strict=True), 1):
+                stroke = outline(path.get("d"))
+                self.assertEqual(len(list(stroke.contours)), 1, i)
+                ink = raster(stroke.transform(.49, 0, 0, .49))
+                line = np.ones_like(ink)
+                points = np.array([q.split(",") for q in brush.get("points").split()], float)
+                cv2.polylines(line, [np.rint(points * .49).astype(np.int32)], False, 0, 1)
+                distance = cv2.distanceTransform(line, cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
+                self.assertLessEqual(
+                    distance[ink > 0].max(),
+                    .49 * float(brush.get("stroke-width")) / 2)
             # Repositioning the brush on 圚 rasterizes an all-off-curve loop.
             svg = ET.parse(next(args.output.glob("圚-*.svg"))).getroot()
             self.assertEqual(len(svg.find("{*}g")[1]), 15)
@@ -302,7 +421,10 @@ class DictionaryTests(unittest.TestCase):
         expected = {"鱹": 28, "鱫": 24, "鰴": 22, "𤨪": 15, "𦏵": 9,
                     "㪫": 18, "㷫": 15, "㺸": 10, "䁢": 16, "䠷": 13, "唃": 10,
                     "㕙": 15, "㭲": 11, "㠠": 19, "㝢": 12, "㞓": 9,
-                    "㕓": 17, "㶑": 20, "㯴": 17, "䇏": 13, "䎚": 21}
+                    "㕓": 17, "㶑": 20, "㯴": 17, "䇏": 13, "䎚": 21,
+                    "㗲": 15, "㩟": 17, "㵟": 16, "㻴": 15, "䋼": 15,
+                    "䣳": 12, "䮽": 25, "櫺": 21, "案": 10,
+                    "㕭": 7, "亪": 7, "恤": 9, "圝": 22}
         records = {c: record for c, record in font_records(
             iterparse(args.font, events=("start", "end"))) if c and c in expected}
         _, lookup = reference_data(args, expected)
@@ -376,6 +498,71 @@ class DictionaryTests(unittest.TestCase):
                     # The right arm of the middle horizontal belongs to it.
                     self.assertTrue(strokes[15].contains((950, 550)))
                     self.assertFalse(strokes[14].contains((950, 550)))
+                elif c in ("亪", "恤"):
+                    # Sparse zero-inward contours and component-guide retries
+                    # keep the brush close to the actual stroke width.
+                    self.assertLess(max(
+                        brush_radius(stroke, median, 1)
+                        for stroke, (_, median) in zip(strokes, automatic, strict=True)), 100)
+                elif c == "㗲":
+                    # The first long horizontal keeps its ink through 畫's vertical.
+                    self.assertTrue(strokes[4].contains((600, 270)))
+                elif c == "㩟":
+                    # 共's second horizontal keeps its crossing with the vertical.
+                    self.assertTrue(strokes[7].contains((680, 410)))
+                elif c == "㵟":
+                    # 微's fused 彳 body and lower middle strokes stay separate.
+                    self.assertGreater(strokes[5].area, 10000)
+                    self.assertTrue(strokes[5].contains((330, 800)))
+                    self.assertTrue(strokes[9].contains((500, 500)))
+                elif c == "㻴":
+                    # 王's vertical no longer adds a cap bump into the bottom bar.
+                    self.assertLess(pathops.op(strokes[2], strokes[3],
+                                               pathops.PathOp.INTERSECTION).area, .01)
+                elif c == "䋼":
+                    # The fused dot absorbs the lower-arm needle at 糹's turn.
+                    self.assertFalse(strokes[1].contains((348, 550)))
+                    self.assertTrue(strokes[2].contains((348, 550)))
+                elif c == "䣳":
+                    # 酉's outer verticals keep their own sides of the box.
+                    self.assertTrue(strokes[1].contains((150, 500)))
+                    self.assertFalse(strokes[2].contains((150, 500)))
+                    self.assertTrue(strokes[2].contains((420, 700)))
+                elif c == "䮽":
+                    # 馬's left vertical no longer takes a wedge from the bottom bar.
+                    self.assertLess(strokes[1].bounds[2], 230)
+                    self.assertLess(strokes[5].bounds[0], 180)
+                elif c == "櫺":
+                    # 木's first horizontal owns both sides of its vertical.
+                    self.assertTrue(strokes[0].contains((300, 350)))
+                    self.assertFalse(strokes[2].contains((300, 350)))
+        # A dense-convex retry must still reject a huge overlapping repair
+        # candidate that only improves raw median-point hits.
+        template, _, _ = lookup("㕭", None, True)
+        dense = _contour_strokes(records["㕭"], template, char="㕭", dense_threshold=35)
+        self.assertIsNotNone(dense)
+        self.assertLess(max(brush_radius(d, m, 1) for d, m in dense), 100)
+
+    def check_template_fallback_connectivity(self, args):
+        """Raster template cuts must reassign detached islands to a neighbour."""
+        from defusedxml.ElementTree import iterparse
+        chars = "亴㞠䵶"
+        records = {c: record for c, record in font_records(
+            iterparse(args.font, events=("start", "end"))) if c and c in chars}
+        _, lookup = reference_data(args, {c: "entries" for c in chars})
+        for c in chars:
+            with self.subTest(character=c):
+                template, _, _ = lookup(c, None, True)
+                pairs, method = font_strokes(records[c], template, char=c)
+                self.assertEqual(method, "template")
+                strokes = [outline(d) for d, _ in pairs]
+                self.assertEqual(len(strokes), len(template))
+                for i, stroke in enumerate(strokes, 1):
+                    self.assertEqual(len(list(stroke.contours)), 1, i)
+                glyph = pathops.simplify(outline(records[c][0]).transform(
+                    1, 0, 0, -1, 0, records[c][1]))
+                self.assertLess(pathops.op(
+                    glyph, union(strokes), pathops.PathOp.XOR).area / glyph.area, .0001)
 
     def assert_stroke_owners(self, strokes, points):
         """Each probe is inside exactly one stroke, in writing order."""

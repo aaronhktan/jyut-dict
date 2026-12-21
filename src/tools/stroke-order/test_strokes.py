@@ -9,8 +9,11 @@ from unittest.mock import patch
 import numpy as np
 import pathops
 
-from strokes import (IDS_FILES, NOTO, SOURCES, UKAI, font_strokes, main, outline,
-                     raster, read_svg, split, union)
+from animate import brush_radius
+from strokes import (IDS_FILES, NOTO, SOURCES, UKAI, contour_marks, fit_median,
+                     font_strokes, main, merge_connected_strokes, outline, raster,
+                     raster_frame, read_svg, single_contour, split,
+                     split_path_components, union)
 
 
 class StrokeTests(unittest.TestCase):
@@ -263,6 +266,50 @@ class StrokeTests(unittest.TestCase):
         self.assertGreater(union(strokes[3:]).bounds[2], 800)
         glyph, _ = read_svg(UKAI, "啱")
         self.assertAlmostEqual(union(strokes).area / glyph.area, 1, places=5)
+
+    def test_sparse_contour_marks_include_outward_corners(self):
+        # A simple box has no inward turns; previously its only mark was the
+        # arbitrary start vertex, leaving one arc for multiple strokes.
+        box = list(outline("M0 0H120V60H0Z").contours)[0]
+        self.assertEqual(len(contour_marks(box)), 4)
+
+    def test_dense_convex_threshold_adds_stronger_corners(self):
+        comb = list(outline(
+            "M0 0H100V60H85V30H70V60H55V30H40V60H25V30H10V60H0Z").contours)[0]
+        default = contour_marks(comb)
+        dense = contour_marks(comb, dense_threshold=25)
+        self.assertGreater(len(dense), len(default))
+
+    def test_collapsed_median_refit_keeps_width_bounded(self):
+        bar = outline("M0 0H300V80H0Z")
+        target, scale, dx, dy, _ = raster_frame(bar)
+        median = fit_median([[150, 40], [150, 40]], bar, scale, dx, dy)
+        self.assertTrue(all(bar.contains(tuple(point)) for point in median))
+        self.assertGreater(max(p[0] for p in median) - min(p[0] for p in median), 180)
+        self.assertLess(brush_radius(bar, median, 1), 75)
+
+    def test_single_contour_joins_ring_counter(self):
+        ring = outline("M0 0H100V100H0ZM25 25V75H75V25Z")
+        self.assertEqual(len(list(ring.contours)), 2)
+        joined = single_contour(ring)
+        self.assertEqual(len(list(joined.contours)), 1)
+        self.assertAlmostEqual(joined.area, ring.area, places=3)
+        self.assertTrue(joined.contains((10, 50)))
+        self.assertFalse(joined.contains((50, 50)))
+
+    def test_merge_connected_strokes_reassigns_detached_fragment(self):
+        left = outline("M0 0H50V100H0Z")
+        island = outline("M70 70H100V100H70Z")
+        first = pathops.op(left, island, pathops.PathOp.UNION)
+        second = outline("M50 0H100V100H50Z")
+        medians = [[(25, 50)], [(75, 50)]]
+        result = merge_connected_strokes([first, second], medians)
+        self.assertIsNotNone(result)
+        for stroke, median in zip(result, medians, strict=True):
+            pieces = split_path_components(stroke)
+            self.assertEqual(len(pieces), 1)
+            self.assertTrue(stroke.contains(tuple(median[0])))
+        self.assertAlmostEqual(union(result).area, union([first, second]).area, places=3)
 
     @unittest.skipUnless(UKAI.exists() and SOURCES[0].exists(), "Needs local checkouts")
     def test_ukai(self):

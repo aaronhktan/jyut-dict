@@ -20,12 +20,12 @@ from defusedxml.ElementTree import iterparse
 from fontTools.pens.svgPathPen import SVGPathPen
 from svgelements import Matrix
 
-from animate import IDS, component_builder, decompositions
+from animate import IDS, brush_radius, component_builder, decompositions
 from dictionary_data import DEFAULTS
 from graphics import SOURCES as CHECKOUTS, outline
 from sans import native_strokes
-from ukai import (reviewed_body_groups, reviewed_body_medians, reviewed_cuts,
-                  reviewed_perimeter)
+from ukai import (CUTS, reviewed_body_groups, reviewed_body_medians,
+                  reviewed_cuts, reviewed_perimeter)
 
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -176,7 +176,46 @@ def raster(path):
     return mask
 
 
-def fit(strokes, target):
+def demons_flow(ink, combined):
+    """Smooth displacement field aligning composed component guides to ink."""
+    I = cv2.GaussianBlur((ink > 0).astype(np.float32), (0, 0), 1)
+    C = cv2.GaussianBlur((combined > 0).astype(np.float32), (0, 0), 1)
+    levels, iterations = 5, 45
+    pyramids_i, pyramids_c = [I], [C]
+    for _ in range(levels - 1):
+        pyramids_i.append(cv2.resize(
+            pyramids_i[-1], (pyramids_i[-1].shape[1] // 2, pyramids_i[-1].shape[0] // 2),
+            interpolation=cv2.INTER_AREA))
+        pyramids_c.append(cv2.resize(
+            pyramids_c[-1], (pyramids_c[-1].shape[1] // 2, pyramids_c[-1].shape[0] // 2),
+            interpolation=cv2.INTER_AREA))
+    flow = None
+    for level in range(levels - 1, -1, -1):
+        target, source = pyramids_i[level], pyramids_c[level]
+        height, width = target.shape
+        if flow is None:
+            flow = np.zeros((height, width, 2), np.float32)
+        else:
+            flow = cv2.resize(flow, (width, height), interpolation=cv2.INTER_LINEAR)
+            flow[..., 0] *= 2
+            flow[..., 1] *= 2
+        grid = np.indices((height, width), dtype=np.float32)[::-1].transpose(1, 2, 0)
+        for _ in range(iterations):
+            warped = cv2.remap(source, grid + flow, None, cv2.INTER_LINEAR)
+            gx = cv2.Sobel(warped, cv2.CV_32F, 1, 0, ksize=3) / 8
+            gy = cv2.Sobel(warped, cv2.CV_32F, 0, 1, ksize=3) / 8
+            diff = target - warped
+            denominator = gx * gx + gy * gy + 2 * diff * diff + .02
+            ux, uy = diff * gx / denominator, diff * gy / denominator
+            magnitude = np.hypot(ux, uy)
+            limit = 2.0 if level else 1.5
+            scale = np.minimum(1, limit / np.maximum(magnitude, 1e-6))
+            flow[..., 0] += cv2.GaussianBlur(ux * scale, (0, 0), 6)
+            flow[..., 1] += cv2.GaussianBlur(uy * scale, (0, 0), 6)
+    return np.clip(flow, -64, 64)
+
+
+def fit(strokes, target, *, registration="farneback"):
     # Both graphics.txt formats use upward-positive font coordinates.
     template = [outline(d) for d, _ in strokes]
     left, bottom, right, top = union(template).bounds
@@ -187,9 +226,12 @@ def fit(strokes, target):
     ink = raster(target)
     combined = np.maximum.reduce(masks)
     # Backward flow maps each input pixel to its location in the template.
-    flow = cv2.calcOpticalFlowFarneback(ink, combined, None, .5, 4, 35, 5, 7, 1.5, 0)
+    if registration == "demons":
+        flow = demons_flow(ink, combined)
+    else:
+        flow = np.clip(cv2.calcOpticalFlowFarneback(
+            ink, combined, None, .5, 4, 35, 5, 7, 1.5, 0), -32, 32)
     grid = np.indices(ink.shape, dtype=np.float32)[::-1].transpose(1, 2, 0)
-    flow = np.clip(flow, -32, 32)
     mapping = grid + flow
     aligned = [cv2.remap(m, mapping, None, cv2.INTER_LINEAR) >= 128 for m in masks]
     covered = np.logical_or.reduce(aligned)
@@ -496,6 +538,68 @@ def commands(path):
     return pen.getCommands()
 
 
+def single_contour(path):
+    """Join a ring's counters to its outer contour through zero-width bridges.
+
+    For a single connected stroke such as 〇, the glyph outline has an outer
+    contour and a counter. Connecting each hole to the outer contour at one
+    repeated vertex keeps the filled area (and even-odd/nonzero winding) while
+    making the stroke a single contour, as required for all final strokes.
+    """
+    if len(list(path.contours)) <= 1:
+        return path
+    components = ink_regions(path)
+    if len(components) != 1:
+        return path
+    contours = list(components[0].contours)
+    if len(contours) <= 1:
+        return path
+    outer = max(contours, key=lambda contour: contour.area)
+    holes = [contour for contour in contours if contour is not outer]
+
+    def draw_contour(pen, contour):
+        start, current = None, None
+        for verb, points in contour:
+            if verb == PathVerb.MOVE:
+                start = current = points[0]
+            elif verb == PathVerb.LINE:
+                pen.lineTo(*points)
+                current = points[-1]
+            elif verb == PathVerb.QUAD:
+                pen.qCurveTo(*points)
+                current = points[-1]
+            elif verb == PathVerb.CUBIC:
+                pen.curveTo(*points)
+                current = points[-1]
+            elif verb == PathVerb.CLOSE and start is not None and current != start:
+                pen.lineTo(start)
+                current = start
+        return start, current
+
+    result = pathops.Path()
+    pen = result.getPen()
+    start = next(points[0] for verb, points in outer if verb == PathVerb.MOVE)
+    pen.moveTo(start)
+    _, current = draw_contour(pen, outer)
+    if current is not None and current != start:
+        pen.lineTo(start)
+    for hole in holes:
+        hole_start, hole_end = None, None
+        for verb, points in hole:
+            if verb == PathVerb.MOVE:
+                hole_start = points[0]
+                break
+        if hole_start is None:
+            continue
+        pen.lineTo(hole_start)
+        hole_start, hole_end = draw_contour(pen, hole)
+        if hole_end is not None and hole_end != hole_start:
+            pen.lineTo(hole_start)
+        pen.lineTo(start)
+    pen.closePath()
+    return result
+
+
 def realign_guides(target, aligned, medians, scale, dx, dy):
     """Move misplaced guides onto nearby font ink, keeping their direction."""
     ink = raster(target)
@@ -568,8 +672,8 @@ def separate_dot(body, expected):
             return dot, rest
 
 
-def match_boxes(bodies, glyph, guides, combined, groups):
-    """Match guide groups by relative extent, allowing one stroke to detach."""
+def match_boxes(bodies, glyph, guides, combined, groups, stroke_holes=None):
+    """Match guide groups by relative extent, allowing components to merge."""
     def boxes(parts, whole):
         left, top, right, bottom = whole.bounds
         scale = [right-left, bottom-top] * 2
@@ -577,10 +681,32 @@ def match_boxes(bodies, glyph, guides, combined, groups):
 
     target = boxes(bodies, glyph)
     source = boxes(guides, combined)
+    target_centers = (target[:, :2] + target[:, 2:]) / 2
+    source_centers = (source[:, :2] + source[:, 2:]) / 2
+    body_holes = np.array([max(0, len(list(body.contours)) - 1) for body in bodies])
+    stroke_holes = stroke_holes or [0] * len(guides)
+
+    def merge_proposals(items, count, seen, budget):
+        if len(items) == count:
+            key = tuple(sorted(tuple(sorted(group)) for group in items))
+            if key not in seen:
+                seen.add(key)
+                budget[0] -= 1
+                yield [list(group) for group in items]
+            return
+        for i in range(len(items)):
+            for j in range(i + 1, len(items)):
+                budget = budget if budget[0] > 0 else [0]
+                if budget[0] <= 0:
+                    return
+                merged = sorted(list(items[i]) + list(items[j]))
+                remaining = [list(group) for position, group in enumerate(items)
+                             if position not in (i, j)] + [merged]
+                yield from merge_proposals(remaining, count, seen, budget)
 
     def proposals():
         if len(groups) == len(bodies):
-            yield groups
+            yield [list(group) for group in groups]
         elif len(groups) < len(bodies):
             # A terminal hook can be separate in UKai but joined in the guide.
             for group in groups:
@@ -588,6 +714,10 @@ def match_boxes(bodies, glyph, guides, combined, groups):
                     for i in group:
                         yield [g for g in groups if g is not group] + [
                             [j for j in group if j != i], [i]]
+        elif len(groups) <= 10 and len(groups) - len(bodies) <= 3:
+            # A fused font component can join two or more guide components
+            # (e.g. 冖 and 土 in 亴); merge arbitrary pairs, not only dots.
+            yield from merge_proposals(groups, len(bodies), set(), [500])
         else:
             # Conversely, a dot can touch a neighbouring bar in the font.
             for group in groups:
@@ -599,33 +729,48 @@ def match_boxes(bodies, glyph, guides, combined, groups):
 
     best, score = [], math.inf
     for partition in proposals():
-        reference = [np.r_[source[g, :2].min(axis=0), source[g, 2:].max(axis=0)]
-                     for g in partition]
-        distances = np.linalg.norm(np.array(reference)[:, None] - target, axis=2)
-        match = distances.argmin(axis=1)
-        errors = distances.min(axis=1)
-        if len(set(match)) == len(bodies) and errors.max() <= .3 and errors.sum() < score:
-            best = [(bodies[j], g) for j, g in zip(match, partition)]
-            score = errors.sum()
+        if len(partition) != len(bodies):
+            continue
+        reference = np.array([source_centers[group].mean(axis=0)
+                              for group in partition])
+        distances = np.linalg.norm(reference[:, None] - target_centers, axis=2)
+        holes = np.array([max([stroke_holes[i] for i in group], default=0)
+                          for group in partition])
+        costs = distances + .5 * np.abs(holes[:, None] - body_holes[None, :])
+        # Match boxes one-to-one: similar small components (e.g. the dots of
+        # 䜌 in 圝) would otherwise all choose the same nearest body.
+        match = min_cost_assignment(costs)
+        rows = np.arange(len(partition))
+        if len(set(match)) != len(bodies):
+            continue
+        center_errors = distances[rows, match]
+        total = costs[rows, match].sum()
+        if center_errors.max() <= .35 and total < score:
+            best = [(bodies[j], group) for j, group in zip(match, partition)]
+            score = total
     if best and len(groups) > len(bodies):
         # A detached guide stroke (the dot of 广 in 䆲) can have a real
         # attachment in the font. Separate it before aligning the other guides.
-        body, merged = best[-1]
-        left, top, right, bottom = body.bounds
-        lo = source[merged, :2].min(axis=0)
-        hi = source[merged, 2:].max(axis=0)
-        # Try the smallest guide first so the detached piece is paired with
-        # the short stroke rather than the first index in the merged group.
-        for i in sorted(merged, key=lambda i: np.prod(source[i, 2:] - source[i, :2])):
-            if [i] not in groups:
+        for pair in reversed(best):
+            body, merged = pair
+            if len(merged) == 1:
                 continue
-            relative = (source[i].reshape(2, 2) - lo) / (hi - lo)
-            expected = (relative * [right-left, bottom-top] + [left, top]).ravel()
-            split = separate_dot(body, expected)
-            if split:
-                dot, rest = split
-                best[-1:] = [(dot, [i]), (rest, [j for j in merged if j != i])]
-                break
+            left, top, right, bottom = body.bounds
+            lo = source[merged, :2].min(axis=0)
+            hi = source[merged, 2:].max(axis=0)
+            # Try the smallest guide first so the detached piece is paired with
+            # the short stroke rather than the first index in the merged group.
+            for i in sorted(merged, key=lambda i: np.prod(source[i, 2:] - source[i, :2])):
+                if [i] not in groups:
+                    continue
+                relative = (source[i].reshape(2, 2) - lo) / (hi - lo)
+                expected = (relative * [right-left, bottom-top] + [left, top]).ravel()
+                split = separate_dot(body, expected)
+                if split:
+                    dot, rest = split
+                    best[best.index(pair):best.index(pair) + 1] = [
+                        (dot, [i]), (rest, [j for j in merged if j != i])]
+                    return best
     return best
 
 
@@ -637,7 +782,7 @@ def matched_regions(glyph, template):
     guides = [outline(d).transform(1, 0, 0, -1, 0, 0) for d, _ in template]
     combined = union(guides)
     regions = ink_regions(combined)
-    if not regions or abs(len(regions) - len(bodies)) > 1:
+    if not regions or abs(len(regions) - len(bodies)) > 3:
         return []
     groups = [[] for _ in regions]
     for i, guide in enumerate(guides):
@@ -654,7 +799,14 @@ def matched_regions(glyph, template):
         if len(owners) != 1:
             return []
         groups[owners[0]].append(i)
-    return match_boxes(bodies, glyph, guides, combined, groups) if all(groups) else []
+    if not all(groups):
+        return []
+    region_holes = [max(0, len(list(region.contours)) - 1) for region in regions]
+    stroke_holes = [0] * len(guides)
+    for j, group in enumerate(groups):
+        for i in group:
+            stroke_holes[i] = region_holes[j]
+    return match_boxes(bodies, glyph, guides, combined, groups, stroke_holes)
 
 
 def font_strokes(record, template, *, use_contours=False, char=None):
@@ -672,12 +824,117 @@ def font_strokes(record, template, *, use_contours=False, char=None):
             if reviewed:
                 return [(commands(p), m) for p, m in reviewed], "reviewed"
             local = cut_regions(glyph, template)
-        except pathops.PathOpsError:
+            if not local:
+                local = grouped_template_cuts(glyph, template, char)
+        except (ValueError, IndexError, pathops.PathOpsError):
             # A failed contour comparison cannot establish region ownership.
             local = None
         if local:
             return local, "template"
-    return cut_region(glyph, template, realign=not use_contours), "template"
+    pairs = cut_region(glyph, template, realign=not use_contours)
+    _, scale, dx, dy, _ = raster_frame(glyph)
+    cleaned = clean_template_pairs(pairs, scale, dx, dy)
+    return cleaned if cleaned is not None else pairs, "template"
+
+
+def split_path_components(path):
+    """Return each connected filled piece, with its counters kept attached."""
+    components = ink_regions(path)
+    if components:
+        return components
+    return [path] if path.area > 0 else []
+
+
+def merge_connected_strokes(paths, medians):
+    """Reassign detached fragments to adjacent strokes until each is contiguous."""
+    owners = [split_path_components(path) for path in paths]
+    if any(not parts for parts in owners):
+        return None
+    if all(len(parts) == 1 for parts in owners):
+        return paths
+    if not 2 <= len(paths) <= 64:
+        return None
+
+    def centroid(path):
+        points = path.points
+        if not points:
+            left, bottom, right, top = path.bounds
+            return (left + right) / 2, (bottom + top) / 2
+        return (sum(point[0] for point in points) / len(points),
+                sum(point[1] for point in points) / len(points))
+
+    def distance(point, median):
+        best = math.inf
+        for a, b in zip(median, median[1:]):
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            span = dx * dx + dy * dy
+            along = 0 if not span else max(0, min(
+                1, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / span))
+            best = min(best, math.hypot(point[0] - a[0] - along * dx,
+                                        point[1] - a[1] - along * dy))
+        return best
+
+    limit = sum(len(parts) for parts in owners)
+    for _ in range(limit):
+        movable = [i for i, parts in enumerate(owners) if len(parts) > 1]
+        if not movable:
+            return [parts[0] for parts in owners]
+        source = max(movable, key=lambda i: len(owners[i]))
+        piece = min(owners[source], key=lambda path: path.area)
+        point = centroid(piece)
+        candidates = []
+        for target, parts in enumerate(owners):
+            if target == source:
+                continue
+            for index, part in enumerate(parts):
+                candidates.append((distance(point, medians[target]),
+                                   target, index))
+        candidates.sort()
+        merged_any = False
+        for _, target, index in candidates:
+            try:
+                merged = pathops.op(owners[target][index], piece, pathops.PathOp.UNION)
+            except pathops.PathOpsError:
+                continue
+            if merged.area and len(split_path_components(merged)) == 1:
+                owners[target][index] = merged
+                owners[source].remove(piece)
+                merged_any = True
+                break
+        if not merged_any:
+            return None
+    return None
+
+
+def clean_template_pairs(pairs, scale, dx, dy):
+    paths = [outline(data) for data, _ in pairs]
+    medians = [median for _, median in pairs]
+    connected = merge_connected_strokes(paths, medians)
+    if connected is None:
+        return None
+    result = []
+    for path, median in zip(connected, medians, strict=True):
+        median = fit_median(median, path, scale, dx, dy)
+        median = ensure_median(median, path, scale, dx, dy)
+        result.append((commands(single_contour(path)), median))
+    return result
+
+
+def grouped_template_cuts(glyph, template, char=None):
+    """Cut each isolated ink region locally with its assigned guide strokes."""
+    groups, _ = group_ink_bodies(glyph, template, char)
+    if not groups:
+        return None
+    strokes = [None] * len(template)
+    for body, indices in groups:
+        _, scale, dx, dy, _ = raster_frame(body)
+        local = cut_region(body, [template[i] for i in indices])
+        local = clean_template_pairs(local, scale, dx, dy)
+        if local is None:
+            return None
+        for i, pair in zip(indices, local, strict=True):
+            strokes[i] = pair
+    return strokes if all(strokes) else None
 
 
 def cut_regions(glyph, template):
@@ -686,15 +943,19 @@ def cut_regions(glyph, template):
         return None
     strokes = [None] * len(template)
     for body, indices in groups:
+        _, scale, dx, dy, _ = raster_frame(body)
         local = cut_region(body, [template[i] for i in indices])
+        local = clean_template_pairs(local, scale, dx, dy)
+        if local is None:
+            return None
         for i, pair in zip(indices, local, strict=True):
             strokes[i] = pair
     return strokes
 
 
-def cut_region(glyph, template, *, realign=True):
+def cut_region(glyph, template, *, realign=True, registration="farneback"):
     target, scale, dx, dy, inverse = raster_frame(glyph)
-    _, aligned, registration = fit(template, target)
+    _, aligned, registration = fit(template, target, registration=registration)
     medians = brush_paths(template, registration, scale, dx, dy)
     if realign:
         realign_guides(target, aligned, medians, scale, dx, dy)
@@ -723,7 +984,20 @@ def cut_region(glyph, template, *, realign=True):
     return [(commands(p), m) for p, m in zip(paths, medians, strict=True)]
 
 
-def arc_costs(arcs, aligned, medians, scale, origin):
+def stroke_cost_fields(aligned, medians, scale, origin):
+    """Per-pixel guide cost used to score exposed contour arcs."""
+    fields = []
+    for mask, median in zip(aligned, medians, strict=True):
+        line = np.ones_like(mask, np.uint8)
+        points = np.rint(np.asarray(median) * scale + origin).astype(np.int32)
+        cv2.polylines(line, [points], False, 0)
+        pen = cv2.distanceTransform(line, cv2.DIST_L2, 3)
+        outside = cv2.distanceTransform((~mask).astype(np.uint8), cv2.DIST_L2, 3)
+        fields.append(pen + 2 * outside)
+    return fields
+
+
+def arc_costs(arcs, aligned, medians, scale, origin, fields=None):
     """Score exposed contour arcs against the registered ink and pen path."""
     samples = []
     for start, edges in arcs:
@@ -747,18 +1021,13 @@ def arc_costs(arcs, aligned, medians, scale, origin):
         along = lengths[-1] * np.linspace(.08, .92, 13)
         samples.append([np.interp(along, lengths, axis) for axis in points.T])
     x, y = np.rint(samples).astype(int).transpose(1, 0, 2).clip(0, SIZE-1)
-    costs = []
-    for mask, median in zip(aligned, medians, strict=True):
-        line = np.ones_like(mask, np.uint8)
-        points = np.rint(np.asarray(median) * scale + origin).astype(np.int32)
-        cv2.polylines(line, [points], False, 0)
-        pen = cv2.distanceTransform(line, cv2.DIST_L2, 3)
-        outside = cv2.distanceTransform((~mask).astype(np.uint8), cv2.DIST_L2, 3)
-        costs.append((pen[y, x] + 2 * outside[y, x]).mean(axis=1))
+    if fields is None:
+        fields = stroke_cost_fields(aligned, medians, scale, origin)
+    costs = [field[y, x].mean(axis=1) for field in fields]
     return np.array(costs).T
 
 
-def contour_marks(contour):
+def contour_marks(contour, dense_threshold=None):
     """Find joins on a font contour, including rounded inward bends."""
     dense, marks, current = [], [], None
 
@@ -822,15 +1091,82 @@ def contour_marks(contour):
         if all(math.dist(point, q[0]) > 6 for q in kept):
             kept.append((point, turn))
     # Sparse contours such as an unbroken box ring need their outward corners
-    # too, so strokes meeting at a smooth corner can own their own side.
-    if 2 <= len(kept) <= 4:
+    # too, so strokes meeting at a smooth corner can own their own side. This
+    # includes contours with no inward joins at all (90° or less), whose single
+    # fallback mark would leave the whole outline in one arc.
+    sparse = len(kept) <= 4
+    if sparse or dense_threshold is not None:
         convex.sort(key=lambda item: -abs(item[1]))
         for point, turn in convex:
+            if not sparse and turn <= dense_threshold:
+                continue
             if all(math.dist(point, q[0]) > 6 for q in kept):
                 kept.append((point, turn))
     position = {point: i for i, (point, _) in enumerate(unique)}
     kept.sort(key=lambda item: position.get(item[0], len(unique)))
     return [point for point, _ in kept] or [unique[0][0]]
+
+
+def rounded_convex_marks(contour):
+    """Candidate native vertices at gently rounded outward joins."""
+    dense, marks, current = [], [], None
+    for verb, points in contour:
+        if verb == PathVerb.MOVE:
+            current = np.array(points[0], float)
+        elif verb == PathVerb.LINE:
+            current = np.array(points[0], float)
+        elif verb == PathVerb.QUAD:
+            a = current
+            current = np.array(points[1], float)
+            control = np.array(points[0], float)
+            dense.extend((1-t)**2*a + 2*t*(1-t)*control + t*t*current
+                         for t in np.linspace(0, 1, 9)[1:])
+        elif verb == PathVerb.CUBIC:
+            a = current
+            current = np.array(points[2], float)
+            c1, c2 = np.array(points[0], float), np.array(points[1], float)
+            dense.extend((1-t)**3*a + 3*t*(1-t)**2*c1 + 3*t*t*(1-t)*c2 + t**3*current
+                         for t in np.linspace(0, 1, 13)[1:])
+        else:
+            continue
+        dense.append(current.copy())
+        marks.append((tuple(current), len(dense) - 1))
+    if len(dense) < 2:
+        return []
+    points = np.array(dense)
+    lengths = np.linalg.norm(np.diff(points, axis=0), axis=1)
+    along = np.r_[0, np.cumsum(lengths)]
+    total = along[-1]
+    if total < 30:
+        return []
+    unique = marks[:-1] if len(marks) > 1 and marks[0][0] == marks[-1][0] else marks
+
+    def at(distance):
+        distance %= total
+        return np.array([np.interp(distance, along, points[:, 0]),
+                         np.interp(distance, along, points[:, 1])])
+
+    def turn(point, index, window):
+        start = at(along[index] - window)
+        end = at(along[index] + window)
+        u, v = np.array(point) - start, end - np.array(point)
+        if not np.linalg.norm(u) or not np.linalg.norm(v):
+            return None
+        return math.degrees(math.atan2(u[0]*v[1] - u[1]*v[0], u @ v))
+
+    result = []
+    for position, (point, index) in enumerate(unique):
+        narrow = turn(point, index, 6)
+        if narrow is None:
+            continue
+        corner = narrow > 20
+        if not corner:
+            wide = turn(point, index, 15)
+            corner = wide is not None and wide > 30
+        if corner:
+            result.append((point, unique[position - 1][0],
+                           unique[(position + 1) % len(unique)][0]))
+    return result
 
 
 def path_guide_score(paths, medians):
@@ -849,12 +1185,33 @@ def path_guide_score(paths, medians):
 
 
 def contour_paths(body, template, aligned, medians, registration, scale, dx, dy, inverse,
-                  endcaps=False, char=None, stroke_ids=None):
+                  endcaps=False, char=None, stroke_ids=None, dense_threshold=None):
     """Turn font contour arc_list into whole strokes, using guides only for labels."""
     extra_marks, forced_owners = reviewed_perimeter(char, body) if char else ([], {})
     arc_list, contour_ids = [], []
+    origin = np.array([dx, dy])
+    fields = None
+
+    def preferred(point):
+        pixel = np.clip(np.rint(np.asarray(point, float) * scale + origin).astype(int),
+                        0, SIZE - 1)
+        return int(np.argmin([field[pixel[1], pixel[0]] for field in fields]))
+
     for index, contour in enumerate(body.contours):
-        parts = list(arcs(contour, set(contour_marks(contour)) | set(extra_marks)))
+        marks = set(contour_marks(contour, dense_threshold)) | set(extra_marks)
+        candidates = rounded_convex_marks(contour)
+        if candidates and fields is None:
+            fields = stroke_cost_fields(aligned, medians, scale, origin)
+        # Split an exposed arc at a rounded corner when the two sides belong
+        # to different strokes, so one stroke cannot wrap a convex turn and
+        # take a wedge out of its neighbour (e.g. the 馬 box in 䮽).
+        for point, previous, following in candidates:
+            if any(math.dist(point, mark) <= 6 for mark in marks):
+                continue
+            owner = preferred(point)
+            if owner != preferred(previous) or owner != preferred(following):
+                marks.add(point)
+        parts = list(arcs(contour, marks))
         if not parts:
             return None
         for start, edges in parts:
@@ -863,7 +1220,7 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
     n = len(medians)
     if not n <= len(arc_list) <= n * 8:
         return None
-    costs = arc_costs(arc_list, aligned, medians, scale, np.array([dx, dy]))
+    costs = arc_costs(arc_list, aligned, medians, scale, origin, fields)
     owners = costs.argmin(axis=1)
     # Every stroke must own exposed boundary ink. Give a missing stroke an arc
     # from a stroke with spares, preferring the least costly reassignment.
@@ -952,10 +1309,10 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
     # Tiny bevel arc_list between two junction marks belong to the boundary they
     # continue smoothly; otherwise they form needles or slivers at stroke ends.
     counts = np.bincount(owners, minlength=n)
-    by_contour = {}
+    contour_arcs = {}
     for index, contour_id in enumerate(contour_ids):
-        by_contour.setdefault(contour_id, []).append(index)
-    for indices in by_contour.values():
+        contour_arcs.setdefault(contour_id, []).append(index)
+    for indices in contour_arcs.values():
         if len(indices) < 3:
             continue
         for position, index in enumerate(indices):
@@ -994,6 +1351,37 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
 
     def join_edges(chains, owner):
         """Close an ordered list of exposed chains with vector bridges or caps."""
+        trimmed = []
+        slivers = []
+        if len(chains) > 1:
+            for index, (start, edges) in enumerate(chains):
+                previous_end = chains[index - 1][1][-1][-1]
+                new_start, new_edges = start, list(edges)
+                if len(new_edges) > 1:
+                    first_end = new_edges[0][-1]
+                    bridge = (start[0] - previous_end[0], start[1] - previous_end[1])
+                    first = (first_end[0] - start[0], first_end[1] - start[1])
+                    if (math.hypot(*bridge) > 1e-6
+                            and math.hypot(*first) <= 10
+                            and math.hypot(*first) > 1e-6):
+                        turn = math.degrees(math.atan2(
+                            bridge[0]*first[1] - bridge[1]*first[0],
+                            bridge[0]*first[0] + bridge[1]*first[1]))
+                        if abs(turn) > 90:
+                            # A short bevel that doubles back at a junction
+                            # would form a needle; let a touching stroke absorb it.
+                            sliver = pathops.Path()
+                            sliver_pen = sliver.getPen()
+                            sliver_pen.moveTo(previous_end)
+                            sliver_pen.lineTo(start)
+                            (sliver_pen.lineTo, sliver_pen.qCurveTo,
+                             sliver_pen.curveTo)[len(new_edges[0]) - 1](*new_edges[0])
+                            sliver_pen.lineTo(previous_end)
+                            sliver_pen.closePath()
+                            slivers.append(sliver)
+                            new_start, new_edges = first_end, new_edges[1:]
+                trimmed.append([new_start, new_edges])
+            chains = trimmed
         path = pathops.Path()
         pen = path.getPen()
         pen.moveTo(chains[0][0])
@@ -1029,46 +1417,131 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
                         pen.curveTo(*cap, following)
                     else:
                         pen.qCurveTo(((x+u)/2 + (v-y), (y+v)/2 - (u-x)), following)
-                elif hits and owner not in hits:
-                    # A cap that only lands inside another stroke is a junction bump.
+                elif hits and any(j != owner for j in hits):
+                    # A cap that lands inside another stroke is a junction bump.
                     pen.lineTo(following)
                 else:
                     pen.qCurveTo(control, following)
             else:
                 pen.lineTo(following)
         pen.closePath()
-        return path
+        return path, slivers
+
+    def path_centroid(piece):
+        points = np.asarray(piece.points, dtype=float) if len(piece.points) else np.empty((0, 2))
+        if points.size:
+            return points.reshape(-1, 2).mean(axis=0)
+        left, bottom, right, top = piece.bounds
+        return np.array([(left + right) / 2, (bottom + top) / 2])
+
+    stroke_cache = {}
 
     def build(labels, allow_missing=False):
         paths = []
+        stroke_slivers = []
         for i, median in enumerate(medians):
             starts = [index for index, owner in enumerate(labels) if owner == i]
             if not starts:
                 return None
-            by_contour = {}
-            for index in starts:
-                by_contour.setdefault(contour_ids[index], []).append(index)
-            keys = list(by_contour)
-            arrangements = []
-            perms = list(itertools.permutations(keys)) if len(keys) <= 5 else [tuple(keys)]
-            count = math.prod(len(by_contour[key]) for key in keys) * len(perms)
-            if count > 512:
-                arrangements.append(starts)
-            else:
-                def rotate(position, chosen, order_keys):
-                    if position == len(order_keys):
-                        arrangements.append([p for part in chosen for p in part])
-                        return
-                    runs = by_contour[order_keys[position]]
-                    for r in range(len(runs)):
-                        rotate(position + 1, chosen + [runs[r:] + runs[:r]], order_keys)
+            cache_key = (i, tuple(starts))
+            if cache_key in stroke_cache:
+                cached = stroke_cache[cache_key]
+                if cached is None:
+                    return None
+                paths.append(cached[0])
+                stroke_slivers.append(cached[1])
+                continue
+            # A stroke can own several separated runs of the same contour:
+            # e.g. a horizontal crossing a vertical owns exposed pieces on both
+            # sides of the vertical. Keep each run intact, preserve its cyclic
+            # contour order, and interleave runs from different contours around
+            # the stroke's boundary.
+            runs_by_contour = []
+            for contour_id, ordered in contour_arcs.items():
+                owned = {index for index in starts
+                         if contour_ids[index] == contour_id}
+                if not owned:
+                    continue
+                flags = [index in owned for index in ordered]
+                contour_runs = []
+                if all(flags):
+                    contour_runs.append(list(ordered))
+                else:
+                    for position, flag in enumerate(flags):
+                        if flag and not flags[position - 1]:
+                            run = [ordered[position]]
+                            following = (position + 1) % len(ordered)
+                            while flags[following]:
+                                run.append(ordered[following])
+                                following = (following + 1) % len(ordered)
+                            contour_runs.append(run)
+                runs_by_contour.append(contour_runs)
 
-                for order_keys in perms:
-                    rotate(0, [], order_keys)
-            ordered_arrangements = sorted(arrangements, key=lambda arr: sum(
-                math.dist(arc_list[a][1][-1][-1], arc_list[b][0])
-                for a, b in zip(arr, arr[1:] + arr[:1])))
-            chosen, best_score = None, -1
+            def order_cost(order):
+                return sum(math.dist(
+                    arc_list[order[position][-1]][1][-1][-1],
+                    arc_list[order[(position + 1) % len(order)][0]][0])
+                    for position in range(len(order)))
+
+            def interleave(sequences):
+                total = sum(len(sequence) for sequence in sequences)
+                indices = [0] * len(sequences)
+                current = []
+
+                def visit():
+                    if len(current) == total:
+                        yield list(current)
+                        return
+                    for position, sequence in enumerate(sequences):
+                        if indices[position] < len(sequence):
+                            current.append(sequence[indices[position]])
+                            indices[position] += 1
+                            yield from visit()
+                            indices[position] -= 1
+                            current.pop()
+
+                yield from visit()
+
+            total_runs = sum(len(runs) for runs in runs_by_contour)
+            interleavings = (math.factorial(total_runs)
+                             // math.prod(math.factorial(len(runs))
+                                         for runs in runs_by_contour))
+            rotation_choices = (math.prod(len(runs) for runs in runs_by_contour[1:])
+                                if len(runs_by_contour) > 1 else 1)
+            run_orders = []
+            if interleavings * rotation_choices <= 2048:
+                rotation_ranges = [[0]] + [range(len(runs))
+                                           for runs in runs_by_contour[1:]]
+                for rotations in itertools.product(*rotation_ranges):
+                    sequences = []
+                    for position, runs in enumerate(runs_by_contour):
+                        rotation = rotations[position]
+                        sequences.append(runs[rotation:] + runs[:rotation])
+                    run_orders.extend(interleave(sequences))
+            else:
+                # Greedy endpoint interleaving keeps the search bounded for
+                # unusually fragmented strokes.
+                for rotations in itertools.product(
+                        [0], *(range(len(runs)) for runs in runs_by_contour[1:])):
+                    sequences = [runs[rotations[position]:] + runs[:rotations[position]]
+                                 for position, runs in enumerate(runs_by_contour)]
+                    indices = [0] * len(sequences)
+                    order = []
+                    while len(order) < total_runs:
+                        end = (arc_list[order[-1][-1]][1][-1][-1]
+                               if order else None)
+                        options = [position for position, sequence in enumerate(sequences)
+                                   if indices[position] < len(sequence)]
+                        position = (options[0] if end is None else min(
+                            options, key=lambda p: math.dist(
+                                end, arc_list[sequences[p][indices[p]][0]][0])))
+                        order.append(sequences[position][indices[position]])
+                        indices[position] += 1
+                    run_orders.append(order)
+            run_orders.sort(key=order_cost)
+            ordered_arrangements = [[index for run in order for index in run]
+                                    for order in run_orders]
+            chosen, chosen_slivers, best_score = None, [], -1
             for arrangement in ordered_arrangements:
                 # Merge contiguous arc_list before deciding between a straight bridge
                 # and a rounded terminal cap.
@@ -1089,12 +1562,13 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
                     chains[0][0] = last[0]
                     chains[0][1] = last[1] + chains[0][1]
                 try:
-                    path = join_edges(chains, i)
+                    path, slivers = join_edges(chains, i)
                     if path.area <= 0 or path.clockwise:
                         continue
                     clipped = pathops.op(path, body, pathops.PathOp.INTERSECTION)
                     if not clipped.area or len(list(clipped.contours)) != 1:
                         continue
+                    clip_loss = max(0.0, path.area - clipped.area)
                     candidate = clipped if abs(clipped.area - path.area) > .01 else path
                     if len(list(candidate.contours)) != 1:
                         continue
@@ -1108,17 +1582,38 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
                                   + (max(mx)-min(mx))*(max(my)-min(my)) - ix*iy)
                     box_iou = ix*iy/union_area if union_area > 0 else 0
                     fill = candidate.area / max((r-l)*(top-bottom), 1e-6)
-                    score = hits/len(median) + box_iou + min(fill, .6)
+                    score = (hits/len(median) + box_iou + min(fill, .6)
+                             - 2 * clip_loss / max(body.area, 1))
                     if score > best_score:
-                        chosen, best_score = candidate, score
-                    if hits == len(median) and box_iou > .5:
+                        chosen, chosen_slivers, best_score = candidate, slivers, score
+                    if (hits == len(median) and box_iou > .5
+                            and clip_loss <= .015 * max(path.area, 1)):
                         break
                 except pathops.PathOpsError:
                     continue
             if chosen is None or best_score < .35:
+                stroke_cache[cache_key] = None
                 return None
+            stroke_cache[cache_key] = (chosen, chosen_slivers)
             paths.append(chosen)
+            stroke_slivers.append(chosen_slivers)
         try:
+            for source, pieces in enumerate(stroke_slivers):
+                for piece in pieces:
+                    if not piece.area:
+                        continue
+                    centroid = path_centroid(piece)
+                    order = sorted(
+                        (j for j in range(n) if j != source),
+                        key=lambda j: min(math.dist(centroid, q) for q in medians[j]))
+                    for target in order:
+                        joined = pathops.op(paths[target], piece, pathops.PathOp.UNION)
+                        if (joined.area and len(list(joined.contours)) == 1
+                                and joined.area > paths[target].area + .8 * piece.area):
+                            paths[target] = joined
+                            break
+                    else:
+                        return None
             covered = union(paths)
             difference = pathops.op(body, covered, pathops.PathOp.XOR)
             if difference.area <= .05:
@@ -1130,7 +1625,7 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
             # junctions. Return them to a touching stroke without altering the
             # exposed font contour.
             for piece in ink_regions(missing) or [missing]:
-                centroid = np.mean(piece.points, axis=0)
+                centroid = path_centroid(piece)
                 order_by_distance = sorted(range(n), key=lambda i: min(
                     math.dist(centroid, q) for q in medians[i]))
                 for owner in order_by_distance:
@@ -1147,12 +1642,20 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
             return None
         return paths
 
+    total_points = sum(len(median) for median in medians)
+
     def score_candidate(candidate):
         hits = sum(path.contains(tuple(point))
                    for path, median in zip(candidate, medians, strict=True)
                    for point in median)
         overlap = sum(path.area for path in candidate) - union(candidate).area
-        return hits, -overlap, path_guide_score(candidate, medians)
+        # Compare coverage and overlap on comparable [0, 1] scales. A raw hit
+        # count must not let a small ownership swap absorb a huge neighbouring
+        # region just to cover one extra median point (e.g. 㕭).
+        coverage = hits / max(total_points, 1)
+        overlap_ratio = overlap / max(body.area, 1)
+        return (coverage - 2 * overlap_ratio,
+                path_guide_score(candidate, medians), -overlap)
 
     ranks = np.argsort(-votes, axis=1)
     margin = [votes[i, ranks[i, 0]] - votes[i, ranks[i, 1]] for i in range(len(arc_list))]
@@ -1172,9 +1675,16 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
     # established template cut so uncertain guide regions cannot take over.
     if n > 12 or not arc_list:
         return filled
-    old = vector_cuts(body, template, registration, aligned, inverse)
+    try:
+        old = vector_cuts(body, template, registration, aligned, inverse)
+    except (ValueError, pathops.PathOpsError):
+        # A guide region can miss this body's ink. Similarity to that raster
+        # cut is unavailable, but arc ownership may still have a valid repair.
+        old = None
 
     def similarity(paths):
+        if old is None:
+            return 0
         total = 0
         for path, reference in zip(paths, old, strict=True):
             try:
@@ -1291,6 +1801,182 @@ def snap_median(median, path, scale, dx, dy):
     return moved
 
 
+def thin_mask(mask):
+    """Zhang-Suen one-pixel skeleton for recovering collapsed brush paths."""
+    img = mask.astype(np.uint8)
+    while True:
+        changed = False
+        for step in (0, 1):
+            center = img[1:-1, 1:-1]
+            p2, p3 = img[:-2, 1:-1], img[:-2, 2:]
+            p4, p5 = img[1:-1, 2:], img[2:, 2:]
+            p6, p7 = img[2:, 1:-1], img[2:, :-2]
+            p8, p9 = img[1:-1, :-2], img[:-2, :-2]
+            count = p2 + p3 + p4 + p5 + p6 + p7 + p8 + p9
+            turns = (((p2 == 0) & (p3 == 1)).astype(np.uint8)
+                     + ((p3 == 0) & (p4 == 1)) + ((p4 == 0) & (p5 == 1))
+                     + ((p5 == 0) & (p6 == 1)) + ((p6 == 0) & (p7 == 1))
+                     + ((p7 == 0) & (p8 == 1)) + ((p8 == 0) & (p9 == 1))
+                     + ((p9 == 0) & (p2 == 1)))
+            if step == 0:
+                remove = ((center == 1) & (count >= 2) & (count <= 6) & (turns == 1)
+                          & ((p2 * p4 * p6) == 0) & ((p4 * p6 * p8) == 0))
+            else:
+                remove = ((center == 1) & (count >= 2) & (count <= 6) & (turns == 1)
+                          & ((p2 * p4 * p8) == 0) & ((p2 * p6 * p8) == 0))
+            if remove.any():
+                center[remove] = 0
+                changed = True
+        if not changed:
+            return img.astype(bool)
+
+
+def skeleton_median(median, mask, depth, path, scale, dx, dy):
+    """Trace the stroke's medial path when its guide centerline collapsed."""
+    ys, xs = np.nonzero(mask)
+    if len(xs) < 2:
+        return None
+    y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    # Pad with zero border so the crop's outermost ink pixels can thin too.
+    skeleton = thin_mask(np.pad(mask[y0:y1, x0:x1], 1))[1:-1, 1:-1]
+    sy, sx = np.nonzero(skeleton)
+    if len(sx) < 2:
+        return None
+    points = np.column_stack((sx + x0, sy + y0))
+    index = {tuple(point): i for i, point in enumerate(points)}
+    neighbors = [[] for _ in points]
+    for i, (x, y) in enumerate(points):
+        for ox in (-1, 0, 1):
+            for oy in (-1, 0, 1):
+                if not ox and not oy:
+                    continue
+                j = index.get((x + ox, y + oy))
+                if j is not None:
+                    neighbors[i].append(j)
+
+    def farthest(start):
+        distance = np.full(len(points), -1, np.int32)
+        parent = np.full(len(points), -1, np.int32)
+        distance[start] = 0
+        queue = [start]
+        for node in queue:
+            for neighbor in neighbors[node]:
+                if distance[neighbor] < 0:
+                    distance[neighbor] = distance[node] + 1
+                    parent[neighbor] = node
+                    queue.append(neighbor)
+        return int(np.argmax(distance)), distance, parent
+
+    first, _, _ = farthest(0)
+    last, distance, parent = farthest(first)
+    if distance[last] <= 0:
+        return None
+    chain = []
+    node = last
+    while node != -1:
+        chain.append(points[node])
+        node = parent[node]
+    chain.reverse()
+    guide = np.asarray(median, float)
+    if len(guide):
+        start, end = guide[0] * scale + [dx, dy], guide[-1] * scale + [dx, dy]
+        a, b = chain[0].astype(float), chain[-1].astype(float)
+        direct = np.linalg.norm(a - start) + np.linalg.norm(b - end)
+        swapped = np.linalg.norm(b - start) + np.linalg.norm(a - end)
+        if swapped < direct:
+            chain.reverse()
+    epsilon = max(.8, min(2.5, .005 * max(x1 - x0, y1 - y0)))
+    approx = cv2.approxPolyDP(np.array(chain, np.int32).reshape(-1, 1, 2),
+                              epsilon, False)[:, 0, :]
+    result = []
+    for x, y in approx:
+        # Keep the vertex on the stroke interior after rounding to SVG units.
+        # Sharp brush tips can end on a rasterized boundary pixel, so widen
+        # the search locally until the interior is reached.
+        best = None
+        for radius in (3, 6, 12, 24):
+            for oy in range(-radius, radius + 1):
+                for ox in range(-radius, radius + 1):
+                    if best is not None and max(abs(ox), abs(oy)) <= radius - 1:
+                        continue
+                    px, py = int(x) + ox, int(y) + oy
+                    if not (0 <= py < SIZE and 0 <= px < SIZE) or not mask[py, px]:
+                        continue
+                    gx, gy = (px - dx) / scale, (py - dy) / scale
+                    if not path.contains((gx, gy)):
+                        continue
+                    score = depth[py, px] - .1 * math.hypot(ox, oy)
+                    if best is None or score > best[0]:
+                        best = score, [round(gx, 3), round(gy, 3)]
+            if best is not None:
+                break
+        if best is None:
+            return None
+        if not result or best[1] != result[-1]:
+            result.append(best[1])
+    return result if len(result) > 1 else None
+
+
+def fit_median(median, path, scale, dx, dy):
+    """Keep a brush path centered in its finished stroke with bounded width."""
+    mask = raster(path.transform(scale, 0, 0, scale, dx, dy)) > 0
+    if not mask.any():
+        return median
+    depth = cv2.distanceTransform(mask.astype(np.uint8), cv2.DIST_L2, 5)
+    _, labels = cv2.distanceTransformWithLabels(
+        (~mask).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+    ys, xs = np.nonzero(mask)
+    lookup = np.zeros((labels.max() + 1, 2), np.float32)
+    lookup[labels[ys, xs]] = np.column_stack((xs, ys))
+    points = []
+    for point in median:
+        pixel = np.clip(np.rint(np.asarray(point) * scale + [dx, dy]).astype(int),
+                        0, SIZE - 1)
+        if mask[pixel[1], pixel[0]] and path.contains(
+                (float(point[0]), float(point[1]))):
+            points.append(point)
+            continue
+        if mask[pixel[1], pixel[0]]:
+            x, y = int(pixel[0]), int(pixel[1])
+        else:
+            x, y = lookup[labels[pixel[1], pixel[0]]].astype(int)
+        # Move an exterior point to the local thick interior of its own stroke.
+        left, top = max(0, x - 8), max(0, y - 8)
+        patch = depth[top:min(SIZE, y + 9), left:min(SIZE, x + 9)]
+        rows, cols = np.nonzero(patch)
+        result = None
+        if len(rows):
+            score = patch[rows, cols] - .2 * np.hypot(cols + left - x,
+                                                      rows + top - y)
+            for best in np.argsort(-score)[:32]:
+                xx, yy = int(cols[best]) + left, int(rows[best]) + top
+                gx, gy = (xx - dx) / scale, (yy - dy) / scale
+                if path.contains((gx, gy)):
+                    result = [gx, gy]
+                    break
+        if result is None:
+            result = [float((x - dx) / scale), float((y - dy) / scale)]
+        points.append(result)
+
+    def reach_ratio(candidate):
+        line = np.ones(mask.shape, np.uint8)
+        pixels = np.rint(np.asarray(candidate, float) * scale + [dx, dy]).astype(np.int32)
+        if len(pixels) < 2 or np.count_nonzero(pixels[1:] != pixels[:-1]) == 0:
+            return math.inf
+        cv2.polylines(line, [pixels], False, 0)
+        distance = cv2.distanceTransform(line, cv2.DIST_L2, 3)
+        return float(distance[mask].max()) / max(float(depth.max()), 1e-6)
+
+    ratio = reach_ratio(points)
+    if ratio > 2.8:
+        skeleton = skeleton_median(points, mask, depth, path, scale, dx, dy)
+        if skeleton is not None:
+            new_ratio = reach_ratio(skeleton)
+            if new_ratio < .85 * ratio:
+                return skeleton
+    return points
+
+
 def ensure_median(median, path, scale, dx, dy):
     """Keep the brush trajectory intersecting its stroke for the verifier."""
     points = [tuple(q) for q in median]
@@ -1376,10 +2062,8 @@ def ink_distance(medians, target, scale, dx, dy):
     return total / max(count, 1)
 
 
-def contour_strokes(record, template, char=None, endcaps=False):
-    """Reconstruct UKai strokes from its original outline, falling back on ambiguity."""
-    d, ascent, _ = record
-    glyph = pathops.simplify(outline(d).transform(1, 0, 0, -1, 0, ascent))
+def group_ink_bodies(glyph, template, char=None, registration_method="farneback"):
+    """Assign ordered template strokes to disconnected font ink bodies."""
     bodies = ink_regions(glyph)
     global_fit = None
     if len(bodies) <= 1:
@@ -1388,7 +2072,8 @@ def contour_strokes(record, template, char=None, endcaps=False):
         try:
             bodies = [body for body in bodies if body.area >= 4]
             target, scale, dx, dy, inverse = raster_frame(glyph)
-            _, aligned, registration = fit(template, target)
+            _, aligned, registration = fit(template, target,
+                                           registration=registration_method)
             medians = brush_paths(template, registration, scale, dx, dy)
             global_fit = (scale, dx, dy, aligned, medians)
             # Assign each guide stroke to the nearest isolated font region,
@@ -1446,19 +2131,85 @@ def contour_strokes(record, template, char=None, endcaps=False):
                 if mapped and all(mapped):
                     matched_groups = mapped
             if matched_groups is not None:
-                def group_error(candidate):
-                    total = 0.0
-                    for body, ids in candidate:
+                body_index = {id(body): j for j, body in enumerate(bodies)}
+                errors = {}
+
+                def body_error(j, ids):
+                    ids = tuple(sorted(ids))
+                    key = (j, ids)
+                    if key not in errors:
                         local_strokes = [template[i] for i in ids]
-                        bt, bk, bdx, bdy, _ = raster_frame(body)
-                        _, _, breg = fit(local_strokes, bt)
+                        bt, bk, bdx, bdy, _ = raster_frame(bodies[j])
+                        score, _, breg = fit(local_strokes, bt,
+                                             registration="farneback")
                         raw = brush_paths(local_strokes, breg, bk, bdx, bdy)
-                        total += ink_distance(raw, bt, bk, bdx, bdy)
-                    return total
-                if group_error(matched_groups) < group_error(groups):
-                    groups = matched_groups
+                        errors[key] = (1.0 - float(score)
+                                       + float(ink_distance(raw, bt, bk, bdx, bdy)) / 50.0)
+                    return errors[key]
+
+                def group_error(candidate):
+                    return sum(body_error(body_index[id(body)], ids)
+                               for body, ids in candidate)
+
+                best_groups = (matched_groups
+                               if group_error(matched_groups) < group_error(groups)
+                               else groups)
+                # Regional font forms can fuse strokes differently from the
+                # template's own components. When a local guide fit is poor,
+                # move individual strokes between bodies if that improves the
+                # alignment of both groups (e.g. 㵟's 彳 vertical).
+                assignment = [sorted(ids) for _, ids in best_groups]
+                group_errors = [body_error(j, ids)
+                                for j, ids in enumerate(assignment)]
+                shortlist = [set(np.argsort(costs[i])[:6].tolist())
+                             for i in range(len(template))]
+                for j, ids in enumerate(assignment):
+                    for i in ids:
+                        shortlist[i].add(j)
+                if max(group_errors, default=0) > .5:
+                    while True:
+                        best = None
+                        for j in sorted(range(len(bodies)),
+                                        key=lambda j: -group_errors[j]):
+                            if group_errors[j] <= .25:
+                                continue
+                            if len(assignment[j]) > 1:
+                                for i in assignment[j]:
+                                    remaining = [x for x in assignment[j] if x != i]
+                                    for k in range(len(bodies)):
+                                        if k == j or k not in shortlist[i]:
+                                            continue
+                                        added = assignment[k] + [i]
+                                        delta = (body_error(j, remaining)
+                                                 + body_error(k, added)
+                                                 - group_errors[j] - group_errors[k])
+                                        if best is None or delta < best[0] - 1e-6:
+                                            best = (delta, j, k,
+                                                    sorted(remaining), sorted(added))
+                            for k in range(len(bodies)):
+                                if k == j or len(assignment[k]) <= 1:
+                                    continue
+                                for i in assignment[k]:
+                                    if j not in shortlist[i]:
+                                        continue
+                                    remaining = [x for x in assignment[k] if x != i]
+                                    added = assignment[j] + [i]
+                                    delta = (body_error(k, remaining)
+                                             + body_error(j, added)
+                                             - group_errors[k] - group_errors[j])
+                                    if best is None or delta < best[0] - 1e-6:
+                                        best = (delta, k, j,
+                                                sorted(remaining), sorted(added))
+                        if best is None or best[0] >= -1e-6:
+                            break
+                        _, j, k, new_j, new_k = best
+                        assignment[j], assignment[k] = new_j, new_k
+                        group_errors[j] = body_error(j, assignment[j])
+                        group_errors[k] = body_error(k, assignment[k])
+                groups = [(bodies[j], assignment[j])
+                          for j in range(len(bodies))]
         except (ValueError, IndexError):
-            return None
+            return None, None
     overrides = reviewed_body_groups(char) if char else None
     if overrides:
         updated = []
@@ -1466,26 +2217,44 @@ def contour_strokes(record, template, char=None, endcaps=False):
             key = tuple(int(round(v)) for v in body.bounds)
             updated.append((body, overrides[key]) if key in overrides else (body, ids))
         if sorted(i for _, ids in updated for i in ids) != list(range(len(template))):
-            return None
+            return None, None
         groups = updated
+    return groups, global_fit
+
+
+def _contour_strokes(record, template, char=None, endcaps=False, *,
+                     registration_method="farneback", dense_threshold=None,
+                     stats=None):
+    """Reconstruct UKai strokes from its original outline, falling back on ambiguity."""
+    d, ascent, _ = record
+    glyph = pathops.simplify(outline(d).transform(1, 0, 0, -1, 0, ascent))
+    groups, global_fit = group_ink_bodies(
+        glyph, template, char, registration_method)
+    if groups is None:
+        return None
     pieces = [[] for _ in range(len(template))]
     try:
         for body, indices in groups:
             target, scale, dx, dy, inverse = raster_frame(body)
             if len(indices) == 1:
-                stroke, median = cut_region(body, [template[indices[0]]])[0]
+                stroke, median = cut_region(
+                    body, [template[indices[0]]],
+                    registration=registration_method)[0]
                 path = outline(stroke)
-                median = snap_median(median, path, scale, dx, dy)
+                median = fit_median(median, path, scale, dx, dy)
                 median = ensure_median(median, path, scale, dx, dy)
                 pieces[indices[0]].append((path, median, scale, dx, dy))
                 continue
             local = [template[i] for i in indices]
             reviewed = reviewed_body_medians(char, body) if char else None
             if reviewed is not None:
+                _, _, registration = fit(local, target,
+                                         registration=registration_method)
                 medians = reviewed
                 aligned = [np.ones((SIZE, SIZE), bool)] * len(local)
             else:
-                _, aligned, registration = fit(local, target)
+                _, aligned, registration = fit(local, target,
+                                               registration=registration_method)
                 raw_medians = brush_paths(local, registration, scale, dx, dy)
                 if global_fit is not None:
                     gscale, gdx, gdy, global_aligned, global_medians = global_fit
@@ -1503,7 +2272,8 @@ def contour_strokes(record, template, char=None, endcaps=False):
                 medians = [snap_median(median, body, scale, dx, dy)
                            for median in raw_medians]
             paths = contour_paths(body, local, aligned, medians, registration,
-                                  scale, dx, dy, inverse, endcaps, char, indices)
+                                  scale, dx, dy, inverse, endcaps, char, indices,
+                                  dense_threshold)
             if reviewed is None:
                 adjusted_masks = [mask.copy() for mask in aligned]
                 adjusted = [list(points) for points in raw_medians]
@@ -1512,7 +2282,8 @@ def contour_strokes(record, template, char=None, endcaps=False):
                 adjusted = [snap_median(median, body, scale, dx, dy)
                             for median in adjusted]
                 alt = contour_paths(body, local, adjusted_masks, adjusted, registration,
-                                    scale, dx, dy, inverse, endcaps, char, indices)
+                                    scale, dx, dy, inverse, endcaps, char, indices,
+                                    dense_threshold)
                 if alt is not None and (paths is None or
                                         path_guide_score(alt, adjusted)
                                         > path_guide_score(paths, medians)):
@@ -1520,12 +2291,14 @@ def contour_strokes(record, template, char=None, endcaps=False):
             if paths is None:
                 return None
             for index, path, median in zip(indices, paths, medians, strict=True):
-                median = snap_median(median, path, scale, dx, dy)
+                median = fit_median(median, path, scale, dx, dy)
                 median = ensure_median(median, path, scale, dx, dy)
                 pieces[index].append((path, median, scale, dx, dy))
     except (pathops.PathOpsError, IndexError, ValueError):
         return None
     result = [None] * len(template)
+    result_paths = []
+    ratios, invalid, sum_area, hits, point_count = [], 0, 0.0, 0, 0
     for index, items in enumerate(pieces):
         if not items:
             return None
@@ -1554,9 +2327,135 @@ def contour_strokes(record, template, char=None, endcaps=False):
             _, scale, dx, dy = items[0][1:]
             if not any(path.contains(tuple(q)) for q in median):
                 median = ensure_median(median, path, scale, dx, dy)
+        path = single_contour(path)
         result[index] = (commands(path), median)
+        if stats is not None:
+            result_paths.append(path)
+            length = sum(math.dist(a, b) for a, b in zip(median, median[1:]))
+            typical = max(path.area / (2 * max(length, 1)), 1)
+            ratios.append(brush_radius(path, median, 1) / typical)
+            if path.area <= 0 or len(list(path.contours)) != 1:
+                invalid += 1
+            sum_area += path.area
+            hits += sum(path.contains(tuple(q)) for q in median)
+            point_count += len(median)
     if any(pair is None for pair in result):
         return None
+    if stats is not None:
+        covered_area = union(result_paths).area if result_paths else 0
+        stats.update(ratios=ratios, invalid=invalid, sum_area=sum_area,
+                     covered_area=covered_area, hits=hits,
+                     point_count=point_count, glyph_area=glyph.area)
+    return result
+
+
+def matches_reviewed(char, record, result, threshold=.9):
+    if not char or char not in CUTS:
+        return True
+    # These reviewed cuts are prescribed for 䆐/䶉/䴴; the other three are
+    # checked against automatic perimeter results (see ukai.py).
+    if char not in ("㕭", "乮", "乗"):
+        return False
+    glyph = pathops.simplify(outline(record[0]).transform(1, 0, 0, -1, 0, record[1]))
+    manual = reviewed_cuts(char, glyph, arcs)
+    if not manual:
+        return True
+    if len(manual) != len(result):
+        return False
+    for (data, _), (reference, _) in zip(result, manual, strict=True):
+        path = outline(data)
+        try:
+            intersection = pathops.op(
+                path, reference, pathops.PathOp.INTERSECTION).area
+            combined = pathops.op(path, reference, pathops.PathOp.UNION).area
+        except pathops.PathOpsError:
+            return False
+        if combined <= 1e-6 or intersection / combined < threshold:
+            return False
+    return True
+
+
+def result_quality(stats):
+    ratios = stats.get("ratios") or [0]
+    glyph_area = max(stats.get("glyph_area", 0), 1)
+    covered = stats.get("covered_area", 0)
+    overlap = max(0.0, stats.get("sum_area", 0) - covered) / glyph_area
+    missing = max(0.0, glyph_area - covered) / glyph_area
+    max_ratio = max(ratios)
+    invalid = stats.get("invalid", 0)
+    points = max(stats.get("point_count", 0), 1)
+    missed = 1 - stats.get("hits", 0) / points
+    score = (invalid * 100 + max(0.0, overlap - .005) * 4 + missing * 6
+             + max(0.0, max_ratio - 2.5) * .25 + missed * 2)
+    return score, overlap, max_ratio, invalid, missed, missing
+
+
+def needs_reconstruction_retry(stats):
+    _, overlap, max_ratio, invalid, _, missing = result_quality(stats)
+    return invalid > 0 or overlap > .06 or max_ratio > 6 or missing > .02
+
+
+def contour_strokes(record, template, char=None, endcaps=False):
+    """Reconstruct UKai strokes, retrying ambiguous joins with alternate cuts."""
+    stats = {}
+    result = _contour_strokes(record, template, char, endcaps, stats=stats)
+    if result is None:
+        # A missing automatic reconstruction may still be resolved by exposing
+        # stronger outward corners; otherwise retain the template fallback.
+        retry = {}
+        alternative = _contour_strokes(record, template, char, endcaps,
+                                       dense_threshold=25, stats=retry)
+        if (alternative is None or needs_reconstruction_retry(retry)
+                or not matches_reviewed(char, record, alternative)):
+            return None
+        return alternative
+    if not matches_reviewed(char, record, result):
+        return None
+    if needs_reconstruction_retry(stats):
+        candidates = [(result, stats)]
+        demon_result, demon_stats = None, {}
+        try:
+            demon_result = _contour_strokes(
+                record, template, char, endcaps, registration_method="demons",
+                stats=demon_stats)
+        except (ValueError, IndexError, pathops.PathOpsError):
+            pass
+        if demon_result is not None and matches_reviewed(char, record, demon_result):
+            candidates.append((demon_result, demon_stats))
+            if not needs_reconstruction_retry(demon_stats):
+                return demon_result
+        dense_result, dense_stats = None, {}
+        try:
+            dense_result = _contour_strokes(
+                record, template, char, endcaps, dense_threshold=25,
+                stats=dense_stats)
+        except (ValueError, IndexError, pathops.PathOpsError):
+            pass
+        if dense_result is not None and matches_reviewed(char, record, dense_result):
+            candidates.append((dense_result, dense_stats))
+            if not needs_reconstruction_retry(dense_stats):
+                return dense_result
+        if (dense_result is not None and demon_result is not None
+                and result_quality(dense_stats)[0] < result_quality(stats)[0]
+                and result_quality(demon_stats)[0] < result_quality(stats)[0]):
+            combo_result, combo_stats = None, {}
+            try:
+                combo_result = _contour_strokes(
+                    record, template, char, endcaps, dense_threshold=25,
+                    registration_method="demons", stats=combo_stats)
+            except (ValueError, IndexError, pathops.PathOpsError):
+                pass
+            if combo_result is not None and matches_reviewed(
+                    char, record, combo_result):
+                candidates.append((combo_result, combo_stats))
+        chosen, chosen_stats = min(
+            candidates, key=lambda item: result_quality(item[1])[0])
+        _, overlap, _, invalid, _, missing = result_quality(chosen_stats)
+        if invalid or overlap > .08 or missing > .02:
+            # Genuinely ambiguous fused layout: keep the template fallback
+            # instead of returning a protruding contour assignment.
+            return None
+        return chosen
     return result
 
 

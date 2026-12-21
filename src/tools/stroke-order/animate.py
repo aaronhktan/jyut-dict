@@ -235,7 +235,7 @@ def brush_radius(d, median, unit):
     # Sample edges and curves so rounded caps clear the whole outline.
     from pathops import PathVerb
     points, current, first = [], complex(0, 0), None
-    for verb, pts in outline(d):
+    for verb, pts in (outline(d) if isinstance(d, str) else d):
         if verb == PathVerb.MOVE:
             current = complex(*pts[0])
             if first is None:
@@ -445,12 +445,14 @@ def prepare_kage(directory, chars, dump, versions):
 def kage_shapes(args, chars):
     if not chars:
         return
-    with TemporaryDirectory(dir=args.output) as directory:
-        workspace = Path(directory)
+    output = Path(args.output).resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output) as directory:
+        workspace = Path(directory).resolve()
         prepare_kage(workspace, chars, args.dump, args.versions)
         renderer = workspace/"render.cjs"
         renderer.write_text(KAGE_RENDERER, encoding="ascii")
-        command = ["node", renderer, directory, args.engine]
+        command = ["node", str(renderer), str(workspace), str(args.engine)]
         with subprocess.Popen(command, stdout=subprocess.PIPE, encoding="utf-8") as process:
             for line in process.stdout:
                 yield json.loads(line)
@@ -608,7 +610,7 @@ def single_character(char, graphics=None, guides=None, ids=None, *, font=None, t
     svg = animation(char, pairs, segmented.get("data-order-source", segmented.get("data-source")), y_down=True,
                     viewbox=segmented.get("viewBox", "0 0 1024 1024"),
                     typeface=segmented.get("data-typeface"),
-                    exact_brush=segmented.get("data-method") in ("reviewed", "perimeter"))
+                    exact_brush=segmented.get("data-typeface") == "ukai")
     svg.attrib.update(segmented.attrib)
     return svg
 
