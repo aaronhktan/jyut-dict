@@ -10,10 +10,10 @@
     <Description xml:lang="zh_CN">粤语词典软件。</Description>
     <Description xml:lang="zh_HK">粵語辭典軟件。</Description>
     <Description xml:lang="zh_TW">粵語辭典軟件。</Description>
-    <Version>2025.06.23</Version>
-    <ReleaseDate>2025-06-23</ReleaseDate>
+    <Version>2026.12.18</Version>
+    <ReleaseDate>2026-12-18</ReleaseDate>
     <Licenses>
-        <License name="MIT License" file="LICENSE.md" />
+        <License name="GNU GENERAL PUBLIC LICENSE Version 3" file="LICENSE.md" />
     </Licenses>
     <Default>true</Default>
     <Script>installscript.qs</Script>
