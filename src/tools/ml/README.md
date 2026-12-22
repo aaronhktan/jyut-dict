@@ -48,9 +48,11 @@ python3 ml.py --baseline ../stroke-order/output/dictionary-ukai \
 ```
 
 On first run the script trains and saves `bridges.model` and `training.json`.
-`--train N` replaces those files. The default sample is 1,000 Make Me a Hanzi,
-500 AnimCJK ZhHans and 500 AnimCJK ZhHant characters, sampled without repeating
-code points. `training.json` maps each character to its source (0, 1, 2).
+By default it uses every character in all supplied sources. `--train N`
+replaces those files with a smaller sample: for three sources, N//2 Make Me a
+Hanzi, N//4 AnimCJK ZhHans and the remainder AnimCJK ZhHant, sampled without
+repeating code points (additional sources receive successively smaller shares).
+`training.json` maps each character to its source index.
 The fixed held-out set and the largest files are excluded when training.
 Reusing a model with a different selection can include training characters:
 check `trained` in the CSV. The test sets are small development samples.
@@ -112,62 +114,6 @@ the corrected cutting and order, fits pen medians, and writes:
 Pass the training file with `--reviewed PATH` to use the corrected strokes as
 guides and as an additional training source. `reviewed/` is ignored by Git.
 
-## Optional GNN prototype
-
-`gnn.py` replaces the per-edge LightGBM classifier with a two-round
-message-passing network over the contour graph. Arcs are nodes; candidate
-bridges and the two contour neighbours of each arc are edges. The cutter,
-assignment and scoring are unchanged (`costs()` calls either model's
-probability interface). This is experimental; the full export writes to a
-separate `output/TYPEFACE/all-gnn/` directory with its own journal:
-
-```sh
-.venv/bin/pip install -r requirements-gnn.txt
-.venv/bin/python ml.py --gnn --train 2000 --chars '木國龍龘'
-.venv/bin/python compare_models.py --data data --characters 2000 --cuts 30
-```
-
-The model is saved as `bridges-gnn.pt` (ignored by Git). `compare_models.py`
-trains both models on the same character split, reports held-out edge AUC and
-average precision, then cuts held-out glyphs with the real pipeline. It writes
-no shared outputs; diagnostic SVGs go to `cache/gnn-eval/`. Torch is optional
-and is not needed for the UKai or Noto exports.
-
-`sequence.py` is a second prototype: a Transformer encoder with a GRU pointer
-decoder that predicts the writing order of finished strokes. Train and compare
-it with:
-
-```sh
-.venv/bin/python sequence.py --data data --characters 2000
-.venv/bin/python ml.py --sequence-model bridges-order.pt --chars '木國龍龘'
-.venv/bin/python compare_models.py --data data --sequence --skip-gnn --cuts 30
-```
-
-It is evaluated by exact sequence, Kendall tau against the labeled order, and
-the ordered reference overlap of the real cuts. Reordering never changes stroke
-shapes or count. In a 2,000-character Noto test the model reached Kendall tau
-0.909 but only 7.5% exact sequences, and reordering lowered ordered reference
-overlap from 24.07 to 5.54. It therefore remains off by default; the IDS guides
-are better. A full export with the order model writes to
-`output/TYPEFACE/all-order/`.
-
-To compare completed variants:
-
-```sh
-python3 ml.py --typeface noto-sans-tc --all --gnn --jobs 8 \
-  --data ../stroke-order/data --equivalents data/EquivalentUnifiedIdeograph.txt \
-  --baseline ../stroke-order/output/dictionary-noto-sans-tc \
-  --mincho ../stroke-order/output/dictionary-mincho
-python3 ml.py --typeface noto-sans-tc --all --sequence-model bridges-order.pt \
-  --data ../stroke-order/data --equivalents data/EquivalentUnifiedIdeograph.txt
-python3 compare_exports.py --typeface noto-sans-tc
-```
-
-`compare_exports.py` joins the variant score tables, reports paired means and
-lists the most complex characters and the largest reference disagreements in
-`output/TYPEFACE/model-comparison.md`. Each variant has its own journal, so
-`--resume` never mixes model outputs.
-
 ## Whole-font export
 
 ```sh
@@ -201,6 +147,19 @@ with unchanged inputs, model and settings. To regenerate after changing
 those, omit `--resume`. The sample export is separate.
 
 The full results are in `output/ukai/all/` or `output/noto-sans-tc/all/`.
+`all/` is the resumable working export. After each run it is mirrored into
+`ok/` and `flagged/` beside it, using hard links where the filesystem allows:
+
+- `flagged/` contains characters with any review flag or an unresolved error.
+  It is the first place to inspect and can be opened directly with
+  `python3 review/server.py --typeface ukai --variant flagged`.
+- `ok/` contains everything else, with the same layout.
+- Both have their own `scores.csv`, `summary.json`, `evaluation.md`,
+  `review.html`, `review.csv` and `failures.csv`. Use `--variant ok` or
+  `--variant flagged` with `review/server.py` and `review/apply.py`.
+- Hard links share the SVG data with `all/`; deleting a view does not break
+  `--resume`, and the working export remains authoritative.
+
 Each font has its own journal, so `--resume` only visits that font's files.
 Local data, environment, trained model, caches and outputs are ignored by Git.
 

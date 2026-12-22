@@ -5,7 +5,7 @@ CSS and JavaScript in this directory. Reviews are written as JSON under
 ml/reviewed/TYPEFACE/VARIANT/.
 
     python3 review/server.py --typeface noto-sans-tc
-    python3 review/server.py --typeface ukai --variant all-gnn --port 8001
+    python3 review/server.py --typeface ukai --port 8001
 """
 import argparse
 import json
@@ -161,7 +161,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--typeface", choices=("ukai", "noto-sans-tc"), default="ukai")
     parser.add_argument("--variant", default="all",
-                        help="export folder: all, all-gnn, all-order, ...")
+                        help="export folder under output/TYPEFACE (default: all)")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--open", action="store_true")
     args = parser.parse_args()

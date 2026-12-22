@@ -56,12 +56,8 @@ let start=0,filtered=[],current=null;
 const size=80;
 const code=r=>'U+'+r[0].codePointAt(0).toString(16).toUpperCase().padStart(4,'0');
 const format=v=>v==null?'—':v.toFixed(2);
-// Exports live in all/, all-gnn/, all-order/ or all-gnn-order/. The catalog
-// may be opened from inside one of those folders or from the typeface root.
-const variant=rows=>'all'+(rows.some(r=>String(r[7]).includes('gnn'))?'-gnn':'')+
-  (rows.some(r=>String(r[7]).includes('order'))?'-order':'');
-const parent=location.pathname.split('/').slice(-2,-1)[0];
-const base=/^all(?:-[a-z-]+)?$/.test(parent)?'':variant(data)+'/';
+// Each catalog sits beside the svg/ folder it describes.
+const base='';
 const url=name=>base+name;
 for(const [id,name] of [['scores','scores.csv'],['queue','review.csv'],['summary','summary.json']])
   $(id).href=url(name);

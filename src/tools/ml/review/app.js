@@ -283,7 +283,11 @@ function renderAnimation() {
     const radius = 72 * unit;
     const offset = Math.ceil(length + radius + 8 * unit);
     const id = `s${index + 1}`;
-    grey.append(element("path", { id, d: stroke.d, class: "outline" }));
+    const outline = element("g", { id, class: "outline" });
+    for (const part of strokeParts(stroke)) {
+      outline.append(element("path", { d: part.kind === "region" ? polygonD(part.points) : part.d }));
+    }
+    grey.append(outline);
     ink.append(element("use", { href: `#${id}`, class: "completed", style: `animation-duration:${start + duration}ms` }));
     const clip = element("clipPath", { id: `c${index + 1}` }, element("use", { href: `#${id}` }));
     defs.append(clip);
@@ -305,6 +309,10 @@ function renderAnimation() {
 /* ------------------------------------------------------------------ cut */
 
 let regionCounter = 0;
+
+function strokeParts(stroke) {
+  return stroke.parts && stroke.parts.length ? stroke.parts : [{ kind: "path", d: stroke.d }];
+}
 
 function polygonD(points) {
   return points.map((p, i) => `${i ? "L" : "M"}${p[0]} ${p[1]}`).join(" ")+" Z";
@@ -356,7 +364,7 @@ function snapPoints(points, svg, viewBox) {
   // Magnetic lasso: pull vertices onto nearby existing outlines. Sampling
   // the rendered paths keeps this exact in the font's own coordinates.
   const samples = [];
-  for (const path of svg.querySelectorAll(".cut-path, .guide-path")) {
+  for (const path of svg.querySelectorAll(".cut-path path, .guide-path")) {
     const length = path.getTotalLength();
     const step = Math.max(2, length / 400);
     for (let along = 0; along <= length; along += step) {
@@ -413,23 +421,29 @@ function renderCut() {
                                class: `cut ${state.cut.tool === "draw" ? "drawing" : ""}` });
   const glyph = glyphClip(svg, "cut");
   state.cut.strokes.forEach((stroke, index) => {
-    const region = stroke.parts.some((part) => part.kind === "region");
-    const path = element("path", {
-      d: stroke.d,
+    const parts = strokeParts(stroke);
+    const region = parts.some((part) => part.kind === "region");
+    const group = element("g", {
       class: `cut-path${region ? " region-path" : ""}`,
       "data-id": stroke.id,
       fill: color(index),
       "fill-opacity": region ? ".22" : ".38",
       stroke: color(index),
       "stroke-width": region ? "2" : "1.3",
-      "stroke-dasharray": region ? "5 3" : null,
       ...(region ? { "clip-path": glyph } : {}),
       ...maskAttributes(svg, stroke, index, "cut", state.current.viewBox),
     });
-    path.addEventListener("pointerdown", (event) => {
-      if (state.cut.tool === "select") startDrag(event, stroke, path);
+    // Separate children keep opposite windings from cancelling each other.
+    for (const part of parts) {
+      group.append(element("path", {
+        d: part.kind === "region" ? polygonD(part.points) : part.d,
+        "stroke-dasharray": part.kind === "region" ? "5 3" : null,
+      }));
+    }
+    group.addEventListener("pointerdown", (event) => {
+      if (state.cut.tool === "select") startDrag(event, stroke, group);
     });
-    svg.append(path);
+    svg.append(group);
   });
   if (state.cut.tool === "draw") drawRegions(svg);
   const zone = document.createElement("div");
@@ -610,6 +624,7 @@ function splitStroke(id) {
   const pieces = parts.map((d, k) => ({
     id: `${id}-${k + 1}`,
     d,
+    parts: [{ kind: "path", d }],
     pen: k === 0 && stroke.pen ? stroke.pen : [[box.x + box.width * .2, box.y + box.height * .2],
                                               [box.x + box.width * .8, box.y + box.height * .8]],
     sources: stroke.sources,
@@ -626,10 +641,19 @@ function renderOrder() {
   const svg = element("svg", { viewBox: state.current.viewBox, class: "order" });
   const glyph = glyphClip(svg, "order");
   state.cut.strokes.forEach((stroke, index) => {
-    const region = stroke.parts.some((part) => part.kind === "region");
-    svg.append(element("path", { d: stroke.d, class: "guide-path", "data-id": stroke.id,
+    const parts = strokeParts(stroke);
+    const region = parts.some((part) => part.kind === "region");
+    const group = element("g", {
       ...(region ? { "clip-path": glyph } : {}),
-      ...maskAttributes(svg, stroke, index, "order", state.current.viewBox) }));
+      ...maskAttributes(svg, stroke, index, "order", state.current.viewBox),
+    });
+    for (const part of parts) {
+      group.append(element("path", {
+        d: part.kind === "region" ? polygonD(part.points) : part.d,
+        class: "guide-path", "data-id": stroke.id,
+      }));
+    }
+    svg.append(group);
   });
   const traceGroup = element("g");
   state.order.traces.forEach((trace, index) => {

@@ -2,6 +2,9 @@
 import csv
 import json
 from multiprocessing import get_context
+import os
+from pathlib import Path
+import shutil
 from xml.etree import ElementTree as ET
 import time
 import unicodedata
@@ -12,12 +15,10 @@ from zipfile import ZipFile, ZIP_DEFLATED
 import ml
 
 
-def configure(slug, variant="", label="lightgbm"):
-    global FACE, ROOT, JOURNAL, VARIANT, LABEL
+def configure(slug):
+    global FACE, ROOT, JOURNAL
     FACE = ml.inputs.FACES[slug]
-    VARIANT = variant
-    LABEL = label
-    ROOT = ml.inputs.output(slug)/("all-"+variant if variant else "all")
+    ROOT = ml.inputs.output(slug)/"all"
     JOURNAL = ROOT/"results.jsonl"
 
 
@@ -27,35 +28,26 @@ def eligible(c):
          "KANGXI RADICAL ", "CJK STROKE ")))
 
 
-def init(sources, ids, slug, variant, kind, sequence_path, reviewed):
+def init(sources, ids, slug, reviewed):
     global context
-    configure(slug, variant, kind+("+order" if sequence_path else ""))
+    configure(slug)
     ml.THREADS = 1
-    if kind == "gnn":
-        import gnn
-        model = gnn.GNN.load(ml.GNN_MODEL)
-    else:
-        model = ml.lgb.Booster(model_file=str(ml.MODEL))
-    order = None
-    if sequence_path:
-        import sequence
-        order = sequence.load(sequence_path)
     data = ml.read_data(sources)
     if reviewed:
         data[0].update(ml.read_data([reviewed])[0])
     context = (data, json.loads(ml.LOG.read_text()),
-               model, ids, [p.name for p in sources], order)
+               ml.lgb.Booster(model_file=str(ml.MODEL)), ids, [p.name for p in sources])
 
 
 def worker(job):
     c, record, old, style = job
-    data, log, model, ids, names, order = context
+    data, log, model, ids, names = context
     row = dict(character=c, unicode=f"U+{ord(c):04X}", filename=f"svg/U+{ord(c):04X}.svg")
     try:
         row.update(ml.evaluate(c, record, old, style, data, log, model,
                                "seen" if c in log else "unseen", ids, names,
-                               FACE, ROOT/row["filename"], sequence=order))
-        row["method"] = LABEL
+                               FACE, ROOT/row["filename"]))
+        row["method"] = "lightgbm"
     except Exception as exc:
         row["error"] = f"{type(exc).__name__}: {exc}"
     return row
@@ -83,7 +75,7 @@ def quality(row):
 
 def refine(job):
     c, record, old, style, row = job
-    data, log, model, ids, names, order = context
+    data, log, model, ids, names = context
     d, ascent, box = record
     glyph = ml.pathops.simplify(ml.outline(d).transform(1, 0, 0, -1, 0, ascent))
     key = c if any(c in src for src in data) else unicodedata.normalize("NFKC", c)
@@ -123,9 +115,8 @@ def refine(job):
     if reference:
         try:
             guide = ml.ordering.templates(key, [data[index]], ids, [names[index]])
-            pairs, raw, origin, flags = ml.guided_cuts(glyph, guide, model, FACE, reference,
-                                                      sequence=order)
-            improved = save(pairs, LABEL+"-refined", origin, raw, flags)
+            pairs, raw, origin, flags = ml.guided_cuts(glyph, guide, model, FACE, reference)
+            improved = save(pairs, "lightgbm-refined", origin, raw, flags)
             if improved is not row:
                 return improved
         except (KeyError, ValueError, ml.pathops.PathOpsError):
@@ -202,15 +193,64 @@ def summary(rows):
     return stats
 
 
-def report(rows):
+def catalog(rows, folder):
     from quality import analysis
+    valid = [r for r in rows if not r.get("error")]
+    data = [[r.get(k, "") for k in ("character", "strokes", "continuity", "glyph_iou",
+            "reference_iou", "mincho_iou", "mincho_shape_iou", "method", "order_source",
+            "flags")] for r in valid]
+    template = (ml.HERE/"catalog.html").read_text(encoding="utf8")
+    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    (folder/"review.html").write_text(
+        template.replace("TYPEFACE", FACE.name).replace("/*ROWS*/[]", payload), encoding="utf8")
+    (folder/"evaluation.md").write_text(analysis(rows, FACE.name), encoding="utf8")
+
+
+def split(rows):
+    """Expose reviewable subsets without moving the resumable working files."""
+    from quality import analysis
+    groups = {"ok": [r for r in rows if not r.get("error") and not r.get("flags")],
+              "flagged": [r for r in rows if r.get("error") or r.get("flags")]}
+    base = ml.inputs.output(FACE.slug)
+    for name, items in groups.items():
+        folder = base/name
+        svg = folder/"svg"
+        svg.mkdir(parents=True, exist_ok=True)
+        keep = set()
+        for row in items:
+            source = ROOT/row["filename"]
+            if not source.is_file():
+                continue
+            target = svg/source.name
+            keep.add(target.name)
+            if target.exists():
+                continue
+            try:
+                os.link(source, target)
+            except OSError:
+                shutil.copyfile(source, target)
+        for stale in svg.glob("*.svg"):
+            if stale.name not in keep:
+                stale.unlink()
+        table(folder/"scores.csv", items)
+        table(folder/"failures.csv", [r for r in items if r.get("error")])
+        table(folder/"review.csv", sorted((r for r in items if r.get("flags")),
+                                         key=lambda r: (r["contiguous_pct"], r["continuity"])))
+        stats = summary([r for r in items if not r.get("error")])
+        stats.update(typeface=FACE.slug, split=name,
+                     failed=sum(1 for r in items if r.get("error")))
+        (folder/"summary.json").write_text(json.dumps(stats, indent=2)+"\n", encoding="utf8")
+        catalog(items, folder)
+    return {name: len(items) for name, items in groups.items()}
+
+
+def report(rows):
     ordered = sorted(rows.values(), key=lambda r: r["character"])
     failures = [r for r in ordered if r.get("error")]
     valid = [r for r in ordered if not r.get("error")]
     for r in valid:
         r["flags"] = flags(r)
     table(ROOT/"scores.csv", ordered)
-    (ROOT/"evaluation.md").write_text(analysis(ordered, FACE.name), encoding="utf8")
     table(ROOT/"failures.csv", failures)
     table(ROOT/"review.csv", sorted((r for r in valid if r["flags"]),
                                     key=lambda r: (r["contiguous_pct"], r["continuity"])))
@@ -218,18 +258,15 @@ def report(rows):
     stats["typeface"] = FACE.slug
     stats["failed"] = len(failures)
     (ROOT/"summary.json").write_text(json.dumps(stats, indent=2)+"\n", encoding="utf8")
-    catalog = [[r[k] for k in ("character", "strokes", "continuity", "glyph_iou",
-                "reference_iou", "mincho_iou", "mincho_shape_iou", "method", "order_source",
-                "flags")] for r in valid]
-    template = (ml.HERE/"catalog.html").read_text(encoding="utf8")
-    payload = json.dumps(catalog, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    (ROOT/"review.html").write_text(template.replace("TYPEFACE", FACE.name).replace("/*ROWS*/[]", payload), encoding="utf8")
-    print(len(rows), "processed,", len(failures), "failed", flush=True)
+    catalog(ordered, ROOT)
+    counts = split(ordered)
+    print(len(rows), "processed,", len(failures), "failed;",
+          counts["ok"], "ok,", counts["flagged"], "flagged", flush=True)
 
 
 def archive(rows, data_dir, font):
     """Validate identifiers and timing while assembling a portable download."""
-    destination = ROOT/(FACE.slug+("-"+VARIANT if VARIANT else "")+".zip")
+    destination = ROOT/(FACE.slug+".zip")
     temp = destination.with_suffix(".tmp")
     with ZipFile(temp, "w", ZIP_DEFLATED, compresslevel=5) as out:
         for name in ("review.html", "review.csv", "scores.csv", "summary.json", "evaluation.md"):
@@ -265,11 +302,7 @@ def archive(rows, data_dir, font):
 
 
 def run(args, font, sources, ids, baseline, mincho, face):
-    kind = "gnn" if args.gnn else "lightgbm"
-    variant = "-".join(x for x in (kind if args.gnn else "",
-                                  "order" if args.sequence_model else "") if x)
-    sequence_path = str(args.sequence_model) if args.sequence_model else None
-    configure(face.slug, variant, kind+("+order" if sequence_path else ""))
+    configure(face.slug)
     (ROOT/"svg").mkdir(parents=True, exist_ok=True)
     records = {c: r for c, r in ml.st.font_records(
         ml.iterparse(font, events=("start", "end"))) if eligible(c)}
@@ -291,10 +324,9 @@ def run(args, font, sources, ids, baseline, mincho, face):
     snapshot.replace(JOURNAL)
     with JOURNAL.open("a", encoding="utf8") as journal:
         if jobs or any(needs_refinement(r) and not r.get("checked") for r in rows.values()):
-            reviewed = str(args.reviewed) if args.reviewed else None
+            reviewed = args.reviewed if args.reviewed else None
             with get_context("spawn").Pool(
-                    args.jobs, init, (sources, ids, face.slug, variant, kind, sequence_path,
-                                      reviewed)) as pool:
+                    args.jobs, init, (sources, ids, face.slug, reviewed)) as pool:
                 for i, row in enumerate(pool.imap_unordered(worker, jobs, chunksize=4), 1):
                     rows[row["character"]] = row
                     journal.write(json.dumps(row, ensure_ascii=False)+"\n")

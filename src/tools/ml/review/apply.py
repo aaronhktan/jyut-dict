@@ -6,7 +6,7 @@ graphics.txt-compatible file whose strokes and medians can be fed back into
 training with ml.py --reviewed PATH.
 
     python3 review/apply.py --typeface noto-sans-tc
-    python3 review/apply.py --typeface ukai --variant all-gnn --replace
+    python3 review/apply.py --typeface ukai --replace
 """
 import argparse
 import csv
