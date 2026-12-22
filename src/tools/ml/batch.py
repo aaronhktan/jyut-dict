@@ -12,10 +12,12 @@ from zipfile import ZipFile, ZIP_DEFLATED
 import ml
 
 
-def configure(slug):
-    global FACE, ROOT, JOURNAL
+def configure(slug, variant="", label="lightgbm"):
+    global FACE, ROOT, JOURNAL, VARIANT, LABEL
     FACE = ml.inputs.FACES[slug]
-    ROOT = ml.inputs.output(slug)/"all"
+    VARIANT = variant
+    LABEL = label
+    ROOT = ml.inputs.output(slug)/("all-"+variant if variant else "all")
     JOURNAL = ROOT/"results.jsonl"
 
 
@@ -25,23 +27,32 @@ def eligible(c):
          "KANGXI RADICAL ", "CJK STROKE ")))
 
 
-def init(sources, ids, slug):
+def init(sources, ids, slug, variant, kind, sequence_path):
     global context
-    configure(slug)
+    configure(slug, variant, kind+("+order" if sequence_path else ""))
     ml.THREADS = 1
+    if kind == "gnn":
+        import gnn
+        model = gnn.GNN.load(ml.GNN_MODEL)
+    else:
+        model = ml.lgb.Booster(model_file=str(ml.MODEL))
+    order = None
+    if sequence_path:
+        import sequence
+        order = sequence.load(sequence_path)
     context = (ml.read_data(sources), json.loads(ml.LOG.read_text()),
-               ml.lgb.Booster(model_file=str(ml.MODEL)), ids, [p.name for p in sources])
+               model, ids, [p.name for p in sources], order)
 
 
 def worker(job):
     c, record, old, style = job
-    data, log, model, ids, names = context
+    data, log, model, ids, names, order = context
     row = dict(character=c, unicode=f"U+{ord(c):04X}", filename=f"svg/U+{ord(c):04X}.svg")
     try:
         row.update(ml.evaluate(c, record, old, style, data, log, model,
                                "seen" if c in log else "unseen", ids, names,
-                               FACE, ROOT/row["filename"]))
-        row["method"] = "lightgbm"
+                               FACE, ROOT/row["filename"], sequence=order))
+        row["method"] = LABEL
     except Exception as exc:
         row["error"] = f"{type(exc).__name__}: {exc}"
     return row
@@ -69,7 +80,7 @@ def quality(row):
 
 def refine(job):
     c, record, old, style, row = job
-    data, log, model, ids, names = context
+    data, log, model, ids, names, order = context
     d, ascent, box = record
     glyph = ml.pathops.simplify(ml.outline(d).transform(1, 0, 0, -1, 0, ascent))
     key = c if any(c in src for src in data) else unicodedata.normalize("NFKC", c)
@@ -109,8 +120,9 @@ def refine(job):
     if reference:
         try:
             guide = ml.ordering.templates(key, [data[index]], ids, [names[index]])
-            pairs, raw, origin, flags = ml.guided_cuts(glyph, guide, model, FACE, reference)
-            improved = save(pairs, "lightgbm-refined", origin, raw, flags)
+            pairs, raw, origin, flags = ml.guided_cuts(glyph, guide, model, FACE, reference,
+                                                      sequence=order)
+            improved = save(pairs, LABEL+"-refined", origin, raw, flags)
             if improved is not row:
                 return improved
         except (KeyError, ValueError, ml.pathops.PathOpsError):
@@ -214,7 +226,7 @@ def report(rows):
 
 def archive(rows, data_dir, font):
     """Validate identifiers and timing while assembling a portable download."""
-    destination = ROOT/(FACE.slug+".zip")
+    destination = ROOT/(FACE.slug+("-"+VARIANT if VARIANT else "")+".zip")
     temp = destination.with_suffix(".tmp")
     with ZipFile(temp, "w", ZIP_DEFLATED, compresslevel=5) as out:
         for name in ("review.html", "review.csv", "scores.csv", "summary.json", "evaluation.md"):
@@ -250,7 +262,11 @@ def archive(rows, data_dir, font):
 
 
 def run(args, font, sources, ids, baseline, mincho, face):
-    configure(face.slug)
+    kind = "gnn" if args.gnn else "lightgbm"
+    variant = "-".join(x for x in (kind if args.gnn else "",
+                                  "order" if args.sequence_model else "") if x)
+    sequence_path = str(args.sequence_model) if args.sequence_model else None
+    configure(face.slug, variant, kind+("+order" if sequence_path else ""))
     (ROOT/"svg").mkdir(parents=True, exist_ok=True)
     records = {c: r for c, r in ml.st.font_records(
         ml.iterparse(font, events=("start", "end"))) if eligible(c)}
@@ -272,7 +288,8 @@ def run(args, font, sources, ids, baseline, mincho, face):
     snapshot.replace(JOURNAL)
     with JOURNAL.open("a", encoding="utf8") as journal:
         if jobs or any(needs_refinement(r) and not r.get("checked") for r in rows.values()):
-            with get_context("spawn").Pool(args.jobs, init, (sources, ids, face.slug)) as pool:
+            with get_context("spawn").Pool(
+                    args.jobs, init, (sources, ids, face.slug, variant, kind, sequence_path)) as pool:
                 for i, row in enumerate(pool.imap_unordered(worker, jobs, chunksize=4), 1):
                     rows[row["character"]] = row
                     journal.write(json.dumps(row, ensure_ascii=False)+"\n")

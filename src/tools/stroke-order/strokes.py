@@ -906,8 +906,11 @@ def template_defects(pairs, template, glyph):
     ratios += [0.0] * (len(expected) - len(ratios))
     # Lost ink over 1% is worse than a flap; below that, prefer smooth cuts.
     flaps = sum(needle_flaps(path) for path in paths)
+    # Strokes holding under half their expected ink are suspicious even above
+    # the sliver threshold; prefer cuts with evenly distributed ownership.
+    low = sum(max(0.0, .5 - ratio) ** 2 for ratio in ratios)
     return (invalid, sum(ratio < SLIVER_RATIO for ratio in ratios),
-            int(missing > .01), flaps, sliver_defect(ratios), missing,
+            int(missing > .01), sliver_defect(ratios), low, flaps, missing,
             3 * missing + extra, overlap)
 
 
@@ -1030,7 +1033,7 @@ def template_cuts(glyph, template, char=None):
         if pairs and add(pairs):
             break
     best = min(candidates, key=lambda item: item[0]) if candidates else None
-    if best is None or best[0][0] or best[0][1] or best[0][2] or best[0][3]:
+    if best is None or best[0][0] or best[0][1] or best[0][2] or best[0][4] or best[0][5]:
         # Isolated regions were unmatched, left slivers, lost ink or have
         # needle flaps: compare a single registered cut of the whole glyph too.
         try:

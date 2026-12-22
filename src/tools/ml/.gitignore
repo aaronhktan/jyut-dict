@@ -4,4 +4,4 @@
 !/*.py
 !/catalog.html
 !/README.md
-!/requirements.txt
+!/requirements*.txt

@@ -19,7 +19,7 @@ dl{display:grid;grid-template-columns:1fr 1fr;margin:12px 0}dd{margin:0;text-ali
 @media(max-width:680px){body{padding:10px}main{grid-template-columns:1fr;gap:8px}#list{height:22vh}img{width:70%}}
 </style>
 <h1>TYPEFACE stroke order</h1>
-<a href="scores.csv">All scores</a> · <a href="review.csv">Review queue</a> · <a href="summary.json">Summary</a>
+<a id="scores" href="scores.csv">All scores</a> · <a id="queue" href="review.csv">Review queue</a> · <a id="summary" href="summary.json">Summary</a>
 <main>
 <section>
 <input id="search" placeholder="Search characters or U+ code" aria-label="Find characters">
@@ -56,11 +56,20 @@ let start=0,filtered=[],current=null;
 const size=80;
 const code=r=>'U+'+r[0].codePointAt(0).toString(16).toUpperCase().padStart(4,'0');
 const format=v=>v==null?'—':v.toFixed(2);
+// Exports live in all/, all-gnn/, all-order/ or all-gnn-order/. The catalog
+// may be opened from inside one of those folders or from the typeface root.
+const variant=rows=>'all'+(rows.some(r=>String(r[7]).includes('gnn'))?'-gnn':'')+
+  (rows.some(r=>String(r[7]).includes('order'))?'-order':'');
+const parent=location.pathname.split('/').slice(-2,-1)[0];
+const base=/^all(?:-[a-z-]+)?$/.test(parent)?'':variant(data)+'/';
+const url=name=>base+name;
+for(const [id,name] of [['scores','scores.csv'],['queue','review.csv'],['summary','summary.json']])
+  $(id).href=url(name);
 function play(){ $('animation').src=$('open').getAttribute('href')+'?play='+Date.now() }
 function select(r){
   current=r;
   if(!r){$('animation').removeAttribute('src');$('open').removeAttribute('href');for(const id of ['open','metrics','source','warning']) $(id).textContent='';return}
-  $('open').href='svg/'+code(r)+'.svg'; $('open').textContent=r[0]+' · '+code(r)+' ↗';
+  $('open').href=url('svg/'+code(r)+'.svg'); $('open').textContent=r[0]+' · '+code(r)+' ↗';
   $('source').textContent=r[7]+' · '+r[8];
   $('warning').textContent=r[9];
   $('metrics').replaceChildren();

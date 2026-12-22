@@ -41,6 +41,7 @@ import inputs
 import ordering
 
 MODEL = HERE / "bridges.model"
+GNN_MODEL = HERE / "bridges-gnn.pt"
 LOG = HERE / "training.json"
 SEEN = "木森明永國龍"
 UNSEEN = "本林日水學鬱龘"
@@ -173,25 +174,39 @@ class Graph:
         return (successor[self.i] == self.j).astype(np.uint8)
 
 
-def train(data, count, excluded):
+def training_examples(data, count, excluded):
+    """Yield (character, source index, graph, bridge labels) deterministically."""
     rng = random.Random(42)
-    rows, log = [], {}
+    chosen = set()
     for k, (source, size) in enumerate(zip(data, (count//2, count//4, count-count//2-count//4))):
-        candidates = sorted(set(source) - excluded - set(log))
+        candidates = sorted(set(source) - excluded - chosen)
         rng.shuffle(candidates)
         preferred = [c for c in SEEN[k::3] if c in candidates]
         for c in (preferred + [c for c in candidates if c not in preferred])[:size]:
             paths = [outline(d).transform(1, 0, 0, -1, 0, 900) for d, _ in source[c]]
             try:
                 graph = Graph(st.union(paths))
-                rows.append((graph.x, graph.labels(paths)))
-                log[c] = k
             except (ValueError, pathops.PathOpsError) as exc:
                 print("Skipping", c, exc)
+                continue
+            chosen.add(c)
+            yield c, k, graph, graph.labels(paths)
+
+
+def train(data, count, excluded, gnn=False):
+    examples = list(training_examples(data, count, excluded))
+    rows = [(graph.x, labels) for _, _, graph, labels in examples]
+    log = {c: k for c, k, _, _ in examples}
     if not rows:
         raise SystemExit("No usable training examples in the supplied graphics files.")
     x, y = (np.concatenate(seq) for seq in zip(*rows))
     print(f"{len(log)} characters, {len(y)} candidates, {y.sum()} accepted")
+    if gnn:
+        import gnn
+        model = gnn.train(examples, log)
+        model.save(GNN_MODEL)
+        LOG.write_text(json.dumps(log, ensure_ascii=False))
+        return model, log
     model = lgb.train(dict(objective="binary", num_threads=THREADS, verbosity=-1,
                            num_leaves=31, learning_rate=.08, seed=42, force_col_wise=True),
                       lgb.Dataset(x, label=y), num_boost_round=100)
@@ -235,7 +250,10 @@ def draw(graph, loop, glyph):
 
 
 def costs(graph, model):
-    prob = model.predict(graph.x, num_threads=THREADS)
+    if hasattr(model, "predict_graph"):
+        prob = model.predict_graph(graph)
+    else:
+        prob = model.predict(graph.x, num_threads=THREADS)
     cost = 10 + graph.distance/40
     cost[graph.i, graph.j] = -np.log(prob.clip(1e-6))
     return cost
@@ -317,7 +335,7 @@ def fit_count(glyph, graph, cost, loops, pens, tree):
     return paths
 
 
-def guided_cuts(glyph, variants, model, face, reference=None):
+def guided_cuts(glyph, variants, model, face, reference=None, sequence=None):
     _, scale, dx, dy, _ = st.raster_frame(glyph)
     frame = scale, dx, dy
     graph = Graph(glyph)
@@ -392,6 +410,13 @@ def guided_cuts(glyph, variants, model, face, reference=None):
         else:
             paths[rank[0]].addPath(piece)
     paths = st.merge_connected_strokes(paths, pens) or paths
+    if sequence is not None:
+        # Experimental: reorder the finished strokes with the pointer model.
+        # The permutation never changes their shapes or count.
+        order = sequence.order([np.asarray(pen, float) for pen in pens])
+        if sorted(order) == list(range(len(order))):
+            paths = [paths[i] for i in order]
+            pens = [pens[i] for i in order]
     pairs = []
     for p, pen in zip(paths, pens, strict=True):
         pen = st.fit_median(pen, p, *frame)
@@ -519,7 +544,7 @@ def metrics(paths, glyph, mincho, reference):
 
 
 def evaluate(c, record, baseline, mincho, data, log, model, group, ids, names,
-             face, destination=None, blind=True):
+             face, destination=None, blind=True, sequence=None):
     d, ascent, box = record
     glyph = pathops.simplify(outline(d).transform(1, 0, 0, -1, 0, ascent))
     target = normalized(paths_of(read_svg(mincho))) if mincho else None
@@ -552,11 +577,13 @@ def evaluate(c, record, baseline, mincho, data, log, model, group, ids, names,
         else:
             raise
     try:
-        pairs, raw_count, origin, flagged = guided_cuts(glyph, variants, model, face)
+        pairs, raw_count, origin, flagged = guided_cuts(glyph, variants, model, face,
+                                                       sequence=sequence)
     except ValueError:
         if old or destination is None:
             raise
-        pairs, raw_count, origin, flagged = guided_cuts(glyph, spatial_guides(glyph, model), model, face)
+        pairs, raw_count, origin, flagged = guided_cuts(glyph, spatial_guides(glyph, model),
+                                                       model, face, sequence=sequence)
     svg = st.animation(c, pairs, face, viewbox=box)
     svg.set("data-order-source", origin)
     svg.set("data-method", "lightgbm")
@@ -637,6 +664,8 @@ def main():
     parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 1, 12))
     parser.add_argument("--resume", action="store_true", help="reuse successful batch results")
     parser.add_argument("--archive", action="store_true", help="verify and ZIP the full export")
+    parser.add_argument("--gnn", action="store_true", help="use the graph neural network (sample mode)")
+    parser.add_argument("--sequence-model", type=Path, help="reorder strokes with a pointer model")
     inputs.arguments(parser)
     args = parser.parse_args()
     if args.jobs < 1:
@@ -671,18 +700,31 @@ def main():
         ordering.add_equivalents(ids, inputs.resolve(args, "equivalents"))
     if args.all:
         import batch
-        if args.train or not MODEL.exists():
-            train(read_data(sources[:3]), args.train or 2000, set(UNSEEN+COMPLEX))
+        checkpoint = GNN_MODEL if args.gnn else MODEL
+        if args.train or not checkpoint.exists():
+            train(read_data(sources[:3]), args.train or 2000, set(UNSEEN+COMPLEX), args.gnn)
+        if args.sequence_model and not args.sequence_model.is_file():
+            parser.error(f"Missing sequence checkpoint: {args.sequence_model}")
         batch.run(args, font, sources, ids, baseline, mincho, face)
         return
     data = read_data(sources)
-    if args.train or not MODEL.exists():
-        model, log = train(data[:3], args.train or 2000, set(largest) | set(UNSEEN+COMPLEX))
+    checkpoint = GNN_MODEL if args.gnn else MODEL
+    if args.train or not checkpoint.exists():
+        model, log = train(data[:3], args.train or 2000, set(largest) | set(UNSEEN+COMPLEX),
+                           args.gnn)
+    elif args.gnn:
+        import gnn
+        model = gnn.GNN.load(checkpoint)
+        log = json.loads(LOG.read_text())
     else:
         model = lgb.Booster(model_file=str(MODEL))
         log = json.loads(LOG.read_text())
     records = {c: record for c, record in st.font_records(
         iterparse(font, events=("start", "end"))) if c in chars}
+    sequence_model = None
+    if args.sequence_model:
+        import sequence
+        sequence_model = sequence.load(args.sequence_model)
     folder.mkdir(parents=True, exist_ok=True)
     rows, failures = [], []
     for c in chars:
@@ -692,7 +734,8 @@ def main():
         group = "largest" if c in largest else "seen" if c in log else "unseen"
         try:
             row = evaluate(c, records[c], baseline.get(c), mincho.get(c), data, log,
-                           model, group, ids, [p.name for p in sources], face)
+                           model, group, ids, [p.name for p in sources], face,
+                           sequence=sequence_model)
         except (KeyError, ValueError, ET.ParseError, pathops.PathOpsError) as exc:
             failures.append(f"{c}: {exc}")
             print(failures[-1])

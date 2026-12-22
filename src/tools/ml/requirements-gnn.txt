@@ -1,0 +1,2 @@
+# Optional: only the experimental GNN prototype (ml.py --gnn) needs these.
+torch>=2.9
