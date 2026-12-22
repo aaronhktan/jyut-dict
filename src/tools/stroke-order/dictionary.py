@@ -56,6 +56,36 @@ def inventory(db):
 _EXPORT_WORKER_CONTEXT = None
 
 
+def component_guides(lookup):
+    """Prefer Kangxi-radical component guide templates over reference cuts.
+
+    The template only guides ownership and order: every final outline still
+    comes from the UKai glyph. It replaces a reference only when that
+    reference is missing or inferred, so an accurate whole-character cut is
+    kept. Unihan's stroke count can differ from the glyph by one, so it is
+    not used; against an inferred reference a one-stroke difference is also
+    allowed, because glyph variants legitimately differ (UKai splits 艹 into
+    two components). Any larger mismatch or failure keeps the reference cut.
+    """
+    from components import radical_template
+
+    def wrapped(c, count, frequent):
+        reference = lookup(c, count, frequent)
+        if reference is not None and reference[1] not in ("components",
+                                                          "GlyphWiki (inferred)"):
+            return reference
+        try:
+            template, source = radical_template(c)
+        except (KeyError, ValueError, IndexError, StopIteration, RecursionError):
+            return reference
+        if not template or (reference is not None
+                            and abs(len(template) - len(reference[0])) > 1):
+            return reference
+        return template, source, reference[2] if reference else None
+
+    return wrapped
+
+
 def _init_export_worker(context):
     global _EXPORT_WORKER_CONTEXT
     _EXPORT_WORKER_CONTEXT = context
@@ -139,6 +169,8 @@ def export(args):
             print(f"  Examples: {sample}{'...' if len(missing) > 20 else ''}", flush=True)
         chars = {c: origin for c, origin in chars.items() if c in font}
     _, lookup = reference_data(args, chars)
+    if getattr(args, "component_guides", False):
+        lookup = component_guides(lookup)
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
     rows = {}
@@ -263,6 +295,9 @@ def build_parser():
     parser.add_argument("--typeface", choices=TYPEFACES, default="ukai")
     parser.add_argument("--endcaps", action="store_true",
                         help="Use rounded terminal caps in contour-first UKai cuts")
+    parser.add_argument("--component-guides", action="store_true",
+                        help="Cut with Kangxi-radical component templates where "
+                             "they have the character's stroke count")
     parser.add_argument("-o", "--output", type=Path,
                         help="Export directory (default: output/dictionary-TYPEFACE)")
     parser.add_argument("-j", "--processes", type=_positive_int,

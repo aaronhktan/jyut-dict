@@ -24,7 +24,8 @@ from dictionary import build_parser, export, font_chars, inventory
 from dictionary_data import DEFAULTS, GLYPHWIKI, add_inputs, prepare, store
 from mincho import match_reference
 from strokes import (_contour_strokes, contour_strokes, font_records, font_strokes,
-                     guide_ratios, outline, raster, raster_frame, read_svg, union)
+                     guide_ratios, needle_flaps, outline, raster, raster_frame,
+                     read_svg, union)
 from verify_dictionary import verify
 
 
@@ -36,6 +37,50 @@ class DictionaryTests(unittest.TestCase):
         self.assertEqual(parser.parse_args(["-j", "2"]).processes, 2)
         with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
             parser.parse_args(["--processes", "0"])
+
+    def test_component_guides_prefer_radical_templates(self):
+        from dictionary import component_guides
+
+        def lookup_for(source, n=1):
+            def lookup(c, count, frequent):
+                return [("M0 0H10V10H0Z", [(5, 5)])] * n, source, "u4e00"
+            return lookup
+
+        radical = ([("M0 0H20V20H0Z", [(10, 10)])], "kangxi-radicals:⼀")
+        with patch("components.radical_template", return_value=radical):
+            # An inferred reference is replaced by the radical geometry.
+            template, source, _ = component_guides(lookup_for("components"))("一", 1, False)
+            self.assertEqual(source, "kangxi-radicals:⼀")
+            self.assertEqual(len(template), 1)
+            # Unihan counts may be off by one; they do not reject the template.
+            _, source, _ = component_guides(lookup_for("GlyphWiki (inferred)"))("一", 2, False)
+            self.assertEqual(source, "kangxi-radicals:⼀")
+            # A one-stroke variant difference is legitimate (UKai splits 艹).
+            _, source, _ = component_guides(lookup_for("components", 2))("一", 1, False)
+            self.assertEqual(source, "kangxi-radicals:⼀")
+            # A larger stroke count mismatch is ignored.
+            _, source, _ = component_guides(lookup_for("components", 3))("一", 1, False)
+            self.assertEqual(source, "components")
+        longer = ([("M0 0H20V20H0Z", [(10, 10)]), ("M0 0H5V5H0Z", [(2, 2)])],
+                  "kangxi-radicals:⼀")
+        with patch("components.radical_template", return_value=longer):
+            _, source, _ = component_guides(lookup_for("components", 4))("一", 1, False)
+            self.assertEqual(source, "components")
+        # An accurate reference keeps its cut.
+        with patch("components.radical_template", return_value=radical) as radical_fn:
+            _, source, _ = component_guides(lookup_for("graphics"))("一", 1, False)
+            self.assertEqual(source, "graphics")
+        radical_fn.assert_not_called()
+        # No reference at all: the radical template is the only structured guide.
+        with patch("components.radical_template", return_value=radical):
+            _, source, _ = component_guides(lambda *args: None)("一", 1, False)
+            self.assertEqual(source, "kangxi-radicals:⼀")
+        with patch("components.radical_template", side_effect=KeyError("no IDS")):
+            _, source, _ = component_guides(lookup_for("components"))("一", 1, False)
+            self.assertEqual(source, "components")
+        parser = build_parser()
+        self.assertTrue(parser.parse_args(["--component-guides"]).component_guides)
+        self.assertFalse(parser.parse_args([]).component_guides)
 
     def test_parallel_export_matches_sequential(self):
         if "fork" not in multiprocessing.get_all_start_methods():
@@ -254,6 +299,7 @@ class DictionaryTests(unittest.TestCase):
             self.check_contour_segmentation(args)
             self.check_contour_ukai_regressions(args)
             self.check_template_fallback_connectivity(args)
+            self.check_complex_characters(args)
             self.check_sliver_rejection(args)
             self.check_template_fallback_keeps_ink(args)
             # Template fallback strokes still use the measured brush radius,
@@ -594,6 +640,26 @@ class DictionaryTests(unittest.TestCase):
         dense = _contour_strokes(records["㕭"], template, char="㕭", dense_threshold=35)
         self.assertIsNotNone(dense)
         self.assertLess(max(brush_radius(d, m, 1) for d, m in dense), 100)
+
+    def check_complex_characters(self, args):
+        """Complex glyphs stay single-contoured without needle flaps."""
+        from defusedxml.ElementTree import iterparse
+        # Dense, many-component characters where ownership is hardest.
+        expected = {"𧄧": 0, "龘": 0, "饢": 0, "鬱": 0, "麤": 1, "釅": 1}
+        records = {c: record for c, record in font_records(
+            iterparse(args.font, events=("start", "end"))) if c and c in expected}
+        _, lookup = reference_data(args, {c: "entries" for c in expected})
+        for c, limit in expected.items():
+            with self.subTest(character=c):
+                template, _, _ = lookup(c, None, True)
+                pairs, _ = font_strokes(records[c], template, char=c)
+                strokes = [outline(d) for d, _ in pairs]
+                self.assertEqual(len(strokes), len(template))
+                for i, stroke in enumerate(strokes, 1):
+                    self.assertEqual(len(list(stroke.contours)), 1, i)
+                self.assertLessEqual(sum(needle_flaps(s) for s in strokes), limit)
+                self.assertInkCovered(strokes, pathops.simplify(outline(
+                    records[c][0]).transform(1, 0, 0, -1, 0, records[c][1])))
 
     def check_template_fallback_connectivity(self, args):
         """Raster template cuts must reassign detached islands to a neighbour."""

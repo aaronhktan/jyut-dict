@@ -844,6 +844,43 @@ def clip_to_glyph(pairs, glyph):
     return result
 
 
+def needle_flaps(path, width=3.0, min_arc=25.0):
+    """Count long, thin boundary flaps.
+
+    A flap is a stretch of boundary whose two sides are closer than ``width``
+    while the arc between them is long and encloses almost no area - the
+    signature of an ownership wedge, not of a brush stroke (UKai strokes are
+    much wider). Pairs sharing an arc are counted once.
+    """
+    points = np.asarray(path.points, float)
+    n = len(points)
+    if n < 6:
+        return 0
+    distances = np.linalg.norm(points[:, None] - points[None, :], axis=2)
+    cross = points[:, 0] * np.roll(points[:, 1], -1) - np.roll(points[:, 0], -1) * points[:, 1]
+    edges = np.linalg.norm(np.diff(np.vstack((points, points[:1])), axis=0), axis=1)
+    starts = np.concatenate([[0], np.cumsum(edges)])
+    spans = np.concatenate([[0], np.cumsum(cross)])
+    i, j = np.triu_indices(n, 2)
+    keep = ~((i == 0) & (j == n - 1))
+    i, j = i[keep], j[keep]
+    length = starts[j] - starts[i]
+    area = np.abs(spans[j] - spans[i]
+                  + points[j, 0] * points[i, 1] - points[j, 1] * points[i, 0]) / 2
+    gap = distances[i, j]
+    found = (gap <= width) & (length >= min_arc) & (area <= gap * length * .35)
+    order = np.argsort(-area[found])
+    accepted = 0
+    used = []
+    for index in order:
+        a, b = int(i[found][index]), int(j[found][index])
+        if any(a < end and start < b for start, end in used):
+            continue
+        used.append((a, b))
+        accepted += 1
+    return accepted
+
+
 def template_defects(pairs, template, glyph):
     """Rank template fallback cuts: broken strokes, slivers, then coverage.
 
@@ -867,10 +904,11 @@ def template_defects(pairs, template, glyph):
     # A candidate with fewer strokes than guides is ranked as a sliver.
     ratios = [path.area / want for path, want in zip(paths, expected)]
     ratios += [0.0] * (len(expected) - len(ratios))
-    # Lost ink is worse than over-painted ink, but neither may dominate by
-    # being compared first: 0% miss with 61% extra must lose to a 0.05% miss.
+    # Lost ink over 1% is worse than a flap; below that, prefer smooth cuts.
+    flaps = sum(needle_flaps(path) for path in paths)
     return (invalid, sum(ratio < SLIVER_RATIO for ratio in ratios),
-            3 * missing + extra, sliver_defect(ratios), overlap)
+            int(missing > .01), flaps, sliver_defect(ratios), missing,
+            3 * missing + extra, overlap)
 
 
 def rebalance_template_cuts(pairs, template, glyph):
@@ -992,10 +1030,9 @@ def template_cuts(glyph, template, char=None):
         if pairs and add(pairs):
             break
     best = min(candidates, key=lambda item: item[0]) if candidates else None
-    if best is None or best[0][0] or best[0][1] \
-            or best[0][2] > .05 or best[0][3] > .02:
-        # Isolated regions were unmatched, left slivers, or lost ink: compare
-        # a single registered cut of the whole glyph as well.
+    if best is None or best[0][0] or best[0][1] or best[0][2] or best[0][3]:
+        # Isolated regions were unmatched, left slivers, lost ink or have
+        # needle flaps: compare a single registered cut of the whole glyph too.
         try:
             pairs = cut_region(glyph, template, realign=True)
             _, scale, dx, dy, _ = raster_frame(glyph)

@@ -85,6 +85,23 @@ only guide ownership/order. Try it with:
 ../.venv/bin/python components.py -c 林
 ```
 
+The same templates can drive the dictionary export with `--component-guides`:
+
+```sh
+../.venv/bin/python dictionary.py --db ../../desktop/resources/db/dict.db \
+  --component-guides -o output/dictionary-ukai-components
+```
+
+A character uses the radical template when no reference cut exists or the
+reference is itself inferred (`components` / `GlyphWiki (inferred)`); an
+accurate whole-character reference is kept. The template must also have the
+same stroke count as the reference. Unihan stroke counts are not trusted for
+this because they can be off by one from the glyph. Measured over the full
+dictionary, this keeps every gross sliver out and reduces the number of
+largest-file characters whose smallest stroke is under 20% of its guide's
+expected ink (32 to 26), while a wholesale replacement is much worse (202
+such characters, including 糴 and 盞 whose accurate references it discards).
+
 ### Noto Sans TC Regular
 
 Place the SVG font in `data/noto-sans-tc-regular.svg` or pass `--font PATH`.

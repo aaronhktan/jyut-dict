@@ -12,7 +12,7 @@ import pathops
 from animate import brush_radius
 from strokes import (IDS_FILES, NOTO, SOURCES, UKAI, contour_marks, fit_median,
                      font_strokes, main, merge_connected_strokes,
-                     needs_reconstruction_retry, outline, raster,
+                     needle_flaps, needs_reconstruction_retry, outline, raster,
                      raster_frame, read_svg, result_quality, single_contour, split,
                      split_path_components, union)
 
@@ -380,6 +380,16 @@ class StrokeTests(unittest.TestCase):
                                          [[(25, 50)], [(90, 50)]])
         self.assertEqual([len(list(stroke.contours)) for stroke in result], [1, 1])
         self.assertAlmostEqual(result[0].area, 5000, places=3)
+
+    def test_needle_flaps_detect_thin_protrusion(self):
+        # A boundary that leaves and returns almost to the same point, far
+        # along the arc, is a cut wedge - not a brush (UKai strokes are wide).
+        spiky = outline("M0 0H10V30L12 60L10.1 31V100H0Z")
+        self.assertEqual(needle_flaps(spiky), 1)
+        self.assertEqual(needle_flaps(outline("M0 0H10V100H0Z")), 0)
+        # A genuine curved tail is not a flap: its sides diverge at the base.
+        hook = outline("M0 0H10V70Q10 95 30 95Q45 95 45 80V75H35V80Q35 85 30 85Q20 85 20 70V0Z")
+        self.assertEqual(needle_flaps(hook), 0)
 
     def test_result_quality_rejects_sliver_strokes(self):
         # 赧's alternate registration once returned an 11-unit fragment for a
