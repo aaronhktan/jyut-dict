@@ -1,0 +1,101 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TYPEFACE stroke order • full review</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.5 system-ui,sans-serif;color:#172f31;background:#f6f7f5;max-width:1080px;margin:auto;padding:24px}
+h1{margin:0 0 .5em;font-size:24px}small,summary{color:#536766}a{color:#065956}
+main{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:18px}
+section{padding:16px;background:white;border-radius:10px;border:1px solid #dce4df;min-width:0}
+button,select,input{font:inherit;padding:6px;border-radius:5px;border:1px solid #c4d3ce;color:inherit;background:white}
+button,select,summary{cursor:pointer}input,select{width:100%;margin-bottom:8px}
+button:hover,button[aria-pressed=true]{background:#d9efe6}
+nav{display:flex;align-items:center;justify-content:space-between}
+#list{height:54vh;overflow:auto;border-top:1px solid #ddd}
+#list button{display:grid;grid-template-columns:2em 1fr 1fr 1fr;text-align:left;align-items:center;width:100%;border:0;border-bottom:1px solid #eee}
+#list b{font-size:22px}img{width:min(100%,42vh);display:block;margin:auto}
+dl{display:grid;grid-template-columns:1fr 1fr;margin:12px 0}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+#source{overflow-wrap:anywhere}#warning{color:#8a3b1b}details{margin:16px 0}
+@media(max-width:680px){body{padding:10px}main{grid-template-columns:1fr;gap:8px}#list{height:22vh}img{width:70%}}
+</style>
+<h1>TYPEFACE stroke order</h1>
+<a href="scores.csv">All scores</a> · <a href="review.csv">Review queue</a> · <a href="summary.json">Summary</a>
+<main>
+<section>
+<input id="search" placeholder="Search characters or U+ code" aria-label="Find characters">
+<select id="scope" aria-label="Filter">
+<option value="all">All characters</option><option value="flag">Review queue</option>
+<option value="refined">Refined cuts</option><option value="fallback">Existing TYPEFACE fallbacks</option>
+</select>
+<select id="sort" aria-label="Sort">
+<option value="char">Unicode order</option>
+<option value="count">Most strokes</option>
+<option value="continuity">Lowest continuity</option>
+<option value="reference">Lowest labeled stroke overlap</option>
+<option value="mincho">Lowest Mincho overlap</option>
+</select>
+<small id="total"></small>
+<div id="list"></div>
+<nav><button id="prev">Previous</button><small id="page"></small><button id="next">Next</button></nav>
+</section>
+<section>
+<nav><a id="open" target="_blank" rel="noopener"></a><button id="replay">Replay</button></nav>
+<img id="animation" alt="Stroke order animation">
+<dl id="metrics"></dl>
+<div id="source"></div><div id="warning"></div>
+</section>
+</main>
+<details><summary>How to interpret these scores</summary>
+<p>Continuity penalizes disconnected pieces, rough edges and spurs. Glyph overlap compares the union of the strokes with TYPEFACE. The other overlap scores compare corresponding stroke masks after fitting each character to a common box. A different stroke count or writing convention can move every later index. Missing references show as —.</p>
+<p>Scores use a 0–100 scale. They measure geometry, not certainty about writing order. Labeled references also guide the cutter. The review queue prioritizes potential problems; its entries are not confirmed mistakes.</p>
+</details>
+<script>
+const data=/*ROWS*/[];
+const $=id=>document.getElementById(id);
+let start=0,filtered=[],current=null;
+const size=80;
+const code=r=>'U+'+r[0].codePointAt(0).toString(16).toUpperCase().padStart(4,'0');
+const format=v=>v==null?'—':v.toFixed(2);
+function play(){ $('animation').src=$('open').getAttribute('href')+'?play='+Date.now() }
+function select(r){
+  current=r;
+  if(!r){$('animation').removeAttribute('src');$('open').removeAttribute('href');for(const id of ['open','metrics','source','warning']) $(id).textContent='';return}
+  $('open').href='svg/'+code(r)+'.svg'; $('open').textContent=r[0]+' · '+code(r)+' ↗';
+  $('source').textContent=r[7]+' · '+r[8];
+  $('warning').textContent=r[9];
+  $('metrics').replaceChildren();
+  for(const [label,value] of [['Strokes',r[1]],['Continuity',format(r[2])],['Glyph overlap',format(r[3])],['Labeled overlap',format(r[4])],['Mincho overlap',format(r[5])],['Mincho (any order)',format(r[6])]]){
+    const dt=document.createElement('dt'),dd=document.createElement('dd');
+    dt.textContent=label;dd.textContent=value;$('metrics').append(dt,dd)
+  }
+  for (const b of $('list').children) b.setAttribute('aria-pressed',String(b.firstChild.textContent===r[0]));
+  play()
+}
+function show(){
+  const rows=filtered.slice(start,start+size);
+  $('list').replaceChildren();$('list').scrollTop=0;
+  $('page').textContent=rows.length?`${start+1}–${start+rows.length}`:'No matches';
+  $('total').textContent=`${filtered.length.toLocaleString()} characters · strokes · continuity`;
+  $('prev').disabled=!start;$('next').disabled=start+size>=filtered.length;
+  for(const r of rows){
+    const b=document.createElement('button');
+    for(const [tag,text] of [['b',r[0]],['small',code(r)],['span',r[1]],['span',format(r[2])+(r[9]?' *':'')]]){
+      let el=document.createElement(tag);el.textContent=text;b.append(el)
+    }
+    b.onclick=()=>select(r);$('list').append(b)
+  }
+  select(rows[0])
+}
+function filter(){
+  let query=$('search').value.trim().toUpperCase(),mode=$('scope').value;
+  filtered=data.filter(r=>(!query||query.includes(r[0])||code(r).includes(query))&&
+    (mode==='all'||(mode==='flag'?r[9]:r[7].includes(mode))));
+  const index={count:1,continuity:2,reference:4,mincho:5}[$('sort').value];
+  if(index)filtered.sort((a,b)=>((a[index]??101)-(b[index]??101))*(index===1?-1:1));
+  start=0;show()
+}
+$('prev').onclick=()=>{start-=size;show()};$('next').onclick=()=>{start+=size;show()};
+$('replay').onclick=()=>current&&play();
+for(const id of ['search','sort','scope'])$(id).oninput=filter;
+filter()
+</script>

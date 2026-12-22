@@ -1,0 +1,7 @@
+# Only the standalone sources, template and setup files belong in Git.
+/*
+!/.gitignore
+!/*.py
+!/catalog.html
+!/README.md
+!/requirements.txt
