@@ -5,13 +5,19 @@
 //  Created by Aaron on 2026-09-26.
 //
 
+import AVFoundation
+import Intents
 import SwiftUI
+import os
 
 struct ExampleCard: View {
   @Environment(\.colorScheme) var colorScheme
 
   let source: String
   let examples: [Example]
+  var speakErrorState: Binding<SpeakErrorState>
+  var player: Binding<BufferedSpeechPlayer>
+  var showVoiceError: Binding<Bool>
 
   var body: some View {
     VStack(alignment: .leading) {
@@ -23,7 +29,8 @@ struct ExampleCard: View {
         .background(
           UnevenRoundedRectangle(topLeadingRadius: 15, topTrailingRadius: 15)
             .fill(
-              (colorScheme == .dark) ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.gray.opacity(0.1))
+              (colorScheme == .dark)
+                ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.gray.opacity(0.1))
             )
         )
         .onTapGesture {
@@ -43,7 +50,12 @@ struct ExampleCard: View {
               .foregroundStyle(.placeholder)
               .frame(width: 20)
 
-            ExampleView(example: example)
+            ExampleView(
+              example: example,
+              speakErrorState: speakErrorState,
+              player: player,
+              showVoiceError: showVoiceError
+            )
           }
         }
       }
@@ -72,6 +84,9 @@ private struct ExampleView: View {
   @Environment(Settings.self) private var settings
 
   let example: Example
+  var speakErrorState: Binding<SpeakErrorState>
+  var player: Binding<BufferedSpeechPlayer>
+  var showVoiceError: Binding<Bool>
 
   var body: some View {
     VStack(alignment: .leading) {
@@ -131,6 +146,123 @@ extension ExampleView {
     }
   }
 
+  private func getCantoneseWords() -> Result<String, SpeakErrorState> {
+    var words =
+      example.getPhonetic(
+        options: .onlyCantonese, cantoneseOptions: .rawJyutping)
+    if words.isEmpty {
+      words = example.traditional
+    }
+    guard !words.isEmpty else {
+      logger.error("Nothing could be pronounced in Cantonese for example \(example.traditional)")
+      return .failure(SpeakErrorState(showAlert: true, error: "No words were found to pronounce!"))
+    }
+
+    return .success(words)
+  }
+
+  private func speakCantonese() {
+    let result = getCantoneseWords()
+    if case .failure(let error) = result {
+      speakErrorState.wrappedValue = error
+      return
+    }
+    let utterance = AVSpeechUtterance(string: try! result.get())
+
+    var voice = AVSpeechSynthesisVoice(identifier: "com.apple.voice.compact.zh-HK.Sinji")
+    if voice == nil {
+      for v in AVSpeechSynthesisVoice.speechVoices() {
+        if v.language == "yue-HK" {
+          voice = v
+          break
+        }
+      }
+    }
+    guard let voice else {
+      speakErrorState.wrappedValue = SpeakErrorState(
+        showAlert: true, error: "Couldn't load a Cantonese voice!")
+      logger.error("No Cantonese voice could be found!")
+      return
+    }
+    utterance.voice = voice
+
+    Task {
+      await player.wrappedValue.setupAudioSession()
+      await player.wrappedValue.speak(utterance)
+    }
+  }
+
+  private func getMandarinWords() -> Result<String, SpeakErrorState> {
+    var words =
+      example.getPhonetic(
+        options: .onlyMandarin, mandarinOptions: .rawPinyinWithV)
+    if words.isEmpty {
+      words = example.traditional
+    }
+    guard !words.isEmpty else {
+      logger.error(
+        "Nothing could be pronounced in Mandarin for example \(example.traditional)")
+      return .failure(SpeakErrorState(showAlert: true, error: "No words were found to pronounce!"))
+    }
+    return .success(words)
+  }
+
+  private func speakMandarin() {
+    let result = getMandarinWords()
+    if case .failure(let error) = result {
+      speakErrorState.wrappedValue = error
+      return
+    }
+    let utterance = AVSpeechUtterance(string: try! result.get())
+
+    var voice: AVSpeechSynthesisVoice? = nil
+    for v in AVSpeechSynthesisVoice.speechVoices() {
+      if v.identifier == "com.apple.voice.compact.zh-TW.Meijia" {
+        voice = v
+        break
+      }
+      if v.language == "zh-TW", !v.identifier.contains("eloquence") {
+        voice = v
+      }
+    }
+    if voice == nil {
+      for v in AVSpeechSynthesisVoice.speechVoices() {
+        if v.language == "zh-CN", !v.identifier.contains("eloquence") {
+          voice = v
+          break
+        }
+      }
+    }
+    guard let voice else {
+      speakErrorState.wrappedValue = SpeakErrorState(
+        showAlert: true, error: "Couldn't load a Mandarin voice!")
+      logger.error("No Mandarin voice could be found!")
+      return
+    }
+    utterance.voice = voice
+
+    if #unavailable(iOS 27) {
+      INPreferences.requestSiriAuthorization { status in
+        if status == .authorized {
+          if ["zh-HK", "yue-CN"].contains(INPreferences.siriLanguageCode()) {
+            showVoiceError.wrappedValue = true
+            return
+          }
+        }
+
+        Task {
+          await player.wrappedValue.setupAudioSession()
+          await player.wrappedValue.speak(utterance)
+        }
+      }
+    } else {
+      Task {
+        await player.wrappedValue.setupAudioSession()
+        await player.wrappedValue.speak(utterance)
+      }
+    }
+  }
+
   @ViewBuilder
   private func pronunicationDisplay() -> some View {
     switch settings.previewPhoneticOptions {
@@ -152,32 +284,37 @@ extension ExampleView {
     switch settings.previewCantonesePhoneticOptions {
     case .rawJyutping:
       if !example.jyutping.isEmpty {
-        Text(example.jyutping)
+        Text("\(Image(systemName: "speaker.wave.2")) \(example.jyutping)")
           .fixedSize(horizontal: false, vertical: true)
           .foregroundStyle(.placeholder)
           .textSelection(.enabled)
+          .onTapGesture {
+            speakCantonese()
+          }
       }
     case .prettyYale:
       if !example.jyutping.isEmpty {
         Text(
-          example.getPhonetic(
-            options: .onlyCantonese, cantoneseOptions: .prettyYale,
-            mandarinOptions: .prettyPinyin)
+          "\(Image(systemName: "speaker.wave.2")) \(example.getPhonetic(options: .onlyCantonese, cantoneseOptions: .prettyYale,mandarinOptions: .prettyPinyin))"
         )
         .fixedSize(horizontal: false, vertical: true)
         .foregroundStyle(.placeholder)
         .textSelection(.enabled)
+        .onTapGesture {
+          speakCantonese()
+        }
       }
     case .cantoneseIPA:
       if !example.jyutping.isEmpty {
         Text(
-          example.getPhonetic(
-            options: .onlyCantonese, cantoneseOptions: .cantoneseIPA,
-            mandarinOptions: .prettyPinyin)
+          "\(Image(systemName: "speaker.wave.2")) \(example.getPhonetic(options: .onlyCantonese, cantoneseOptions: .cantoneseIPA,mandarinOptions: .prettyPinyin))"
         )
         .fixedSize(horizontal: false, vertical: true)
         .foregroundStyle(.placeholder)
         .textSelection(.enabled)
+        .onTapGesture {
+          speakCantonese()
+        }
       }
     default:
       EmptyView()
@@ -190,42 +327,48 @@ extension ExampleView {
     case .prettyPinyin:
       if !example.pinyin.isEmpty {
         Text(
-          example.getPhonetic(
-            options: .onlyMandarin, cantoneseOptions: .rawJyutping,
-            mandarinOptions: .prettyPinyin)
+          "\(Image(systemName: "speaker.wave.2")) \(example.getPhonetic(options: .onlyMandarin, cantoneseOptions: .rawJyutping,mandarinOptions: .prettyPinyin))"
         )
         .fixedSize(horizontal: false, vertical: true)
         .foregroundStyle(.placeholder)
         .textSelection(.enabled)
+        .onTapGesture {
+          speakMandarin()
+        }
       }
     case .numberedPinyin:
       if !example.pinyin.isEmpty {
-        Text(example.pinyin)
+        Text("\(Image(systemName: "speaker.wave.2")) \(example.pinyin)")
           .fixedSize(horizontal: false, vertical: true)
           .foregroundStyle(.placeholder)
           .textSelection(.enabled)
+          .onTapGesture {
+            speakMandarin()
+          }
       }
     case .zhuyin:
       if !example.pinyin.isEmpty {
         Text(
-          example.getPhonetic(
-            options: .onlyMandarin, cantoneseOptions: .rawJyutping,
-            mandarinOptions: .zhuyin)
+          "\(Image(systemName: "speaker.wave.2")) \(example.getPhonetic(options: .onlyMandarin, cantoneseOptions: .rawJyutping, mandarinOptions: .zhuyin))"
         )
         .fixedSize(horizontal: false, vertical: true)
         .foregroundStyle(.placeholder)
         .textSelection(.enabled)
+        .onTapGesture {
+          speakMandarin()
+        }
       }
     case .mandarinIPA:
       if !example.pinyin.isEmpty {
         Text(
-          example.getPhonetic(
-            options: .onlyMandarin, cantoneseOptions: .rawJyutping,
-            mandarinOptions: .mandarinIPA)
+          "\(Image(systemName: "speaker.wave.2")) \(example.getPhonetic(options: .onlyMandarin, cantoneseOptions: .rawJyutping,mandarinOptions: .mandarinIPA))"
         )
         .fixedSize(horizontal: false, vertical: true)
         .foregroundStyle(.placeholder)
         .textSelection(.enabled)
+        .onTapGesture {
+          speakMandarin()
+        }
       }
     default:
       EmptyView()
