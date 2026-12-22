@@ -27,7 +27,7 @@ def eligible(c):
          "KANGXI RADICAL ", "CJK STROKE ")))
 
 
-def init(sources, ids, slug, variant, kind, sequence_path):
+def init(sources, ids, slug, variant, kind, sequence_path, reviewed):
     global context
     configure(slug, variant, kind+("+order" if sequence_path else ""))
     ml.THREADS = 1
@@ -40,7 +40,10 @@ def init(sources, ids, slug, variant, kind, sequence_path):
     if sequence_path:
         import sequence
         order = sequence.load(sequence_path)
-    context = (ml.read_data(sources), json.loads(ml.LOG.read_text()),
+    data = ml.read_data(sources)
+    if reviewed:
+        data[0].update(ml.read_data([reviewed])[0])
+    context = (data, json.loads(ml.LOG.read_text()),
                model, ids, [p.name for p in sources], order)
 
 
@@ -288,8 +291,10 @@ def run(args, font, sources, ids, baseline, mincho, face):
     snapshot.replace(JOURNAL)
     with JOURNAL.open("a", encoding="utf8") as journal:
         if jobs or any(needs_refinement(r) and not r.get("checked") for r in rows.values()):
+            reviewed = str(args.reviewed) if args.reviewed else None
             with get_context("spawn").Pool(
-                    args.jobs, init, (sources, ids, face.slug, variant, kind, sequence_path)) as pool:
+                    args.jobs, init, (sources, ids, face.slug, variant, kind, sequence_path,
+                                      reviewed)) as pool:
                 for i, row in enumerate(pool.imap_unordered(worker, jobs, chunksize=4), 1):
                     rows[row["character"]] = row
                     journal.write(json.dumps(row, ensure_ascii=False)+"\n")

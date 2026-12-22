@@ -4,10 +4,8 @@ import argparse
 import csv
 import json
 import math
-import re
 import shutil
 import subprocess
-import sys
 import unicodedata
 from collections import Counter
 from datetime import date
@@ -126,10 +124,6 @@ def components(g, ids, hant=GRAPHICS[2]):
         "尐": fit(g["小"], 130, 74, 816, 509) + fit(g["乀"], 107, 497, 948, 934),
         "𤈂": fit(g["一"], 125, 70, 900, 145) + fit(g["貴"][:5], 70, 95, 955, 725)
               + fit(g["灬"], 110, 760, 925, 945),
-        # Binary nested ⿱ layout squeezed 日 into a quarter-height band; give
-        # the stacked 十/日/干 components proportions closer to UKai's glyph.
-        "亁": fit(g["十"], 48, 95, 490, 340) + fit(g["日"], 48, 345, 490, 620)
-              + fit(g["干"], 48, 625, 490, 925) + fit(g["乞"], 508, 179, 975, 835),
     })
 
     return component_builder(g.get, parts), parts
@@ -224,67 +218,14 @@ STYLE = """
 """
 
 
-def brush_radius(d, median, unit):
-    """Size the clipped brush to the distance from the pen path to the ink."""
-    segments = []
-    for a, b in zip(median, median[1:]):
-        start = complex(*a)
-        delta = complex(*b) - start
-        if delta:
-            segments.append((start, delta))
-    def distance(point, start, delta):
-        t = min(1, max(0, ((point - start) / delta).real))
-        return abs(point - start - t * delta)
-
-    # Sample edges and curves so rounded caps clear the whole outline.
-    from pathops import PathVerb
-    points, current, first = [], complex(0, 0), None
-    for verb, pts in (outline(d) if isinstance(d, str) else d):
-        if verb == PathVerb.MOVE:
-            current = complex(*pts[0])
-            if first is None:
-                first = current
-            points.append(current)
-        elif verb == PathVerb.LINE:
-            end = complex(*pts[0])
-            points.extend((1-t)*current + t*end for t in (0.25, 0.5, 0.75, 1))
-            current = end
-        elif verb == PathVerb.QUAD:
-            start, control, end = current, complex(*pts[0]), complex(*pts[1])
-            points.extend((1-t)**2*start + 2*t*(1-t)*control + t*t*end
-                          for t in (0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875))
-            points.append(end)
-            current = end
-        elif verb == PathVerb.CUBIC:
-            start, c1, c2 = current, complex(*pts[0]), complex(*pts[1])
-            end = complex(*pts[2])
-            points.extend((1-t)**3*start + 3*t*(1-t)**2*c1
-                          + 3*t*t*(1-t)*c2 + t**3*end
-                          for t in (t/8 for t in range(1, 8)))
-            points.append(end)
-            current = end
-    if first is not None and current != first:
-        points.extend((1-t)*current + t*first for t in (0.25, 0.5, 0.75, 1))
-    reach = max(min(distance(p, a, v) for a, v in segments) for p in points)
-    return math.ceil(reach + 6 * unit)
-
-
-def animation(c, strokes, source, *, y_down=False, viewbox="0 0 1024 1024", typeface=None,
-              exact_brush=False):
+def animation(c, strokes, source, *, y_down=False, viewbox="0 0 1024 1024"):
+    """Build the timed SVG for ordered strokes and their brush centerlines."""
     svg = ET.Element("svg", xmlns="http://www.w3.org/2000/svg",
                      viewBox=viewbox, attrib={"data-source": source})
-    if typeface:
-        svg.set("data-typeface", typeface)
-    if typeface == "noto-sans-tc":
-        svg.append(ET.Comment(" Noto Sans TC Regular, Copyright 2014-2021 Adobe. "
-                              "SIL Open Font License 1.1 (NotoSansTC-OFL.txt). "))
-    elif typeface == "ukai":
-        svg.append(ET.Comment(f" {date.today()}: AR PL UKai CN outlines segmented for animation. "
-                              "Arphic Public License (ARPHICPL.TXT). "))
     if source.startswith("GlyphWiki"):
         svg.append(ET.Comment(f" {date.today()}: GlyphWiki skeleton used for stroke animation. "
                               "Copyright 2009 GlyphWiki Project. See GlyphWiki-LICENSE.txt. "))
-    elif typeface not in ("noto-sans-tc", "ukai"):
+    else:
         svg.append(ET.Comment(f" {date.today()}: converted Make Me a Hanzi / AnimCJK graphics "
                               "to timed SVG strokes, including component composition where needed. "
                               "Arphic Public License (ARPHICPL.TXT). "))
@@ -310,12 +251,8 @@ def animation(c, strokes, source, *, y_down=False, viewbox="0 0 1024 1024", type
             raise ValueError((c, i))
         duration = round(225 + length * .82 / unit)
         radius = 72 * unit
-        if typeface == "ukai":
-            measured = brush_radius(d, median, unit)
-            # A remote fragment in an inferred cut should not inflate the brush.
-            radius = measured if exact_brush or source == "ukai.py" else min(measured, radius)
         offset = math.ceil(length + radius + 8 * unit)
-        dash = offset if typeface == "ukai" else offset + math.ceil(90 * unit)
+        dash = offset + math.ceil(90 * unit)
         ET.SubElement(grey, "path", id=f"s{i}", d=d, **{"class": "outline"})
         # Hide the black copy only until the brush finishes. Its resting state
         # is visible even after the browser discards the finished animation.
@@ -546,14 +483,6 @@ def render_groups(groups):
 
 def reference_data(args, chars):
     graphics, sources = load([args.hanzi, args.hans, args.hant, args.ja])
-    typeface = getattr(args, "typeface", "ukai")
-    if typeface == "ukai" and "角" in graphics and len(graphics["角"]) >= 7:
-        # UKai follows the traditional 角 form whose inner vertical ends at
-        # the bottom bar: the final 土 uses horizontal, vertical, horizontal.
-        graphics = dict(graphics)
-        strokes = list(graphics["角"])
-        strokes[-2], strokes[-1] = strokes[-1], strokes[-2]
-        graphics["角"] = strokes
     ko = args.ko
     for row in map(json.loads, ko.read_text(encoding="utf-8").splitlines()):
         c = row["character"]
@@ -587,9 +516,12 @@ def reference_data(args, chars):
     return graphics, lookup
 
 
+class MissingGlyph(ValueError):
+    """The requested font has no usable outline for this character."""
+
+
 def single_mincho(char, template):
     """Use the dictionary's local KAGE engine and stroke ordering for one glyph."""
-    from strokes import MissingGlyph
     args = argparse.Namespace(**{key: DATA_DIR/name for key, name in DEFAULTS.items()})
     counts, orders = stroke_data(args.unihan, args.order)
     with TemporaryDirectory() as directory:
@@ -604,65 +536,13 @@ def single_mincho(char, template):
     raise MissingGlyph(f"No GlyphWiki Mincho skeleton for {char} (U+{ord(char):04X})")
 
 
-def single_character(char, graphics=None, guides=None, ids=None, *, font=None, typeface=None):
-    """Animate the exact cuts and writing order selected by strokes.py."""
-    from strokes import SOURCES, split
-
-    segmented, medians = split(font, char, graphics or SOURCES, guides, ids,
-                               with_medians=True, typeface=typeface)
-    pairs = zip((p.get("d") for p in segmented), medians, strict=True)
-    svg = animation(char, pairs, segmented.get("data-order-source", segmented.get("data-source")), y_down=True,
-                    viewbox=segmented.get("viewBox", "0 0 1024 1024"),
-                    typeface=segmented.get("data-typeface"),
-                    exact_brush=segmented.get("data-typeface") == "ukai")
-    svg.attrib.update(segmented.attrib)
-    return svg
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("csv", type=Path, nargs="?")
-    parser.add_argument("-c", "--character", help="Animate one glyph, e.g. 啱 or U+5571")
-    parser.add_argument("--typeface", choices=("ukai", "mincho", "noto-sans-tc"))
-    parser.add_argument("--font", type=Path, help="SVG font path for -c")
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--graphics", type=Path, action="append", help="Template source for -c")
-    mode.add_argument("--guides", type=Path, help="Ordered stroke polylines for -c")
     parser.add_argument("--ids", type=Path)
     parser.add_argument("-o", "--output", type=Path,
-                        help="SVG file for -c (default stdout), or batch directory (default output/animated)")
+                        help="Batch directory (default output/animated)")
     args = parser.parse_args()
-    if args.character is not None:
-        from strokes import MissingGlyph
-        from pathops import PathOpsError
-
-        if args.csv:
-            parser.error("Use either --character or a CSV file")
-        char = args.character
-        try:
-            if re.fullmatch(r"U\+[0-9a-fA-F]{4,6}", char):
-                char = chr(int(char[2:], 16))
-            if len(char) != 1:
-                parser.error("--character requires one character or a U+ code point")
-            svg = single_character(char, args.graphics, args.guides, args.ids,
-                                   font=args.font, typeface=args.typeface)
-            if args.output:
-                args.output.parent.mkdir(parents=True, exist_ok=True)
-                ET.ElementTree(svg).write(args.output, encoding="utf-8")
-            else:
-                print(ET.tostring(svg, encoding="unicode"))
-        except MissingGlyph as exc:
-            parser.exit(1, f"{exc}\n")
-        except (OSError, ValueError, ET.ParseError, PathOpsError) as exc:
-            parser.error(str(exc))
-        message = f"{char}: {len(svg.findall('.//polyline'))} strokes, {svg.get('data-source')}"
-        if "data-decomposition" in svg.attrib:
-            message += f" (guessed from {svg.get('data-decomposition')})"
-        print(message, file=sys.stderr)
-        return
-
-    if args.graphics or args.guides or args.font or args.typeface:
-        parser.error("--graphics, --guides, --font and --typeface require --character")
     args.csv = args.csv or Path.home()/"Downloads/charcount.csv"
     args.output = args.output or Path("output/animated")
     graphics, sources = load()

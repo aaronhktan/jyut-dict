@@ -702,12 +702,23 @@ def main():
         import batch
         checkpoint = GNN_MODEL if args.gnn else MODEL
         if args.train or not checkpoint.exists():
-            train(read_data(sources[:3]), args.train or 2000, set(UNSEEN+COMPLEX), args.gnn)
+            training_data = read_data(sources[:3])
+            if args.reviewed:
+                if not args.reviewed.is_file():
+                    parser.error(f"Missing reviewed examples: {args.reviewed}")
+                training_data[0].update(read_data([args.reviewed])[0])
+            train(training_data, args.train or 2000, set(UNSEEN+COMPLEX), args.gnn)
         if args.sequence_model and not args.sequence_model.is_file():
             parser.error(f"Missing sequence checkpoint: {args.sequence_model}")
         batch.run(args, font, sources, ids, baseline, mincho, face)
         return
     data = read_data(sources)
+    if args.reviewed:
+        if not args.reviewed.is_file():
+            parser.error(f"Missing reviewed examples: {args.reviewed}")
+        # Reviewed strokes take precedence for matching characters and join
+        # the first training source.
+        data[0].update(read_data([args.reviewed])[0])
     checkpoint = GNN_MODEL if args.gnn else MODEL
     if args.train or not checkpoint.exists():
         model, log = train(data[:3], args.train or 2000, set(largest) | set(UNSEEN+COMPLEX),

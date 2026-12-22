@@ -63,6 +63,55 @@ one, the default selection includes the ten characters from the original
 size ranking. `--chars` alone selects only the specified characters.
 Unsupported cases are reported with a nonzero exit status.
 
+## Review interface
+
+```sh
+python3 review/server.py --typeface noto-sans-tc --variant all --open
+# then, after reviewing (from src/tools or ml; any Python works):
+python3 ml/review/apply.py --typeface noto-sans-tc --variant all
+python3 ml/ml.py --typeface noto-sans-tc --reviewed ml/reviewed/training/graphics-reviewed.txt ...
+```
+
+`apply.py` locates the `ml` package from its own path and re-executes in
+`ml/.venv` when needed, so it does not require `PYTHONPATH` or an activated
+environment.
+
+`review/server.py` is a stdlib-only local server; the interface itself is
+plain HTML, CSS and JavaScript in `review/` with no frameworks or build step.
+It lists every character in the chosen export and supports:
+
+- **Animate**: replay any reviewed cutting at 1×, 2× or 3× speed.
+- **Correct cutting**: drag one stroke outline onto another to merge them,
+  onto the dashed box to split its separate subpaths, or choose **Draw
+  outline** and draw a closed region around a stroke. Vertices magnetize to
+  nearby existing outlines, and a substantially covered stroke is snapped to
+  its exact geometry. The remaining drawn polygon is stored as a region part;
+  `apply.py` intersects it with the glyph and removes that ink from the other
+  strokes, so overlaps are never duplicated.
+- **Correct order**: trace strokes in writing order. Traces are numbered,
+  matched to the stroke they cover, and record their drawing direction, so a
+  trace drawn against a stroke's pen reverses that stroke. They also produce a
+  complete stroke sequence, keeping untraced strokes in place.
+- **Undo** and **Clear changes** for each mode, with the last 60 cutting edits
+  retained in memory.
+- **Flag as wrong** marks a correction as incomplete, with an optional note.
+  Flagged reviews stay saved and visible (⚑ in the list) but `apply.py` skips
+  them unless `--include-flagged` is given.
+
+Reviews are written directly to `reviewed/TYPEFACE/VARIANT/U+XXXX.json` and can
+be deleted from the interface. `review/apply.py` skips reviews marked as
+flagged unless `--include-flagged` is passed; it rebuilds each remaining one with
+the corrected cutting and order, fits pen medians, and writes:
+
+- `reviewed/applied/TYPEFACE/VARIANT/U+XXXX.svg` (or the original export with
+  `--replace`),
+- `reviewed/training/graphics-reviewed.txt`, a graphics.txt-compatible file
+  of `character`, `strokes` and `medians`,
+- `reviewed/training/manifest.csv` with per-character provenance and failures.
+
+Pass the training file with `--reviewed PATH` to use the corrected strokes as
+guides and as an additional training source. `reviewed/` is ignored by Git.
+
 ## Optional GNN prototype
 
 `gnn.py` replaces the per-edge LightGBM classifier with a two-round

@@ -17,7 +17,6 @@ RELEASE = ("https://github.com/aaronhktan/jyut-dict/releases/download/v4.25.0623
            "Jyut-Dictionary_4.25.0623_Windows_64bit_portable.zip")
 FILES = {
     "csv": ("charcount.csv", "https://words.hk/faiman/analysis/charcount.csv"),
-    "font": ("ar-pl-ukai-cn.svg", RAW + "SilentByte/fonts-arphic-ukai/13f9e1e12f3a46337deeff740b19745f7d572a7b/svg/ar-pl-ukai-cn.svg"),
     "ids": ("cjkvi/ids.txt", RAW + "cjkvi/cjkvi-ids/master/ids.txt"),
     "babelstone_ids": ("IDS.TXT", "https://www.babelstone.co.uk/CJK/IDS.TXT"),
     "unihan": ("Unihan.zip", "https://www.unicode.org/Public/17.0.0/ucd/Unihan.zip"),

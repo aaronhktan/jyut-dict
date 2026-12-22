@@ -72,7 +72,7 @@ def assign(costs, masks, size):
 
 
 def match_reference(variants, strokes):
-    # UKai references are y-up in a 1024-unit box; KAGE is y-down in 200.
+    # Reference graphics are y-up in a 1024-unit box; KAGE is y-down in 200.
     guides = np.array([samples(points) for _, points in strokes])
     guides = (guides - [512, 388]) / [4.9, -4.9] + 100
     best = None

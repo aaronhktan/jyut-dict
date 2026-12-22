@@ -105,6 +105,7 @@ function filter(){
 }
 $('prev').onclick=()=>{start-=size;show()};$('next').onclick=()=>{start+=size;show()};
 $('replay').onclick=()=>current&&play();
-for(const id of ['search','sort','scope'])$(id).oninput=filter;
+$('search').oninput=filter;
+for(const id of ['sort','scope'])$(id).onchange=filter;
 filter()
 </script>

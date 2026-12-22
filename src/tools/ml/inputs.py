@@ -74,6 +74,8 @@ def arguments(parser):
     parser.add_argument("--font", type=Path, help="override the selected SVG font")
     parser.add_argument("--baseline", type=Path, help="optional existing SVG directory for this font")
     parser.add_argument("--mincho", type=Path, help="optional Mincho SVG directory")
+    parser.add_argument("--reviewed", type=Path,
+                        help="extra graphics.txt-style examples from review/apply.py")
 
 
 def resolve(args, key):
