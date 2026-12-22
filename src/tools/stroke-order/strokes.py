@@ -37,6 +37,10 @@ SOURCES = [p if p.exists() else DATA / DEFAULTS[key]
 IDS_FILES = tuple(dict.fromkeys((DATA / DEFAULTS["ids"], DATA / DEFAULTS["babelstone_ids"], IDS)))
 SIZE = 512
 PAD = 16
+# A stroke holding under this fraction of its guide's expected ink is treated
+# as a sliver; under half that no contour reconstruction is trusted at all.
+SLIVER_RATIO = .2
+SEVERE_SLIVER = .1
 
 
 class MissingGlyph(ValueError):
@@ -215,7 +219,7 @@ def demons_flow(ink, combined):
     return np.clip(flow, -64, 64)
 
 
-def fit(strokes, target, *, registration="farneback"):
+def fit(strokes, target, *, registration="farneback", max_flow=32):
     # Both graphics.txt formats use upward-positive font coordinates.
     template = [outline(d) for d, _ in strokes]
     left, bottom, right, top = union(template).bounds
@@ -230,7 +234,8 @@ def fit(strokes, target, *, registration="farneback"):
         flow = demons_flow(ink, combined)
     else:
         flow = np.clip(cv2.calcOpticalFlowFarneback(
-            ink, combined, None, .5, 4, 35, 5, 7, 1.5, 0), -32, 32)
+            ink, combined, None, .5, 4, 35, 5, 7, 1.5, 0),
+            -max_flow, max_flow)
     grid = np.indices(ink.shape, dtype=np.float32)[::-1].transpose(1, 2, 0)
     mapping = grid + flow
     aligned = [cv2.remap(m, mapping, None, cv2.INTER_LINEAR) >= 128 for m in masks]
@@ -521,14 +526,21 @@ def refine_cuts(glyph, rough, outlines, registration, inverse):
         return rough
 
     # A partial match must never leave holes between a vector cut and a
-    # neighbouring mask cut. Restore only the missing ink to its prior owner.
-    missing = pathops.op(glyph, union(result), pathops.PathOp.DIFFERENCE)
-    if missing.area:
-        for i, prior in enumerate(rough):
-            if result[i] is not prior:
-                extra = pathops.op(missing, prior, pathops.PathOp.INTERSECTION)
-                if extra.area:
-                    result[i] = pathops.op(result[i], extra, pathops.PathOp.UNION)
+    # neighbouring mask cut. Compare each replaced stroke with its fallback so
+    # PathOps never has to subtract a union containing the candidate itself.
+    for i, prior in enumerate(rough):
+        if result[i] is prior:
+            continue
+        try:
+            lost = pathops.op(prior, result[i], pathops.PathOp.DIFFERENCE)
+            for j, other in enumerate(result):
+                if j == i or not lost.area:
+                    continue
+                lost = pathops.op(lost, other, pathops.PathOp.DIFFERENCE)
+            if lost.area:
+                result[i] = pathops.op(result[i], lost, pathops.PathOp.UNION)
+        except pathops.PathOpsError:
+            pass
     return result
 
 
@@ -776,7 +788,7 @@ def match_boxes(bodies, glyph, guides, combined, groups, stroke_holes=None):
 
 def matched_regions(glyph, template):
     """Pair isolated ink with matching guide groups before local registration."""
-    bodies = ink_regions(glyph)
+    bodies = [body for body in ink_regions(glyph) if body.area >= 4]
     if not 1 < len(bodies) <= len(template):
         return []
     guides = [outline(d).transform(1, 0, 0, -1, 0, 0) for d, _ in template]
@@ -809,6 +821,209 @@ def matched_regions(glyph, template):
     return match_boxes(bodies, glyph, guides, combined, groups, stroke_holes)
 
 
+def clip_to_glyph(pairs, glyph):
+    """Restrict every stroke to the font's own ink.
+
+    Arc ownership can hand a counter's arcs to the strokes inside it (焑's
+    門), which would paint ink the glyph does not have. Clipping only ever
+    keeps geometry from the glyph; a stroke that cannot stay one filled
+    contour rejects the whole candidate.
+    """
+    result = []
+    for data, median in pairs:
+        path = outline(data)
+        try:
+            if pathops.op(path, glyph, pathops.PathOp.DIFFERENCE).area > .01:
+                path = pathops.op(path, glyph, pathops.PathOp.INTERSECTION)
+        except pathops.PathOpsError:
+            return None
+        path = single_contour(path)
+        if path.area <= 0 or len(list(path.contours)) != 1:
+            return None
+        result.append((commands(path), median))
+    return result
+
+
+def template_defects(pairs, template, glyph):
+    """Rank template fallback cuts: broken strokes, slivers, then coverage.
+
+    Coverage is measured on rasters: PathOps areas are unreliable for
+    compound paths with counters and single-contour bridges.
+    """
+    paths = [outline(data) for data, _ in pairs]
+    invalid = sum(path.area <= 0 or len(list(path.contours)) != 1
+                  for path in paths)
+    target, scale, dx, dy, _ = raster_frame(glyph)
+    ink = raster(target) > 0
+    masks = [raster(path.transform(scale, 0, 0, scale, dx, dy)) > 0
+             for path in paths]
+    covered = np.logical_or.reduce(masks) if masks else np.zeros_like(ink)
+    pixels = max(int(ink.sum()), 1)
+    missing = int((ink & ~covered).sum()) / pixels
+    extra = int((covered & ~ink).sum()) / pixels
+    overlap = max(0, sum(int(mask.sum()) for mask in masks)
+                  - int(covered.sum())) / pixels
+    expected = expected_stroke_areas(template, glyph.area)
+    # A candidate with fewer strokes than guides is ranked as a sliver.
+    ratios = [path.area / want for path, want in zip(paths, expected)]
+    ratios += [0.0] * (len(expected) - len(ratios))
+    # Lost ink is worse than over-painted ink, but neither may dominate by
+    # being compared first: 0% miss with 61% extra must lose to a 0.05% miss.
+    return (invalid, sum(ratio < SLIVER_RATIO for ratio in ratios),
+            3 * missing + extra, sliver_defect(ratios), overlap)
+
+
+def rebalance_template_cuts(pairs, template, glyph):
+    """Give a sliver stroke back ink that a neighbouring stroke swallowed.
+
+    Ownership errors in a fused body (嶴's 米) leave one stroke as a speck
+    while its neighbour covers the guide's whole region. Ink is only moved
+    between strokes, so the union of the cut never changes, and a move is
+    accepted only when the sliver improves and no new sliver appears.
+    """
+    paths = [outline(data) for data, _ in pairs]
+    medians = [list(median) for _, median in pairs]
+    expected = expected_stroke_areas(template, glyph.area)
+    ratios = [path.area / want for path, want in zip(paths, expected)]
+    if all(ratio >= SLIVER_RATIO for ratio in ratios):
+        return pairs
+    target, scale, dx, dy, inverse = raster_frame(glyph)
+    try:
+        _, _, registration = fit(template, target, max_flow=48)
+    except (ValueError, IndexError, pathops.PathOpsError):
+        return pairs
+    sx, sy, tx, ty, _ = registration
+    unit, _, _, _, x, y = inverse
+    guides = [outline(data).transform(sx * unit, 0, 0, -sy * unit,
+                                     tx * unit + x, ty * unit + y)
+              for data, _ in template]
+    changed = False
+    # Fix the worst sliver first; each move changes the ratios.
+    for _ in range(8):
+        order = sorted(range(len(ratios)), key=lambda i: ratios[i])
+        best = None
+        for i in order:
+            if ratios[i] >= SLIVER_RATIO:
+                break
+            for j, donor in enumerate(paths):
+                if j == i or ratios[j] <= 1:
+                    continue
+                try:
+                    move = pathops.op(donor, guides[i], pathops.PathOp.INTERSECTION)
+                except pathops.PathOpsError:
+                    continue
+                # Only the piece that joins the sliver can be a contiguous
+                # stroke; a guide region may also overlap the donor elsewhere.
+                for piece in sorted(split_path_components(move),
+                                    key=lambda part: -part.area):
+                    if piece.area < .25 * (expected[i] - paths[i].area):
+                        break
+                    try:
+                        grown = pathops.op(paths[i], piece, pathops.PathOp.UNION)
+                        left = pathops.op(donor, piece, pathops.PathOp.DIFFERENCE)
+                    except pathops.PathOpsError:
+                        continue
+                    if (left.area <= 0 or len(list(grown.contours)) != 1
+                            or len(list(left.contours)) != 1
+                            or len(ink_regions(grown)) != 1):
+                        # The stray ink is not adjacent to its guide region:
+                        # try a swap, handing the stray back to the donor.
+                        try:
+                            swapped = pathops.op(left, paths[i],
+                                                 pathops.PathOp.UNION)
+                        except pathops.PathOpsError:
+                            continue
+                        if (len(list(piece.contours)) != 1
+                                or len(list(swapped.contours)) != 1
+                                or len(ink_regions(swapped)) != 1):
+                            continue
+                        grown, left = piece, swapped
+                    trial = ratios.copy()
+                    trial[i] = grown.area / expected[i]
+                    trial[j] = left.area / expected[j]
+                    if trial[j] < SLIVER_RATIO:
+                        continue
+                    gain = (sliver_defect(ratios) - sliver_defect(trial))
+                    if gain <= 1e-6:
+                        continue
+                    if best is None or gain > best[0]:
+                        best = (gain, i, j, grown, left)
+                    break
+        if best is None:
+            break
+        _, i, j, grown, left = best
+        paths[i], paths[j] = grown, left
+        ratios[i] = grown.area / expected[i]
+        ratios[j] = left.area / expected[j]
+        changed = True
+    if not changed:
+        return pairs
+    result = []
+    for path, median in zip(paths, medians, strict=True):
+        median = fit_median(median, path, scale, dx, dy)
+        median = ensure_median(median, path, scale, dx, dy)
+        result.append((commands(path), median))
+    return result
+
+
+def template_cuts(glyph, template, char=None):
+    """Choose the cleanest template fallback cut, preferring matched regions."""
+    candidates = []
+    def add(pairs):
+        # The clipped and unclipped versions of a cut both compete: clipping
+        # removes ink the glyph lacks, but can break a stroke that spans a
+        # counter, and then the original is still better than nothing.
+        variants = [pairs]
+        clipped = clip_to_glyph(pairs, glyph)
+        if clipped:
+            variants.append(clipped)
+        for variant in variants:
+            candidates.append((template_defects(variant, template, glyph), variant))
+        return any(defects[0] == 0 and defects[1] == 0 and defects[2] < .02
+                   and defects[3] < .02 for defects, _ in candidates)
+
+    for cut in (lambda: cut_regions(glyph, template),
+                lambda: grouped_template_cuts(glyph, template, char)):
+        try:
+            pairs = cut()
+        except (ValueError, IndexError, pathops.PathOpsError):
+            pairs = None
+        # An exact regional cut needs no alternative.
+        if pairs and add(pairs):
+            break
+    best = min(candidates, key=lambda item: item[0]) if candidates else None
+    if best is None or best[0][0] or best[0][1] \
+            or best[0][2] > .05 or best[0][3] > .02:
+        # Isolated regions were unmatched, left slivers, or lost ink: compare
+        # a single registered cut of the whole glyph as well.
+        try:
+            pairs = cut_region(glyph, template, realign=True)
+            _, scale, dx, dy, _ = raster_frame(glyph)
+            cleaned = clean_template_pairs(pairs, scale, dx, dy)
+        except (ValueError, IndexError, pathops.PathOpsError):
+            cleaned = None
+        if cleaned:
+            add(cleaned)
+    if not candidates:
+        raise pathops.PathOpsError("No single-contour template cut")
+    # Ties keep the earlier, more local candidate.
+    chosen = min(candidates, key=lambda item: item[0])[1]
+    try:
+        ratio = min(guide_ratios(chosen, template, glyph.area))
+    except (ValueError, IndexError):
+        return chosen
+    if ratio >= SLIVER_RATIO:
+        return chosen
+    try:
+        repaired = rebalance_template_cuts(chosen, template, glyph)
+        if template_defects(repaired, template, glyph) < template_defects(
+                chosen, template, glyph):
+            return repaired
+    except (ValueError, IndexError, pathops.PathOpsError):
+        pass
+    return chosen
+
+
 def font_strokes(record, template, *, use_contours=False, char=None):
     """Cut the font glyph using ordered guides; only Noto has separable bars."""
     d, ascent, _ = record
@@ -823,9 +1038,7 @@ def font_strokes(record, template, *, use_contours=False, char=None):
             reviewed = reviewed_cuts(char, glyph, arcs)
             if reviewed:
                 return [(commands(p), m) for p, m in reviewed], "reviewed"
-            local = cut_regions(glyph, template)
-            if not local:
-                local = grouped_template_cuts(glyph, template, char)
+            local = template_cuts(glyph, template, char)
         except (ValueError, IndexError, pathops.PathOpsError):
             # A failed contour comparison cannot establish region ownership.
             local = None
@@ -834,7 +1047,10 @@ def font_strokes(record, template, *, use_contours=False, char=None):
     pairs = cut_region(glyph, template, realign=not use_contours)
     _, scale, dx, dy, _ = raster_frame(glyph)
     cleaned = clean_template_pairs(pairs, scale, dx, dy)
-    return cleaned if cleaned is not None else pairs, "template"
+    # Never ship detached fragments: they would render as separate islands.
+    return (cleaned if cleaned is not None else
+            [(commands(single_contour(outline(data))), median) for data, median in pairs],
+            "template")
 
 
 def split_path_components(path):
@@ -847,11 +1063,20 @@ def split_path_components(path):
 
 def merge_connected_strokes(paths, medians):
     """Reassign detached fragments to adjacent strokes until each is contiguous."""
-    owners = [split_path_components(path) for path in paths]
-    if any(not parts for parts in owners):
-        return None
+    owners = []
+    trimmed = False
+    for path in paths:
+        parts = split_path_components(path)
+        # Cutting regions can leave sub-pixel intersections along a curve.
+        # They are not meaningful stroke pieces in a template fallback.
+        trimmed |= len(parts) > 1
+        parts = [part for part in parts if part.area > .01]
+        if not parts:
+            return None
+        owners.append(parts)
     if all(len(parts) == 1 for parts in owners):
-        return paths
+        # Return the kept outlines, not paths still carrying removed debris.
+        return [parts[0] for parts in owners] if trimmed else paths
     if not 2 <= len(paths) <= 64:
         return None
 
@@ -874,8 +1099,30 @@ def merge_connected_strokes(paths, medians):
                                         point[1] - a[1] - along * dy))
         return best
 
+    def consolidate(parts):
+        # A reassigned fragment can bridge two pieces of its new stroke.
+        changed = True
+        while changed and len(parts) > 1:
+            changed = False
+            for i in range(len(parts)):
+                for j in range(i + 1, len(parts)):
+                    try:
+                        merged = pathops.op(parts[i], parts[j],
+                                            pathops.PathOp.UNION)
+                    except pathops.PathOpsError:
+                        continue
+                    if merged.area and len(split_path_components(merged)) == 1:
+                        parts[i] = merged
+                        del parts[j]
+                        changed = True
+                        break
+                if changed:
+                    break
+
     limit = sum(len(parts) for parts in owners)
     for _ in range(limit):
+        for parts in owners:
+            consolidate(parts)
         movable = [i for i, parts in enumerate(owners) if len(parts) > 1]
         if not movable:
             return [parts[0] for parts in owners]
@@ -892,16 +1139,30 @@ def merge_connected_strokes(paths, medians):
         candidates.sort()
         merged_any = False
         for _, target, index in candidates:
+            part = owners[target][index]
             try:
-                merged = pathops.op(owners[target][index], piece, pathops.PathOp.UNION)
+                merged = pathops.op(part, piece, pathops.PathOp.UNION)
             except pathops.PathOpsError:
                 continue
             if merged.area and len(split_path_components(merged)) == 1:
-                owners[target][index] = merged
+                # Overlapping cut bands can produce duplicate fragments. Keep
+                # the target unchanged when it already covers the fragment.
+                if merged.area > part.area + 1e-3:
+                    owners[target][index] = merged
                 owners[source].remove(piece)
                 merged_any = True
                 break
         if not merged_any:
+            other = union([part for i, parts in enumerate(owners)
+                           if i != source for part in parts])
+            try:
+                uncovered = pathops.op(piece, other,
+                                       pathops.PathOp.DIFFERENCE).area
+            except pathops.PathOpsError:
+                uncovered = piece.area
+            if piece.area <= 4 and uncovered <= max(.05 * piece.area, .01):
+                owners[source].remove(piece)
+                continue
             return None
     return None
 
@@ -914,9 +1175,12 @@ def clean_template_pairs(pairs, scale, dx, dy):
         return None
     result = []
     for path, median in zip(connected, medians, strict=True):
+        path = single_contour(path)
+        if path.area <= 0 or len(list(path.contours)) != 1:
+            return None
         median = fit_median(median, path, scale, dx, dy)
         median = ensure_median(median, path, scale, dx, dy)
-        result.append((commands(single_contour(path)), median))
+        result.append((commands(path), median))
     return result
 
 
@@ -953,9 +1217,11 @@ def cut_regions(glyph, template):
     return strokes
 
 
-def cut_region(glyph, template, *, realign=True, registration="farneback"):
+def cut_region(glyph, template, *, realign=True, registration="farneback",
+               max_flow=32):
     target, scale, dx, dy, inverse = raster_frame(glyph)
-    _, aligned, registration = fit(template, target, registration=registration)
+    _, aligned, registration = fit(template, target, registration=registration,
+                                   max_flow=max_flow)
     medians = brush_paths(template, registration, scale, dx, dy)
     if realign:
         realign_guides(target, aligned, medians, scale, dx, dy)
@@ -1184,6 +1450,74 @@ def path_guide_score(paths, medians):
     return total
 
 
+def _path_length(path):
+    """Approximate boundary length of a pathops outline in glyph units."""
+    total = 0.0
+    current = start = None
+    for verb, points in path:
+        if verb == pathops.PathVerb.MOVE:
+            current = start = np.asarray(points[0], float)
+        elif verb == pathops.PathVerb.LINE:
+            end = np.asarray(points[0], float)
+            if current is not None:
+                total += float(np.linalg.norm(end - current))
+            current = end
+        elif verb == pathops.PathVerb.QUAD:
+            if current is None:
+                current = start = np.asarray(points[0], float)
+            control, end = np.asarray(points[0], float), np.asarray(points[1], float)
+            t = np.linspace(0, 1, 9)[1:, None]
+            curve = (1-t)**2*current + 2*t*(1-t)*control + t*t*end
+            total += float(np.linalg.norm(np.diff(np.vstack((current, curve)), axis=0), axis=1).sum())
+            current = end
+        elif verb == pathops.PathVerb.CUBIC:
+            if current is None:
+                current = start = np.asarray(points[0], float)
+            c1, c2, end = (np.asarray(points[0], float), np.asarray(points[1], float),
+                           np.asarray(points[2], float))
+            t = np.linspace(0, 1, 13)[1:, None]
+            curve = ((1-t)**3*current + 3*t*(1-t)**2*c1
+                     + 3*t*t*(1-t)*c2 + t**3*end)
+            total += float(np.linalg.norm(np.diff(np.vstack((current, curve)), axis=0), axis=1).sum())
+            current = end
+        elif verb == pathops.PathVerb.CLOSE:
+            if current is not None and start is not None:
+                total += float(np.linalg.norm(start - current))
+                current = start
+    return total
+
+
+def _contour_length(path, edges):
+    """Polygonal length of a contour run, matching _path_length sampling."""
+    current = np.asarray(path, float)
+    total = 0.0
+    for edge in edges:
+        if len(edge) == 2:
+            control, end = np.asarray(edge[0], float), np.asarray(edge[1], float)
+            t = np.linspace(0, 1, 9)[1:, None]
+            curve = (1-t)**2*current + 2*t*(1-t)*control + t*t*end
+        elif len(edge) == 3:
+            c1, c2, end = (np.asarray(edge[0], float), np.asarray(edge[1], float),
+                           np.asarray(edge[2], float))
+            t = np.linspace(0, 1, 13)[1:, None]
+            curve = ((1-t)**3*current + 3*t*(1-t)**2*c1
+                     + 3*t*t*(1-t)*c2 + t**3*end)
+        else:
+            end = np.asarray(edge[-1], float)
+            curve = end[None]
+        total += float(np.linalg.norm(np.diff(np.vstack((current, curve)), axis=0), axis=1).sum())
+        current = end
+    return total
+
+
+def _cut_metric(paths, labels, arc_lengths):
+    """Total internal cut length: path boundaries minus exposed font arcs."""
+    owned = [0.0] * len(paths)
+    for index, owner in enumerate(labels):
+        owned[owner] += arc_lengths[index]
+    return sum(_path_length(path) - owned[i] for i, path in enumerate(paths))
+
+
 def contour_paths(body, template, aligned, medians, registration, scale, dx, dy, inverse,
                   endcaps=False, char=None, stroke_ids=None, dense_threshold=None):
     """Turn font contour arc_list into whole strokes, using guides only for labels."""
@@ -1205,12 +1539,17 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
         # Split an exposed arc at a rounded corner when the two sides belong
         # to different strokes, so one stroke cannot wrap a convex turn and
         # take a wedge out of its neighbour (e.g. the 馬 box in 䮽).
+        previous_owner = None
         for point, previous, following in candidates:
             if any(math.dist(point, mark) <= 6 for mark in marks):
                 continue
             owner = preferred(point)
-            if owner != preferred(previous) or owner != preferred(following):
+            # Compare with the previous rounded corner along this contour, not
+            # only the adjacent native vertex: a long smooth arc can pass from
+            # one stroke's guide field into another between two corners.
+            if previous_owner is not None and owner != previous_owner:
                 marks.add(point)
+            previous_owner = owner
         parts = list(arcs(contour, marks))
         if not parts:
             return None
@@ -1222,6 +1561,7 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
         return None
     costs = arc_costs(arc_list, aligned, medians, scale, origin, fields)
     owners = costs.argmin(axis=1)
+    arc_lengths = [_contour_length(start, edges) for start, edges in arc_list]
     # Every stroke must own exposed boundary ink. Give a missing stroke an arc
     # from a stroke with spares, preferring the least costly reassignment.
     counts = np.bincount(owners, minlength=n)
@@ -1541,7 +1881,7 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
             run_orders.sort(key=order_cost)
             ordered_arrangements = [[index for run in order for index in run]
                                     for order in run_orders]
-            chosen, chosen_slivers, best_score = None, [], -1
+            chosen, chosen_slivers, best_score, chosen_hits = None, [], -1, 0
             for arrangement in ordered_arrangements:
                 # Merge contiguous arc_list before deciding between a straight bridge
                 # and a rounded terminal cap.
@@ -1586,12 +1926,16 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
                              - 2 * clip_loss / max(body.area, 1))
                     if score > best_score:
                         chosen, chosen_slivers, best_score = candidate, slivers, score
+                        chosen_hits = hits
                     if (hits == len(median) and box_iou > .5
                             and clip_loss <= .015 * max(path.area, 1)):
                         break
                 except pathops.PathOpsError:
                     continue
-            if chosen is None or best_score < .35:
+            # A fill-only candidate with no guide point inside it is a
+            # degenerately small arc fragment (e.g. a sliver at a tip), not a
+            # reconstruction of this stroke.
+            if chosen is None or chosen_hits == 0 or best_score < .35:
                 stroke_cache[cache_key] = None
                 return None
             stroke_cache[cache_key] = (chosen, chosen_slivers)
@@ -1619,7 +1963,7 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
             if difference.area <= .05:
                 return paths
             missing = pathops.op(body, covered, pathops.PathOp.DIFFERENCE)
-            if not allow_missing or missing.area > min(.01 * body.area, 2000):
+            if not allow_missing or missing.area > min(.02 * body.area, 2000):
                 return None
             # Rounded cap heuristics can leave small slivers at three-way
             # junctions. Return them to a touching stroke without altering the
@@ -1642,6 +1986,10 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
             return None
         return paths
 
+    ranks = np.argsort(-votes, axis=1)
+    margin = [votes[i, ranks[i, 0]] - votes[i, ranks[i, 1]] for i in range(len(arc_list))]
+    candidates = sorted(range(len(arc_list)), key=lambda i: margin[i])[:8]
+
     total_points = sum(len(median) for median in medians)
 
     def score_candidate(candidate):
@@ -1657,13 +2005,62 @@ def contour_paths(body, template, aligned, medians, registration, scale, dx, dy,
         return (coverage - 2 * overlap_ratio,
                 path_guide_score(candidate, medians), -overlap)
 
-    ranks = np.argsort(-votes, axis=1)
-    margin = [votes[i, ranks[i, 0]] - votes[i, ranks[i, 1]] for i in range(len(arc_list))]
-    candidates = sorted(range(len(arc_list)), key=lambda i: margin[i])[:8]
+    def refine_ownership(labels, paths):
+        # Near-tied guide fields can leave a short cut bridge crossing the
+        # wrong side of a counter (e.g. 嗗's 月 arm). Shorten internal cuts and
+        # keep the cut area close to the registered guide masks.
+        if len(arc_list) > 96:
+            return labels, paths
+        expected_areas = [float(np.count_nonzero(mask)) / (scale * scale)
+                          for mask in aligned]
+        body_area = max(body.area, 1.0)
+
+        def area_error(candidate):
+            return sum((path.area - expected_areas[i]) ** 2
+                       for i, path in enumerate(candidate)) / (body_area * body_area)
+
+        metric = _cut_metric(paths, labels, arc_lengths)
+        area_score = area_error(paths)
+        for _ in range(8):
+            best_move = None
+            for index in range(len(arc_list)):
+                current = labels[index]
+                if costs[index, current] > float(costs[index].min()) + 1e-6:
+                    continue
+                order = np.argsort(costs[index])
+                for owner in order[:4]:
+                    if owner == current:
+                        continue
+                    increase = float(costs[index, owner] - costs[index, current])
+                    if increase > max(18.0, .2 * float(costs[index, current]) + 4):
+                        break
+                    trial = labels.copy()
+                    trial[index] = owner
+                    trial_paths = build(trial)
+                    if trial_paths is None:
+                        continue
+                    trial_metric = _cut_metric(trial_paths, trial, arc_lengths)
+                    trial_area = area_error(trial_paths)
+                    if trial_area >= area_score - 1e-9:
+                        continue
+                    delta = increase + (trial_metric - metric) * scale
+                    if delta < -1e-6:
+                        if score_candidate(trial_paths)[0] < score_candidate(paths)[0] - 1e-9:
+                            continue
+                        if best_move is None or delta < best_move[0]:
+                            best_move = (delta, trial, trial_paths, trial_metric,
+                                         trial_area)
+            if best_move is None:
+                break
+            _, labels, paths, metric, area_score = best_move
+        return labels, paths
 
     result = build(owners)
     if result is not None:
-        return result
+        refined, refined_result = refine_ownership(owners, result)
+        if refined is owners:
+            return result
+        return refined_result
     filled = build(owners, allow_missing=True)
 
     def prefer(paths):
@@ -2062,7 +2459,8 @@ def ink_distance(medians, target, scale, dx, dy):
     return total / max(count, 1)
 
 
-def group_ink_bodies(glyph, template, char=None, registration_method="farneback"):
+def group_ink_bodies(glyph, template, char=None, registration_method="farneback",
+                     max_flow=32):
     """Assign ordered template strokes to disconnected font ink bodies."""
     bodies = ink_regions(glyph)
     global_fit = None
@@ -2073,7 +2471,8 @@ def group_ink_bodies(glyph, template, char=None, registration_method="farneback"
             bodies = [body for body in bodies if body.area >= 4]
             target, scale, dx, dy, inverse = raster_frame(glyph)
             _, aligned, registration = fit(template, target,
-                                           registration=registration_method)
+                                           registration=registration_method,
+                                           max_flow=max_flow)
             medians = brush_paths(template, registration, scale, dx, dy)
             global_fit = (scale, dx, dy, aligned, medians)
             # Assign each guide stroke to the nearest isolated font region,
@@ -2141,7 +2540,8 @@ def group_ink_bodies(glyph, template, char=None, registration_method="farneback"
                         local_strokes = [template[i] for i in ids]
                         bt, bk, bdx, bdy, _ = raster_frame(bodies[j])
                         score, _, breg = fit(local_strokes, bt,
-                                             registration="farneback")
+                                             registration="farneback",
+                                             max_flow=max_flow)
                         raw = brush_paths(local_strokes, breg, bk, bdx, bdy)
                         errors[key] = (1.0 - float(score)
                                        + float(ink_distance(raw, bt, bk, bdx, bdy)) / 50.0)
@@ -2151,13 +2551,16 @@ def group_ink_bodies(glyph, template, char=None, registration_method="farneback"
                     return sum(body_error(body_index[id(body)], ids)
                                for body, ids in candidate)
 
+                initial_partition = {tuple(sorted(ids)) for _, ids in groups}
+                matched_partition = {tuple(sorted(ids)) for _, ids in matched_groups}
                 best_groups = (matched_groups
                                if group_error(matched_groups) < group_error(groups)
                                else groups)
                 # Regional font forms can fuse strokes differently from the
-                # template's own components. When a local guide fit is poor,
-                # move individual strokes between bodies if that improves the
-                # alignment of both groups (e.g. 㵟's 彳 vertical).
+                # template's own components. When the two grouping methods
+                # disagree and local guide fits are poor, move individual
+                # strokes between bodies if that improves both groups (e.g.
+                # 㵟's 彳 vertical).
                 assignment = [sorted(ids) for _, ids in best_groups]
                 group_errors = [body_error(j, ids)
                                 for j, ids in enumerate(assignment)]
@@ -2166,7 +2569,8 @@ def group_ink_bodies(glyph, template, char=None, registration_method="farneback"
                 for j, ids in enumerate(assignment):
                     for i in ids:
                         shortlist[i].add(j)
-                if max(group_errors, default=0) > .5:
+                if (initial_partition != matched_partition
+                        and max(group_errors, default=0) > .5):
                     while True:
                         best = None
                         for j in sorted(range(len(bodies)),
@@ -2180,9 +2584,14 @@ def group_ink_bodies(glyph, template, char=None, registration_method="farneback"
                                         if k == j or k not in shortlist[i]:
                                             continue
                                         added = assignment[k] + [i]
-                                        delta = (body_error(j, remaining)
-                                                 + body_error(k, added)
-                                                 - group_errors[j] - group_errors[k])
+                                        old_j = group_errors[j]
+                                        old_k = group_errors[k]
+                                        new_j = body_error(j, remaining)
+                                        new_k = body_error(k, added)
+                                        if (new_j >= old_j - 1e-6
+                                                or new_k >= old_k - 1e-6):
+                                            continue
+                                        delta = new_j + new_k - old_j - old_k
                                         if best is None or delta < best[0] - 1e-6:
                                             best = (delta, j, k,
                                                     sorted(remaining), sorted(added))
@@ -2194,9 +2603,14 @@ def group_ink_bodies(glyph, template, char=None, registration_method="farneback"
                                         continue
                                     remaining = [x for x in assignment[k] if x != i]
                                     added = assignment[j] + [i]
-                                    delta = (body_error(k, remaining)
-                                             + body_error(j, added)
-                                             - group_errors[k] - group_errors[j])
+                                    old_k = group_errors[k]
+                                    old_j = group_errors[j]
+                                    new_k = body_error(k, remaining)
+                                    new_j = body_error(j, added)
+                                    if (new_k >= old_k - 1e-6
+                                            or new_j >= old_j - 1e-6):
+                                        continue
+                                    delta = new_k + new_j - old_k - old_j
                                     if best is None or delta < best[0] - 1e-6:
                                         best = (delta, k, j,
                                                 sorted(remaining), sorted(added))
@@ -2228,8 +2642,10 @@ def _contour_strokes(record, template, char=None, endcaps=False, *,
     """Reconstruct UKai strokes from its original outline, falling back on ambiguity."""
     d, ascent, _ = record
     glyph = pathops.simplify(outline(d).transform(1, 0, 0, -1, 0, ascent))
+    # Regional component layouts can shift a guide stroke more than 32px
+    # inside a fused body, so contour reconstruction allows a wider flow.
     groups, global_fit = group_ink_bodies(
-        glyph, template, char, registration_method)
+        glyph, template, char, registration_method, max_flow=48)
     if groups is None:
         return None
     pieces = [[] for _ in range(len(template))]
@@ -2239,7 +2655,7 @@ def _contour_strokes(record, template, char=None, endcaps=False, *,
             if len(indices) == 1:
                 stroke, median = cut_region(
                     body, [template[indices[0]]],
-                    registration=registration_method)[0]
+                    registration=registration_method, max_flow=48)[0]
                 path = outline(stroke)
                 median = fit_median(median, path, scale, dx, dy)
                 median = ensure_median(median, path, scale, dx, dy)
@@ -2249,12 +2665,14 @@ def _contour_strokes(record, template, char=None, endcaps=False, *,
             reviewed = reviewed_body_medians(char, body) if char else None
             if reviewed is not None:
                 _, _, registration = fit(local, target,
-                                         registration=registration_method)
+                                         registration=registration_method,
+                                         max_flow=48)
                 medians = reviewed
                 aligned = [np.ones((SIZE, SIZE), bool)] * len(local)
             else:
                 _, aligned, registration = fit(local, target,
-                                               registration=registration_method)
+                                               registration=registration_method,
+                                               max_flow=48)
                 raw_medians = brush_paths(local, registration, scale, dx, dy)
                 if global_fit is not None:
                     gscale, gdx, gdy, global_aligned, global_medians = global_fit
@@ -2299,6 +2717,12 @@ def _contour_strokes(record, template, char=None, endcaps=False, *,
     result = [None] * len(template)
     result_paths = []
     ratios, invalid, sum_area, hits, point_count = [], 0, 0.0, 0, 0
+    # Expected ink per stroke: the guide's share of the template's total ink,
+    # scaled to this glyph. A cut far below it is a sliver or a lost stroke.
+    expected_areas = None
+    if stats is not None:
+        expected_areas = expected_stroke_areas(template, glyph.area)
+    guide_ratios = []
     for index, items in enumerate(pieces):
         if not items:
             return None
@@ -2337,6 +2761,7 @@ def _contour_strokes(record, template, char=None, endcaps=False, *,
             if path.area <= 0 or len(list(path.contours)) != 1:
                 invalid += 1
             sum_area += path.area
+            guide_ratios.append(path.area / expected_areas[index])
             hits += sum(path.contains(tuple(q)) for q in median)
             point_count += len(median)
     if any(pair is None for pair in result):
@@ -2345,8 +2770,28 @@ def _contour_strokes(record, template, char=None, endcaps=False, *,
         covered_area = union(result_paths).area if result_paths else 0
         stats.update(ratios=ratios, invalid=invalid, sum_area=sum_area,
                      covered_area=covered_area, hits=hits,
-                     point_count=point_count, glyph_area=glyph.area)
+                     point_count=point_count, glyph_area=glyph.area,
+                     guide_ratios=guide_ratios)
     return result
+
+
+def expected_stroke_areas(template, glyph_area):
+    """Scale each guide's ink share to the glyph, for sliver detection."""
+    areas = [outline(data).area for data, _ in template]
+    norm = glyph_area / max(sum(areas), 1e-6)
+    return [max(area * norm, 1e-6) for area in areas]
+
+
+def guide_ratios(pairs, template, glyph_area):
+    """Output ink divided by expected ink, per stroke."""
+    expected = expected_stroke_areas(template, glyph_area)
+    return [outline(data).area / want
+            for (data, _), want in zip(pairs, expected, strict=True)]
+
+
+def sliver_defect(ratios, limit=SLIVER_RATIO):
+    """Total shortfall of strokes that hold far less ink than their guide."""
+    return sum(max(0.0, limit - ratio) for ratio in ratios)
 
 
 def matches_reviewed(char, record, result, threshold=.9):
@@ -2385,14 +2830,18 @@ def result_quality(stats):
     invalid = stats.get("invalid", 0)
     points = max(stats.get("point_count", 0), 1)
     missed = 1 - stats.get("hits", 0) / points
+    ratios = stats.get("guide_ratios") or [1]
+    sliver = min(ratios)
     score = (invalid * 100 + max(0.0, overlap - .005) * 4 + missing * 6
-             + max(0.0, max_ratio - 2.5) * .25 + missed * 2)
-    return score, overlap, max_ratio, invalid, missed, missing
+             + max(0.0, max_ratio - 2.5) * .25 + missed * 2
+             + sliver_defect(ratios) * 10)
+    return score, overlap, max_ratio, invalid, missed, missing, sliver
 
 
 def needs_reconstruction_retry(stats):
-    _, overlap, max_ratio, invalid, _, missing = result_quality(stats)
-    return invalid > 0 or overlap > .06 or max_ratio > 6 or missing > .02
+    _, overlap, max_ratio, invalid, _, missing, sliver = result_quality(stats)
+    return (invalid > 0 or overlap > .06 or max_ratio > 6 or missing > .02
+            or sliver < SLIVER_RATIO)
 
 
 def contour_strokes(record, template, char=None, endcaps=False):
@@ -2401,14 +2850,23 @@ def contour_strokes(record, template, char=None, endcaps=False):
     result = _contour_strokes(record, template, char, endcaps, stats=stats)
     if result is None:
         # A missing automatic reconstruction may still be resolved by exposing
-        # stronger outward corners; otherwise retain the template fallback.
-        retry = {}
-        alternative = _contour_strokes(record, template, char, endcaps,
-                                       dense_threshold=25, stats=retry)
-        if (alternative is None or needs_reconstruction_retry(retry)
-                or not matches_reviewed(char, record, alternative)):
-            return None
-        return alternative
+        # stronger outward corners or smooth guide registration; otherwise
+        # retain the template fallback.
+        attempts = ({"dense_threshold": 25},
+                    {"registration_method": "demons"},
+                    {"registration_method": "demons", "dense_threshold": 25})
+        for keywords in attempts:
+            retry = {}
+            try:
+                alternative = _contour_strokes(record, template, char, endcaps,
+                                               stats=retry, **keywords)
+            except (ValueError, IndexError, pathops.PathOpsError):
+                continue
+            if (alternative is None or needs_reconstruction_retry(retry)
+                    or not matches_reviewed(char, record, alternative)):
+                continue
+            return alternative
+        return None
     if not matches_reviewed(char, record, result):
         return None
     if needs_reconstruction_retry(stats):
@@ -2450,10 +2908,10 @@ def contour_strokes(record, template, char=None, endcaps=False):
                 candidates.append((combo_result, combo_stats))
         chosen, chosen_stats = min(
             candidates, key=lambda item: result_quality(item[1])[0])
-        _, overlap, _, invalid, _, missing = result_quality(chosen_stats)
-        if invalid or overlap > .08 or missing > .02:
+        _, overlap, _, invalid, _, missing, sliver = result_quality(chosen_stats)
+        if invalid or overlap > .08 or missing > .02 or sliver < SEVERE_SLIVER:
             # Genuinely ambiguous fused layout: keep the template fallback
-            # instead of returning a protruding contour assignment.
+            # instead of a protruding assignment or a remaining sliver.
             return None
         return chosen
     return result

@@ -126,6 +126,10 @@ def components(g, ids, hant=GRAPHICS[2]):
         "尐": fit(g["小"], 130, 74, 816, 509) + fit(g["乀"], 107, 497, 948, 934),
         "𤈂": fit(g["一"], 125, 70, 900, 145) + fit(g["貴"][:5], 70, 95, 955, 725)
               + fit(g["灬"], 110, 760, 925, 945),
+        # Binary nested ⿱ layout squeezed 日 into a quarter-height band; give
+        # the stacked 十/日/干 components proportions closer to UKai's glyph.
+        "亁": fit(g["十"], 48, 95, 490, 340) + fit(g["日"], 48, 345, 490, 620)
+              + fit(g["干"], 48, 625, 490, 925) + fit(g["乞"], 508, 179, 975, 835),
     })
 
     return component_builder(g.get, parts), parts

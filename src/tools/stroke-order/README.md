@@ -56,15 +56,34 @@ Hanzi's bridge caps); by default they use the original straight/quadratic
 bridges so caps cannot protrude into neighboring strokes. When an assignment
 is ambiguous, the exporter retries with stronger outward contour corners and
 smooth component-guide registration before falling back to the inferred
+template cut. Each stroke is also compared with its guide's expected share of
+the ink: a stroke holding under 20% of it (a sliver or a lost stroke) triggers
+the same retries, and under 10% the reconstruction is rejected in favour of the
 template cut. A stroke whose outline encloses a counter (such as 〇) is joined
 through a zero-width bridge so it remains a single contour. Template fallback
-cuts isolated ink regions locally, reassigns detached fragments to adjacent
-strokes, and refits collapsed brush paths. `ukai.py` also records reviewed junctions
+ranks up to three cuts (matched ink regions, grouped ink bodies, and one
+registered cut of the whole glyph) by broken strokes, slivers and rasterized
+coverage, and only ever returns strokes that are each one filled contour; it
+reassigns detached fragments to adjacent strokes and refits collapsed brush
+paths. `ukai.py` also records reviewed junctions
 and pen paths for 㕭, 䆐, 乮, 乗, 䶉 and 䴴, applied when automatic contour
 assignment is uncertain or the font version lacks matching vertices; these
 SVGs have `data-method="reviewed"`. The UKai animation sizes each brush from
 the distance between its pen path and outline, including the end caps.
 Mincho uses `--font` for the coverage comparison only.
+
+### Kangxi radical guide prototype
+
+`components.py` explores another guide source: for a Kangxi radical in
+`U+2F00–2FD5` it cuts the corresponding UKai radical glyph using predefined
+reference geometry (with a small guessed fallback), normalizes those cuts, and
+applies the geometry to matching IDS components in a character template. The
+final outlines still always come from the target UKai glyph; the radical cuts
+only guide ownership/order. Try it with:
+
+```sh
+../.venv/bin/python components.py -c 林
+```
 
 ### Noto Sans TC Regular
 

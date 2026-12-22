@@ -151,6 +151,16 @@ PERIMETER_SPLITS = {
 # carries two logical strokes while the sibling region carries one.
 BODY_GROUPS = {
     "㯴": [((346, 76, 613, 263), [6]), ((661, 16, 904, 272), [5, 7])],
+    # 嶴's top 米 sits inside a counter of 冂 as a small island. Box matching
+    # let that island claim six guides while the fused body kept two, leaving
+    # four strokes as specks. Assign each body the guides whose registered
+    # regions actually lie on it; the cut itself is still automatic.
+    "嶴": [((268, 42, 755, 511), [1, 2, 3, 4, 6, 7, 10, 11]),
+          ((114, 473, 962, 789), [12, 15]),
+          ((270, 624, 730, 941), [13, 14]),
+          ((533, 393, 627, 476), [9]),
+          ((546, 233, 635, 312), [5]),
+          ((374, 285, 440, 339), [8])],
 }
 
 

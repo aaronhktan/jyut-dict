@@ -24,7 +24,7 @@ from dictionary import build_parser, export, font_chars, inventory
 from dictionary_data import DEFAULTS, GLYPHWIKI, add_inputs, prepare, store
 from mincho import match_reference
 from strokes import (_contour_strokes, contour_strokes, font_records, font_strokes,
-                     outline, raster, raster_frame, read_svg, union)
+                     guide_ratios, outline, raster, raster_frame, read_svg, union)
 from verify_dictionary import verify
 
 
@@ -245,7 +245,7 @@ class DictionaryTests(unittest.TestCase):
                 CREATE TABLE definitions(definition);
                 CREATE TABLE examples(traditional, simplified);
                 CREATE TABLE example_translations(translation);
-                INSERT INTO entries VALUES ('蟚蟙藚䊆㗅㜮㶥㝃䆲圚㕭䆐乮乗䶉䴴㞠', NULL);
+                INSERT INTO entries VALUES ('蟚蟙藚䊆㗅㜮㶥㝃䆲圚㕭䆐乮乗䶉䴴㞠㽓亁兌嗗塔墈婈', NULL);
             """)
             conn.close()
             export(args)
@@ -254,6 +254,8 @@ class DictionaryTests(unittest.TestCase):
             self.check_contour_segmentation(args)
             self.check_contour_ukai_regressions(args)
             self.check_template_fallback_connectivity(args)
+            self.check_sliver_rejection(args)
+            self.check_template_fallback_keeps_ink(args)
             # Template fallback strokes still use the measured brush radius,
             # so the clipped brush covers every part of the outline.
             svg = ET.parse(next(args.output.glob("㞠-*.svg"))).getroot()
@@ -424,7 +426,9 @@ class DictionaryTests(unittest.TestCase):
                     "㕓": 17, "㶑": 20, "㯴": 17, "䇏": 13, "䎚": 21,
                     "㗲": 15, "㩟": 17, "㵟": 16, "㻴": 15, "䋼": 15,
                     "䣳": 12, "䮽": 25, "櫺": 21, "案": 10,
-                    "㕭": 7, "亪": 7, "恤": 9, "圝": 22}
+                    "㕭": 7, "亪": 7, "恤": 9, "圝": 22,
+                    "㽓": 15, "亁": 12, "兌": 7, "嗗": 12,
+                    "塔": 12, "墈": 14, "婈": 11}
         records = {c: record for c, record in font_records(
             iterparse(args.font, events=("start", "end"))) if c and c in expected}
         _, lookup = reference_data(args, expected)
@@ -536,6 +540,54 @@ class DictionaryTests(unittest.TestCase):
                     # 木's first horizontal owns both sides of its vertical.
                     self.assertTrue(strokes[0].contains((300, 350)))
                     self.assertFalse(strokes[2].contains((300, 350)))
+                elif c == "㽓":
+                    # The short horizontal no longer picks up an end spike.
+                    self.assertGreater(strokes[6].bounds[1], 600)
+                    self.assertLess(strokes[6].bounds[3], 710)
+                elif c == "亁":
+                    # The left radical's vertical ends at the 日 box; its bars
+                    # are not folded into the vertical or neighbouring strokes.
+                    self.assertLess(strokes[1].bounds[2] - strokes[1].bounds[0], 160)
+                    self.assertLess(strokes[1].bounds[3], 380)
+                    self.assertTrue(strokes[1].contains((357, 194)))
+                    self.assertFalse(strokes[0].contains((357, 194)))
+                    self.assertGreater(strokes[4].area, 3000)
+                elif c == "兌":
+                    # Strokes 3-6 keep their separate upper and crossing parts.
+                    self.assertGreater(strokes[2].area, 8000)
+                    self.assertGreater(strokes[2].bounds[2] - strokes[2].bounds[0], 100)
+                    self.assertLess(strokes[3].bounds[3], 500)
+                    self.assertTrue(strokes[2].contains((310, 420)))
+                    self.assertFalse(strokes[3].contains((310, 420)))
+                elif c == "嗗":
+                    # Stroke 5 no longer takes the upper arm of stroke 6.
+                    self.assertGreater(strokes[5].area, 7500)
+                    self.assertTrue(strokes[5].contains((717, 210)))
+                    self.assertFalse(strokes[4].contains((717, 210)))
+                elif c == "圚":
+                    # The outer 囗 vertical and the inner 貴 strokes stay in
+                    # their own groups.
+                    self.assertLess(strokes[0].bounds[2], 280)
+                    self.assertTrue(strokes[1].contains((262, 160)))
+                    self.assertFalse(strokes[0].contains((262, 160)))
+                    self.assertGreater(strokes[8].area, 12000)
+                elif c == "塔":
+                    # Stroke 1 is the 土 top horizontal, not the vertical or a
+                    # sliver at the right.
+                    self.assertGreater(strokes[0].bounds[2] - strokes[0].bounds[0], 200)
+                    self.assertLess(strokes[0].bounds[3] - strokes[0].bounds[1], 120)
+                    self.assertTrue(strokes[0].contains((214, 392)))
+                    self.assertFalse(strokes[1].contains((214, 392)))
+                elif c == "墈":
+                    # Stroke 9 no longer clips a wedge from the head of 11.
+                    self.assertTrue(strokes[10].contains((568, 564)))
+                    self.assertFalse(strokes[8].contains((568, 564)))
+                elif c == "婈":
+                    # The top horizontal of 夌 and its vertical stay separate.
+                    self.assertGreater(strokes[3].area, 8000)
+                    self.assertGreater(strokes[3].bounds[2] - strokes[3].bounds[0], 200)
+                    self.assertTrue(strokes[3].contains((668, 235)))
+                    self.assertFalse(strokes[4].contains((668, 235)))
         # A dense-convex retry must still reject a huge overlapping repair
         # candidate that only improves raw median-point hits.
         template, _, _ = lookup("㕭", None, True)
@@ -563,6 +615,68 @@ class DictionaryTests(unittest.TestCase):
                     1, 0, 0, -1, 0, records[c][1]))
                 self.assertLess(pathops.op(
                     glyph, union(strokes), pathops.PathOp.XOR).area / glyph.area, .0001)
+
+    def check_sliver_rejection(self, args):
+        """No accepted cut may leave a stroke holding a sliver of its guide."""
+        from defusedxml.ElementTree import iterparse
+        chars = "赧袬鄝鷚𦅛盭㦛辠钃羻巘藠嶴"
+        records = {c: record for c, record in font_records(
+            iterparse(args.font, events=("start", "end"))) if c and c in chars}
+        _, lookup = reference_data(args, {c: "entries" for c in chars})
+        for c in chars:
+            with self.subTest(character=c):
+                template, _, _ = lookup(c, None, True)
+                glyph = pathops.simplify(outline(records[c][0]).transform(
+                    1, 0, 0, -1, 0, records[c][1]))
+                automatic = contour_strokes(records[c], template, char=c)
+                pairs, method = font_strokes(records[c], template, char=c)
+                strokes = [outline(d) for d, _ in pairs]
+                self.assertEqual(len(strokes), len(template))
+                for i, stroke in enumerate(strokes, 1):
+                    self.assertEqual(len(list(stroke.contours)), 1, i)
+                    self.assertGreater(stroke.area, 500, i)
+                if c in "赧袬鄝鷚𦅛盭巘藠":
+                    # The dense, demons or combined retry repairs the sliver.
+                    self.assertIsNotNone(automatic, c)
+                    self.assertGreaterEqual(
+                        min(guide_ratios(automatic, template, glyph.area)), .19, c)
+                else:
+                    # The template cut is single-contour and keeps every guide.
+                    self.assertGreater(min(guide_ratios(pairs, template, glyph.area)),
+                                       .1 if c == "羻" else .25, c)
+                self.assertInkCovered(strokes, glyph, miss=.01)
+
+    def check_template_fallback_keeps_ink(self, args):
+        """辠's matched regions lose a third of the glyph; the cut must not."""
+        from defusedxml.ElementTree import iterparse
+        chars = "辠"
+        records = {c: record for c, record in font_records(
+            iterparse(args.font, events=("start", "end"))) if c and c in chars}
+        _, lookup = reference_data(args, {c: "entries" for c in chars})
+        for c in chars:
+            with self.subTest(character=c):
+                template, _, _ = lookup(c, None, True)
+                pairs, method = font_strokes(records[c], template, char=c)
+                self.assertEqual(method, "template")
+                glyph = pathops.simplify(outline(records[c][0]).transform(
+                    1, 0, 0, -1, 0, records[c][1]))
+                strokes = [outline(d) for d, _ in pairs]
+                for i, stroke in enumerate(strokes, 1):
+                    self.assertEqual(len(list(stroke.contours)), 1, i)
+                self.assertInkCovered(strokes, glyph, miss=.01)
+
+    def assertInkCovered(self, strokes, glyph, miss=.01, extra=.01):
+        """Raster coverage: PathOps areas are unreliable for compound paths."""
+        _, scale, dx, dy, _ = raster_frame(glyph)
+        ink = raster(glyph.transform(scale, 0, 0, scale, dx, dy)) > 0
+        covered = np.logical_or.reduce(
+            [raster(stroke.transform(scale, 0, 0, scale, dx, dy)) > 0
+             for stroke in strokes])
+        kernel = np.ones((3, 3), np.uint8)
+        interior = cv2.erode(cv2.erode(ink.astype(np.uint8), kernel), kernel) > 0
+        outer = cv2.dilate(ink.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+        self.assertLess(int((interior & ~covered).sum()) / max(int(interior.sum()), 1), miss)
+        self.assertLess(int((covered & ~outer).sum()) / max(int(ink.sum()), 1), extra)
 
     def assert_stroke_owners(self, strokes, points):
         """Each probe is inside exactly one stroke, in writing order."""

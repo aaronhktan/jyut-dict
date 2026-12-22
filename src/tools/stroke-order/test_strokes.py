@@ -11,8 +11,9 @@ import pathops
 
 from animate import brush_radius
 from strokes import (IDS_FILES, NOTO, SOURCES, UKAI, contour_marks, fit_median,
-                     font_strokes, main, merge_connected_strokes, outline, raster,
-                     raster_frame, read_svg, single_contour, split,
+                     font_strokes, main, merge_connected_strokes,
+                     needs_reconstruction_retry, outline, raster,
+                     raster_frame, read_svg, result_quality, single_contour, split,
                      split_path_components, union)
 
 
@@ -267,6 +268,37 @@ class StrokeTests(unittest.TestCase):
         glyph, _ = read_svg(UKAI, "啱")
         self.assertAlmostEqual(union(strokes).area / glyph.area, 1, places=5)
 
+    @unittest.skipUnless(UKAI.exists() and SOURCES[0].exists()
+                         and any(p.exists() for p in IDS_FILES),
+                         "Needs local checkouts and IDS data")
+    def test_kangxi_radical_component_guides(self):
+        import components
+        self.assertEqual(len(components.KANGXI_CANONICAL), 214)
+        self.assertEqual(len(set(components.KANGXI_CANONICAL.values())), 214)
+        self.assertEqual(components.resolve_radical("氵"), "⽔")
+        self.assertEqual(components.resolve_radical("土"), "⼟")
+        cut = components.radical_cut("木")
+        self.assertEqual(len(cut), 4)
+        for data, median in cut:
+            path = outline(data)
+            self.assertEqual(len(list(path.contours)), 1)
+            self.assertGreater(path.area, 0)
+            self.assertTrue(all(-1 <= value <= 1001 for value in path.bounds))
+        template, source = components.radical_template("林")
+        self.assertEqual(len(template), 8)
+        self.assertTrue(source.startswith("kangxi-radicals"))
+        left = union([outline(data) for data, _ in template[:4]])
+        right = union([outline(data) for data, _ in template[4:]])
+        self.assertLess(left.bounds[2], right.bounds[0])
+        pairs, method, source = components.split_character("林")
+        self.assertEqual(len(pairs), 8)
+        strokes = [outline(data) for data, _ in pairs]
+        for stroke in strokes:
+            self.assertEqual(len(list(stroke.contours)), 1)
+        glyph, _ = read_svg(UKAI, "林")
+        self.assertLess(pathops.op(glyph, union(strokes),
+                                   pathops.PathOp.XOR).area / glyph.area, .0001)
+
     def test_sparse_contour_marks_include_outward_corners(self):
         # A simple box has no inward turns; previously its only mark was the
         # arbitrary start vertex, leaving one arc for multiple strokes.
@@ -310,6 +342,76 @@ class StrokeTests(unittest.TestCase):
             self.assertEqual(len(pieces), 1)
             self.assertTrue(stroke.contains(tuple(median[0])))
         self.assertAlmostEqual(union(result).area, union([first, second]).area, places=3)
+
+    def test_merge_connected_strokes_drops_covered_tiny_fragment(self):
+        # A sub-stroke island left by overlapping cuts inside another stroke
+        # must not become a separate sliver, and tiny covered pieces vanish.
+        first = outline("M0 0H50V100H0Z M70 70H72V72H70Z")
+        second = outline("M60 0H100V100H60Z")
+        medians = [[(25, 50)], [(80, 50)]]
+        result = merge_connected_strokes([first, second], medians)
+        self.assertIsNotNone(result)
+        self.assertEqual([stroke.bounds for stroke in result],
+                         [(0, 0, 50, 100), (60, 0, 100, 100)])
+        self.assertAlmostEqual(union(result).area, union([first, second]).area,
+                               places=3)
+
+    def test_merge_connected_strokes_consolidates_same_owner_fragments(self):
+        # Overlapping fragments owned by the same stroke are one contour, not
+        # a multi-contour path left behind by region cutting.
+        first = outline("M0 0H50V100H0Z M20 0H70V100H20Z")
+        second = outline("M80 0H100V100H80Z")
+        medians = [[(35, 50)], [(90, 50)]]
+        result = merge_connected_strokes([first, second], medians)
+        self.assertIsNotNone(result)
+        self.assertEqual(result[0].bounds, (0, 0, 70, 100))
+        self.assertAlmostEqual(result[0].area, 7000, places=3)
+        for stroke in result:
+            self.assertEqual(len(list(stroke.contours)), 1)
+
+    def test_merge_connected_strokes_trims_debris_contour(self):
+        # A sub-pixel loop beside a complete stroke (钃) must not survive as a
+        # second contour just because every other stroke is already whole.
+        whole = outline("M0 0H50V100H0Z")
+        debris = pathops.op(whole, outline("M60 60H60.05V60.05H60Z"),
+                            pathops.PathOp.UNION)
+        self.assertEqual(len(list(debris.contours)), 2)
+        result = merge_connected_strokes([debris, outline("M80 0H100V100H80Z")],
+                                         [[(25, 50)], [(90, 50)]])
+        self.assertEqual([len(list(stroke.contours)) for stroke in result], [1, 1])
+        self.assertAlmostEqual(result[0].area, 5000, places=3)
+
+    def test_result_quality_rejects_sliver_strokes(self):
+        # 赧's alternate registration once returned an 11-unit fragment for a
+        # guide that expects thousands: that is a sliver, not a valid retry.
+        good = dict(ratios=[1], invalid=0, sum_area=100, covered_area=100,
+                    hits=5, point_count=5, glyph_area=100, guide_ratios=[1])
+        sliver = dict(good, guide_ratios=[.5, .002])
+        self.assertFalse(needs_reconstruction_retry(good))
+        self.assertTrue(needs_reconstruction_retry(sliver))
+        self.assertLess(result_quality(good)[0], result_quality(sliver)[0])
+        self.assertLess(result_quality(sliver)[6], result_quality(good)[6])
+
+    def test_template_cuts_prefers_candidate_without_slivers(self):
+        # The matched-region cut of 㦛 leaves 13 strokes nearly empty; the
+        # grouped cut is clean and must win even though its cuts overlap more.
+        from strokes import template_cuts, guide_ratios
+        glyph = outline("M0 0H100V20H0Z M0 20H40V100H0Z M60 20H100V100H60Z")
+        template = [("M0 20H40V100H0Z", [(20, 60)]), ("M60 20H100V100H60Z", [(80, 60)]),
+                    ("M0 0H100V20H0Z", [(50, 10)])]
+        sliver = [("M0 20H40V100H0Z", [(20, 60)]), ("M60 20H100V100H60Z", [(80, 60)]),
+                  ("M0 0H1V1H0Z", [(0, 0)])]
+        with patch("strokes.cut_regions", return_value=sliver), \
+                patch("strokes.grouped_template_cuts", return_value=template):
+            chosen = template_cuts(glyph, template)
+        self.assertEqual(min(guide_ratios(chosen, template, glyph.area)), 1)
+        with patch("strokes.cut_regions", return_value=template):
+            grouped = patch("strokes.grouped_template_cuts")
+            with grouped as other:
+                chosen = [outline(data) for data, _ in template_cuts(glyph, template)]
+            other.assert_not_called()
+        self.assertEqual([path.bounds for path in chosen],
+                         [outline(data).bounds for data, _ in template])
 
     @unittest.skipUnless(UKAI.exists() and SOURCES[0].exists(), "Needs local checkouts")
     def test_ukai(self):
