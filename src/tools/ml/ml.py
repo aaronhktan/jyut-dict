@@ -369,11 +369,11 @@ def fit_count(glyph, graph, cost, loops, pens, tree):
     return paths
 
 
-def guided_cuts(glyph, variants, model, face, reference=None):
+def guided_cuts(glyph, variants, model, face, reference=None, *, bridge_costs=costs):
     _, scale, dx, dy, _ = st.raster_frame(glyph)
     frame = scale, dx, dy
     graph = Graph(glyph)
-    cost = costs(graph, model)
+    cost = bridge_costs(graph, model)
     loops = list(cycles(cost))
     if hasattr(face, "split_frames"):
         loops = face.split_frames(graph, loops, cost)

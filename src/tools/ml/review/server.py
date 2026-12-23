@@ -157,7 +157,7 @@ class Handler(SimpleHTTPRequestHandler):
         parts = self.route()
         if len(parts or []) == 2 and parts[0] == "apply" and CODE.fullmatch(parts[1]):
             return self.apply(parts[1])
-        if not (len(parts or []) == 2 and parts[0] == "review" and CODE.fullmatch(parts[1])):
+        if not (len(parts or []) == 2 and parts[0] in ("review", "infer") and CODE.fullmatch(parts[1])):
             return self.send_json({"error": "Not found"}, 404)
         length = int(self.headers.get("Content-Length", 0))
         if length <= 0 or length > 5_000_000:
@@ -171,6 +171,8 @@ class Handler(SimpleHTTPRequestHandler):
         row = State.rows.get(parts[1])
         if row is None:
             return self.send_json({"error": "Unknown character"}, 404)
+        if parts[0] == "infer":
+            return self.infer(parts[1], payload.get("pens"))
         payload.update(character=row["character"], unicode=parts[1],
                        typeface=State.typeface, variant=State.variant,
                        saved=datetime.now(timezone.utc).isoformat(timespec="seconds"))
@@ -181,6 +183,28 @@ class Handler(SimpleHTTPRequestHandler):
         temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=1)+"\n", encoding="utf8")
         temporary.replace(path)
         return self.send_json({"saved": str(path.relative_to(ML)), "review": payload})
+
+    def infer(self, code, pens):
+        if not isinstance(pens, list) or not 1 <= len(pens) <= 100:
+            return self.send_json({"error": "Draw one line per stroke first."}, 400)
+        folder = ML/"fix-diagrams"
+        python = ML/".venv/bin/python"
+        if not python.is_file() or not (folder/"traces.model").is_file():
+            return self.send_json({"error": "Set up ml/.venv and run fix-diagrams/train.py first."}, 503)
+        request = dict(paths=[s["d"] for s in character(code)["strokes"]],
+                       typeface=State.typeface, pens=pens)
+        env = dict(os.environ)
+        if sys.platform == "darwin":
+            env["DYLD_LIBRARY_PATH"] = str(ML/".venv/lib")
+        try:
+            result = subprocess.run([str(python), "-B", str(folder/"predict.py")],
+                                    input=json.dumps(request), capture_output=True,
+                                    text=True, env=env, timeout=45)
+        except subprocess.TimeoutExpired:
+            return self.send_json({"error": "Stroke inference timed out."}, 504)
+        if result.returncode:
+            return self.send_json({"error": result.stderr.strip() or "Inference failed."}, 422)
+        return self.send_json(json.loads(result.stdout))
 
     def apply(self, code):
         if code not in State.rows:

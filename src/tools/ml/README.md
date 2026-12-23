@@ -67,6 +67,16 @@ Unsupported cases are reported with a nonzero exit status.
 
 ## Review interface
 
+Copy the URL to share the current character and tab on the same font export.
+For example, `http://127.0.0.1:8000/#U+5341/cut?shown=600` opens 十 in
+**Correct cutting** with 600 sidebar entries. Tabs are `draw`, `animate`,
+`cut` and `order`. The fragment also preserves search, filters and sort.
+Unsaved drawings and corrections stay in the editor and are not part of the link.
+
+To train the LightGBM model for **Draw** → **Infer strokes**,
+see [fix-diagrams](fix-diagrams/README.md). This uses hand drawings from UKai
+reviews and synthetic traces from the local graphics files.
+
 ```sh
 python3 review/server.py --typeface noto-sans-tc --variant all --open
 # then, after reviewing (from src/tools or ml; any Python works):

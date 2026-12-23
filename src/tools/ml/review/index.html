@@ -54,12 +54,22 @@
         <input id="flag-note" class="flag-note" placeholder="Optional: what is incomplete or wrong?" hidden>
 
         <nav class="tabs" role="tablist">
+          <button data-mode="draw" role="tab" aria-selected="false">Draw</button>
           <button data-mode="animate" role="tab" aria-selected="true">Animate</button>
           <button data-mode="cut" role="tab" aria-selected="false">Correct cutting</button>
           <button data-mode="order" role="tab" aria-selected="false">Correct order</button>
         </nav>
 
         <div class="toolbar">
+          <div id="draw-controls" class="group" hidden>
+            <span id="draw-count"></span>
+            <button id="infer" class="primary">Infer strokes</button>
+          </div>
+          <div id="preview-controls" class="group" hidden>
+            <button id="accept" class="primary">Accept and save</button>
+            <button id="adjust">Adjust cuts</button>
+            <button id="redraw">Edit drawing</button>
+          </div>
           <div id="speed-controls" class="group">
             <span class="label">Speed</span>
             <button data-speed="1" class="speed selected">1×</button>
