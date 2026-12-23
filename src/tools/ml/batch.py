@@ -79,7 +79,7 @@ def refine(job):
     d, ascent, box = record
     glyph = ml.pathops.simplify(ml.outline(d).transform(1, 0, 0, -1, 0, ascent))
     key = c if any(c in src for src in data) else unicodedata.normalize("NFKC", c)
-    index = log.get(key, next((i for i, src in enumerate(data) if key in src), None))
+    index = ml.source_index(key, data, log)
     reference = ml.normalized(ml.paths_of(data[index][key])) if index is not None else None
     target = ml.normalized(ml.paths_of(ml.read_svg(style))) if style else None
     filename = ROOT/row["filename"]

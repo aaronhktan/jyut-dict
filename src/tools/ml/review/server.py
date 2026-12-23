@@ -8,8 +8,13 @@ ml/reviewed/TYPEFACE/VARIANT/.
     python3 review/server.py --typeface ukai --port 8001
 """
 import argparse
+import hashlib
 import json
+import os
 import re
+import subprocess
+import sys
+import tempfile
 from datetime import datetime, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -25,6 +30,7 @@ CODE = re.compile(r"U\+[0-9A-F]{4,6}")
 class State:
     typeface = "ukai"
     variant = "all"
+    data = ML/"data"
     rows = {}
 
     @classmethod
@@ -45,11 +51,12 @@ class State:
             cls.rows = {r["unicode"]: r for r in csv.DictReader(stream)}
 
 
-def summary(row, reviewed, flagged=False):
+def summary(row, reviewed, flagged=False, corrected=False):
     keys = ("character", "unicode", "strokes", "continuity", "glyph_iou",
             "reference_iou", "mincho_iou", "mincho_shape_iou", "method", "order_source",
             "flags")
-    return {k: row.get(k, "") for k in keys} | {"reviewed": reviewed, "flagged": flagged}
+    return {k: row.get(k, "") for k in keys} | {"reviewed": reviewed, "flagged": flagged,
+                                               "corrected": corrected}
 
 
 def character(code):
@@ -61,21 +68,36 @@ def character(code):
     pens = [[list(map(float, point.split(","))) for point in line.get("points").split()]
             for line in root.findall(".//{*}polyline")]
     review_path = State.reviewed()/(code+".json")
-    review = json.loads(review_path.read_text(encoding="utf8")) if review_path.is_file() else None
+    raw = review_path.read_bytes() if review_path.is_file() else None
+    review = json.loads(raw) if raw else None
+    applied = None
+    if review and not review.get("flagged"):
+        path = ML/"reviewed/applied"/State.typeface/State.variant/(code+".svg")
+        if path.is_file():
+            svg = path.read_text(encoding="utf8")
+            if ET.fromstring(svg).get("data-review-sha256") == hashlib.sha256(raw).hexdigest():
+                applied = {"svg": svg, "path": str(path.relative_to(ML))}
     return {"character": row["character"], "unicode": code, "viewBox": root.get("viewBox"),
             "scores": row, "order_source": root.get("data-order-source", ""),
             "method": root.get("data-method", ""),
             "strokes": [{"id": f"s{i+1}", "d": d, "pen": pen}
                         for i, (d, pen) in enumerate(zip(paths, pens))],
-            "review": review}
+            "review": review, "applied": applied}
 
 
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(HERE), **kwargs)
 
+    def end_headers(self):
+        path = urlparse(self.path).path
+        if not path.startswith("/api/") and (path == "/" or path.endswith((".html", ".js", ".css"))):
+            self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
     def log_message(self, format, *args):
-        if "/api/" in (args[0] if args else ""):
+        first = args[0] if args else ""
+        if isinstance(first, str) and "/api/" in first:
             super().log_message(format, *args)
 
     def send_json(self, value, status=200):
@@ -93,22 +115,33 @@ class Handler(SimpleHTTPRequestHandler):
             return None
         return path.removeprefix("/api/").strip("/").split("/")
 
+    def do_HEAD(self):
+        if self.route() is not None:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return
+        super().do_HEAD()
+
     def do_GET(self):
         parts = self.route()
         if parts is None:
             return super().do_GET()
         if parts == ["characters"]:
-            flagged = {}
+            status = {}
             if State.reviewed().is_dir():
                 for path in State.reviewed().glob("*.json"):
                     try:
-                        flagged[path.stem] = bool(json.loads(path.read_text(encoding="utf8")).get("flagged"))
+                        saved = json.loads(path.read_text(encoding="utf8"))
+                        status[path.stem] = (bool(saved.get("flagged")),
+                                             bool(saved.get("corrected")))
                     except (OSError, json.JSONDecodeError):
-                        flagged[path.stem] = False
+                        status[path.stem] = (False, False)
             rows = sorted(State.rows.values(), key=lambda r: r["character"])
             return self.send_json({"typeface": State.typeface, "variant": State.variant,
-                                   "characters": [summary(r, r["unicode"] in flagged,
-                                                          flagged.get(r["unicode"], False))
+                                   "characters": [summary(r, r["unicode"] in status,
+                                                          *status.get(r["unicode"], (False, False)))
                                                   for r in rows]})
         if len(parts) == 2 and parts[0] == "character" and CODE.fullmatch(parts[1]):
             try:
@@ -122,6 +155,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         parts = self.route()
+        if len(parts or []) == 2 and parts[0] == "apply" and CODE.fullmatch(parts[1]):
+            return self.apply(parts[1])
         if not (len(parts or []) == 2 and parts[0] == "review" and CODE.fullmatch(parts[1])):
             return self.send_json({"error": "Not found"}, 404)
         length = int(self.headers.get("Content-Length", 0))
@@ -147,6 +182,44 @@ class Handler(SimpleHTTPRequestHandler):
         temporary.replace(path)
         return self.send_json({"saved": str(path.relative_to(ML)), "review": payload})
 
+    def apply(self, code):
+        if code not in State.rows:
+            return self.send_json({"error": "Unknown character"}, 404)
+        review = State.reviewed()/(code+".json")
+        if not review.is_file():
+            return self.send_json({"error": f"No saved review for {code}; save it first."}, 400)
+        raw = review.read_bytes()
+        flagged = bool(json.loads(raw).get("flagged"))
+        python = ML/".venv/bin/python"
+        if not python.is_file():
+            return self.send_json({"error": "Missing ml/.venv; run setup_env.py"}, 500)
+        command = [str(python), "-B", str(ML/"review/apply.py"),
+                   "--typeface", State.typeface, "--variant", State.variant,
+                   "--data", str(State.data), "--character", code, "--svg-only"]
+        environment = dict(os.environ)
+        if sys.platform == "darwin":
+            environment["DYLD_LIBRARY_PATH"] = str(ML/".venv/lib")
+        # Never return a previous run's file on a skip/failure, or replace
+        # the batch training set with a single example from the editor.
+        output = ML/"reviewed/applied"/State.typeface/State.variant
+        output.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=output) as folder:
+            if flagged:
+                command.append("--include-flagged")
+            result = subprocess.run([*command, "--output", folder],
+                                    capture_output=True, text=True, env=environment)
+            path = Path(folder)/(code+".svg")
+            if result.returncode or not path.is_file():
+                return self.send_json({"error": (result.stderr or result.stdout).strip()
+                                       or "Apply produced no SVG"}, 422)
+            svg = path.read_text(encoding="utf8")
+            if not review.is_file() or review.read_bytes() != raw or (
+                    ET.fromstring(svg).get("data-review-sha256") != hashlib.sha256(raw).hexdigest()):
+                return self.send_json({"error": "Review changed during Apply. Please apply again."}, 409)
+            if not flagged:
+                path = path.replace(output/path.name)
+            return self.send_json({"svg": svg, "path": None if flagged else str(path.relative_to(ML))})
+
     def do_DELETE(self):
         parts = self.route()
         if not (len(parts or []) == 2 and parts[0] == "review" and CODE.fullmatch(parts[1])):
@@ -164,8 +237,10 @@ def main():
                         help="export folder under output/TYPEFACE (default: all)")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--open", action="store_true")
+    parser.add_argument("--data", type=Path, default=ML/"data",
+                        help="folder holding the SVG font (default: ml/data)")
     args = parser.parse_args()
-    State.typeface, State.variant = args.typeface, args.variant
+    State.typeface, State.variant, State.data = args.typeface, args.variant, args.data
     State.load()
     url = f"http://127.0.0.1:{args.port}/"
     print(f"Reviewing {args.typeface} / {args.variant}: {url}")

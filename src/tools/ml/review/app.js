@@ -14,7 +14,8 @@ const state = {
   speed: 1,
   cut: null,
   order: null,
-  flag: { flagged: false, note: "" },
+  flag: { flagged: false, corrected: false, note: "" },
+  applied: null,
 };
 
 const color = (i) => `hsl(${(i * 137.508) % 360} 62% 40%)`;
@@ -98,11 +99,14 @@ async function loadCharacters() {
 function filterList() {
   const query = $("#search").value.trim().toUpperCase();
   const flagged = $("#flagged").checked;
+  const human = $("#human").checked;
+  const corrected = $("#corrected-only").checked;
   const reviewed = $("#reviewed").checked;
   const sort = $("#sort").value;
   let rows = state.characters.filter((row) =>
     (!query || query.includes(row.character) || row.unicode.includes(query)) &&
-    (!flagged || row.flags) && (!reviewed || row.reviewed));
+    (!flagged || row.flags) && (!human || row.flagged) &&
+    (!corrected || row.corrected) && (!reviewed || row.reviewed));
   const numeric = { continuity: 1, reference: -1, mincho: -1 }[sort];
   if (sort === "strokes-desc") rows.sort((a, b) => Number(b.strokes) - Number(a.strokes) || a.unicode.localeCompare(b.unicode));
   else if (numeric) rows.sort((a, b) => {
@@ -131,8 +135,14 @@ function renderList() {
       button.append(span);
     }
     const dot = document.createElement("span");
-    dot.className = `dot${row.flagged ? " flag" : ""}`;
-    dot.textContent = row.flagged ? "⚑" : row.reviewed ? "●" : "";
+    // Red: a person rejected it. Green: a person accepted it. Yellow: no
+    // human decision yet, whether or not ml.py flagged it.
+    dot.className = `dot${row.flagged ? " flag" : row.corrected ? " corrected"
+      : row.reviewed ? " pass" : " pending"}`;
+    dot.textContent = "●";
+    dot.title = row.flagged ? "Reviewed and flagged by a person"
+      : row.corrected ? "Machine output was wrong and has been corrected"
+      : row.reviewed ? "Reviewed and accepted by a person" : "Not reviewed yet";
     button.append(dot);
     button.addEventListener("click", () => select(row.unicode));
     item.append(button);
@@ -161,15 +171,22 @@ async function select(unicode) {
       original,
       strokes: (review.cut && review.cut.strokes && review.cut.strokes.length
         ? clone(review.cut.strokes) : clone(original)).map(normalizeStroke),
+      traces: review.cut && review.cut.traces ? clone(review.cut.traces) : [],
+      wrong: review.cut && review.cut.wrong ? clone(review.cut.wrong) : [],
+      selected: [],
+      move: false,
+      split: false,
       history: [],
-      tool: "select",
     };
     state.order = { traces: review.order && review.order.traces ? clone(review.order.traces) : [], history: [] };
-    state.flag = { flagged: Boolean(review.flagged), note: review.flag_note || "" };
+    resolveSplitTraces();
+    state.flag = { flagged: Boolean(review.flagged), corrected: Boolean(review.corrected),
+                   note: review.flag_note || "" };
     updateFlag();
     $("#view").hidden = false;
     $("#empty").hidden = true;
     $("#delete").hidden = !data.review;
+    state.applied = data.applied;
     $("#glyph").textContent = data.character;
     $("#code").textContent = data.unicode;
     const scores = data.scores;
@@ -192,14 +209,39 @@ async function select(unicode) {
 
 /* --------------------------------------------------------------- modes */
 
+function resolveSplitTraces() {
+  // Legacy hits ignored clips and could assign both sides to the parent.
+  // A separated branch can come before or after its parent in writing order.
+  const reserved = new Set(state.order.traces.map(t => t.stroke));
+  for (const name of [...reserved]) {
+    const traces = state.order.traces.filter(t => t.stroke === name);
+    if (!name || traces.length < 2) continue;
+    const choices = state.cut.strokes.filter(s =>
+      s.id === name || (s.id.startsWith(name+"-") && !reserved.has(s.id)));
+    if (choices.length < 2) continue;
+    for (const trace of traces) {
+      if (!choices.length) break;
+      const scores = choices.map(s => {
+        const hit = strokeHit(s);
+        return trace.points.filter(([x, y]) => hit(x, y)).length;
+      });
+      const [stroke] = choices.splice(scores.indexOf(Math.max(...scores)), 1);
+      trace.stroke = stroke.id;
+      reserved.add(stroke.id);
+      if (trace.points.length > 1) trace.reversed = traceReversed(trace.points, stroke);
+    }
+  }
+}
+
 function tracePlan() {
   const strokes = state.cut.strokes;
   const index = new Map(strokes.map((stroke, i) => [stroke.id, i]));
+  const resolved = state.order.traces;
   const counts = new Map();
   const traced = [];
   const reverse = new Set();
   const directions = new Map();
-  for (const trace of state.order.traces) {
+  for (const trace of resolved) {
     if (!trace.stroke || !index.has(trace.stroke)) continue;
     counts.set(trace.stroke, (counts.get(trace.stroke) || 0)+1);
     if (!traced.includes(trace.stroke)) traced.push(trace.stroke);
@@ -225,7 +267,7 @@ function tracePlan() {
     reverse,
     conflicts: [...directions].filter(([, value]) => value === null).map(([id]) => id),
     duplicates: [...counts].filter(([, n]) => n > 1),
-    unmatched: state.order.traces.filter((t) => !t.stroke || !index.has(t.stroke)).length,
+    unmatched: resolved.filter((t) => !t.stroke || !index.has(t.stroke)).length,
     traced: traced.length,
   };
 }
@@ -264,6 +306,22 @@ const ANIMATION_STYLE = `
 `;
 
 function renderAnimation() {
+  if (state.applied) {
+    // Render the actual export on its own. A second inline SVG would share
+    // the same s1, s2, ... fragment IDs and CSS animation names.
+    const doc = new DOMParser().parseFromString(state.applied.svg, "image/svg+xml");
+    if (doc.documentElement.localName !== "svg") throw new Error("Invalid applied SVG.");
+    const svg = document.importNode(doc.documentElement, true);
+    for (const node of svg.querySelectorAll(".completed, .brush")) {
+      for (const key of ["animationDuration", "animationDelay"]) {
+        if (node.style[key]) node.style[key] = `${parseFloat(node.style[key]) / state.speed}ms`;
+      }
+    }
+    $("#stage").append(svg);
+    const label = state.applied.path ? "Applied result" : "Flagged preview";
+    $("#hint").textContent = `${label} · ${svg.querySelectorAll(".outline").length} strokes`;
+    return;
+  }
   const svg = element("svg", { viewBox: state.current.viewBox });
   const style = document.createElementNS(SVGNS, "style");
   style.textContent = ANIMATION_STYLE;
@@ -272,10 +330,12 @@ function renderAnimation() {
   const unit = Math.max(width, height) / 1024;
   const strokes = orderedStrokes();
   const defs = element("defs");
+  svg.append(defs);
+  const glyph = glyphClip(svg, "draft");
   const grey = element("g", { fill: "#d4dcd8" });
   const ink = element("g", { fill: "black" });
   const brushes = element("g");
-  let start = 180;
+  let start = 180 / state.speed;
   strokes.forEach((stroke, index) => {
     const pen = penFor(stroke, state.current.viewBox);
     const length = polylineLength(pen);
@@ -283,27 +343,37 @@ function renderAnimation() {
     const radius = 72 * unit;
     const offset = Math.ceil(length + radius + 8 * unit);
     const id = `s${index + 1}`;
-    const outline = element("g", { id, class: "outline" });
-    for (const part of strokeParts(stroke)) {
-      outline.append(element("path", { d: part.kind === "region" ? polygonD(part.points) : part.d }));
-    }
+    const outline = element("g", { id, class: "outline",
+      ...maskAttributes(svg, stroke, index, "draft", state.current.viewBox) });
+    strokeParts(stroke).forEach((part, k) =>
+      outline.append(partShape(svg, part, `draft-${index}-${k}`, glyph)));
+    const white = outline.cloneNode(true);
+    white.removeAttribute("id");
+    white.removeAttribute("class");
+    white.setAttribute("fill", "white");
     grey.append(outline);
     ink.append(element("use", { href: `#${id}`, class: "completed", style: `animation-duration:${start + duration}ms` }));
-    const clip = element("clipPath", { id: `c${index + 1}` }, element("use", { href: `#${id}` }));
-    defs.append(clip);
+    // A mask unions separate paths. A clipPath containing <use href="#group">
+    // is not reliably supported and hid the brush entirely.
+    const mask = element("mask", { id: `m${index + 1}`, maskUnits: "userSpaceOnUse",
+                                   x: 0, y: 0, width, height }, white);
+    defs.append(mask);
     brushes.append(element("polyline", {
       points: pen.map((p) => p.join(",")).join(" "),
       class: "brush",
-      "clip-path": `url(#c${index + 1})`,
+      "mask": `url(#m${index + 1})`,
       "stroke-width": 2 * radius,
       "stroke-dasharray": offset,
       style: `--offset:${offset};--brush:${color(index)};animation-duration:${duration}ms;animation-delay:${start}ms`,
     }));
     start += duration + 150 / state.speed;
   });
-  svg.append(defs, grey, ink, brushes);
+  svg.append(grey, ink, brushes);
   $("#stage").append(svg);
-  $("#hint").textContent = `${strokes.length} strokes. The colour follows the current stroke order.`;
+  $("#hint").textContent = `${strokes.length} strokes. ${state.cut.strokes.some(s =>
+    s.clips?.length || s.parts.some(p => p.cuts?.length || p.kind === "region"))
+    ? "Draft preview. Apply change to fit the cut edges and brush paths."
+    : "The colour follows the current stroke order."}`;
 }
 
 /* ------------------------------------------------------------------ cut */
@@ -314,8 +384,70 @@ function strokeParts(stroke) {
   return stroke.parts && stroke.parts.length ? stroke.parts : [{ kind: "path", d: stroke.d }];
 }
 
+function axisPen(points) {
+  const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
+  const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  return box[2]-box[0] >= box[3]-box[1]
+    ? [[box[0], (box[1]+box[3])/2], [box[2], (box[1]+box[3])/2]]
+    : [[(box[0]+box[2])/2, box[1]], [(box[0]+box[2])/2, box[3]]];
+}
+
+function partPen(part) {
+  if (part.pen && part.pen.length >= 2) return part.pen;
+  if (part.kind === "region") return axisPen(part.points);
+  const numbers = (part.d.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
+  const pairs = [];
+  for (let i = 0; i+1 < numbers.length; i += 2) pairs.push([numbers[i], numbers[i+1]]);
+  return pairs.length ? axisPen(pairs) : [[0, 0], [1, 1]];
+}
+
+function rebuildPen(stroke) {
+  stroke.pen = stroke.parts.reduce((pen, part) => mergePen(pen, partPen(part)), null);
+}
+
 function polygonD(points) {
   return points.map((p, i) => `${i ? "L" : "M"}${p[0]} ${p[1]}`).join(" ")+" Z";
+}
+
+function partShape(svg, part, prefix, glyph, attributes = {}) {
+  const region = part.kind === "region";
+  let shape = element("path", {
+    d: region ? polygonD(part.points) : part.d,
+    "clip-path": region ? glyph : null, ...attributes,
+  });
+  for (const [index, cut] of (part.cuts || []).entries()) {
+    const id = `${prefix}-${index}`;
+    if (cut.inside) {
+      svg.querySelector("defs").append(element("clipPath", { id },
+        element("path", { d: polygonD(cut.points) })));
+      shape = element("g", { "clip-path": `url(#${id})` }, shape);
+    } else {
+      shape = element("g", maskAttributes(svg, { clips: [cut.points] }, index,
+        prefix, state.current.viewBox), shape);
+    }
+  }
+  return shape;
+}
+
+// SVG isPointInFill ignores ancestor masks. Test the same part/clip
+// intersection the editor draws, including previous moves and splits.
+function strokeHit(stroke) {
+  const ctx = document.createElement("canvas").getContext("2d");
+  const hit = (d) => {
+    const path = new Path2D(d);
+    return (x, y) => ctx.isPointInPath(path, x, y);
+  };
+  const clips = (stroke.clips || []).map(points => hit(polygonD(points)));
+  const original = strokeParts(stroke).some(p => p.kind === "region")
+    ? state.cut.original.map(s => hit(s.d)) : [];
+  const tests = strokeParts(stroke).map(part => {
+    const region = part.kind === "region";
+    const filled = hit(region ? polygonD(part.points) : part.d);
+    const cuts = (part.cuts || []).map(c => ({ inside: c.inside, test: hit(polygonD(c.points)) }));
+    return (x, y) => filled(x, y) && (!region || original.some(f => f(x, y))) &&
+      cuts.every(c => c.test(x, y) === c.inside);
+  });
+  return (x, y) => !clips.some(f => f(x, y)) && tests.some(f => f(x, y));
 }
 
 function rasterOverlaps(points, strokes, viewBox) {
@@ -326,14 +458,14 @@ function rasterOverlaps(points, strokes, viewBox) {
   canvas.width = canvas.height = n;
   const ctx = canvas.getContext("2d");
   const region = new Path2D(polygonD(points));
-  const paths = strokes.map((stroke) => new Path2D(stroke.d));
+  const paths = strokes.map(strokeHit);
   const regionMask = new Uint8Array(n*n);
   const masks = strokes.map(() => new Uint8Array(n*n));
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
       const px = (x+.5)*width/n, py = (y+.5)*height/n, i = y*n+x;
       if (ctx.isPointInPath(region, px, py)) regionMask[i] = 1;
-      paths.forEach((path, k) => { if (ctx.isPointInPath(path, px, py)) masks[k][i] = 1; });
+      paths.forEach((hit, k) => { if (hit(px, py)) masks[k][i] = 1; });
     }
   }
   const regionArea = regionMask.reduce((a, b) => a+b, 0);
@@ -407,18 +539,43 @@ function maskAttributes(svg, stroke, index, prefix, viewBox) {
   return { mask: `url(#${id})` };
 }
 
+function toggleStrokeSelection(id) {
+  const at = state.cut.selected.findIndex((s) => s.stroke === id);
+  if (at >= 0) state.cut.selected.splice(at, 1);
+  else state.cut.selected.push({ stroke: id, index: 0 });
+  render();
+}
+
 function renderCut() {
   const tools = document.createElement("div");
   tools.className = "cut-tools";
-  for (const [tool, label] of [["select", "Select / merge"], ["draw", "Draw outline"]]) {
-    const button = document.createElement("button");
-    button.textContent = label;
-    button.className = state.cut.tool === tool ? "selected" : "";
-    button.addEventListener("click", () => { state.cut.tool = tool; render(); });
-    tools.append(button);
-  }
-  const svg = element("svg", { viewBox: state.current.viewBox,
-                               class: `cut ${state.cut.tool === "draw" ? "drawing" : ""}` });
+  const ids = [...new Set(state.cut.selected.map((s) => s.stroke))];
+  const merge = document.createElement("button");
+  merge.textContent = `Merge selected${ids.length ? ` (${ids.length})` : ""}`;
+  merge.disabled = ids.length < 2;
+  merge.addEventListener("click", groupSelected);
+  const split = document.createElement("button");
+  split.textContent = "Split selected";
+  split.disabled = ids.length !== 1;
+  split.addEventListener("click", () => splitStroke(ids[0]));
+  const move = document.createElement("button");
+  move.textContent = state.cut.move ? "Cancel move"
+    : `Move portion${ids.length === 2 ? ` ${ids[0]} → ${ids[1]}` : ""}`;
+  move.disabled = !state.cut.move && ids.length !== 2;
+  move.addEventListener("click", () => {
+    if (state.cut.move) state.cut.move = false;
+    else { state.cut.active = ids[1]; state.cut.move = true; }
+    render();
+  });
+  const splitDraw = document.createElement("button");
+  splitDraw.textContent = state.cut.split ? "Cancel split" : "Split by drawing";
+  splitDraw.disabled = !state.cut.split && ids.length !== 1;
+  splitDraw.addEventListener("click", () => {
+    state.cut.split = !state.cut.split;
+    render();
+  });
+  tools.append(merge, split, move, splitDraw);
+  const svg = element("svg", { viewBox: state.current.viewBox, class: "cut" });
   const glyph = glyphClip(svg, "cut");
   state.cut.strokes.forEach((stroke, index) => {
     const parts = strokeParts(stroke);
@@ -426,37 +583,392 @@ function renderCut() {
     const group = element("g", {
       class: `cut-path${region ? " region-path" : ""}`,
       "data-id": stroke.id,
-      fill: color(index),
-      "fill-opacity": region ? ".22" : ".38",
-      stroke: color(index),
-      "stroke-width": region ? "2" : "1.3",
+      fill: color(index), "fill-opacity": region ? ".18" : ".32",
+      stroke: color(index), "stroke-width": region ? "2" : "1.1",
       ...(region ? { "clip-path": glyph } : {}),
       ...maskAttributes(svg, stroke, index, "cut", state.current.viewBox),
     });
-    // Separate children keep opposite windings from cancelling each other.
-    for (const part of parts) {
-      group.append(element("path", {
-        d: part.kind === "region" ? polygonD(part.points) : part.d,
-        "stroke-dasharray": part.kind === "region" ? "5 3" : null,
-      }));
-    }
-    group.addEventListener("pointerdown", (event) => {
-      if (state.cut.tool === "select") startDrag(event, stroke, group);
+    parts.forEach((part, k) => group.append(partShape(svg, part, `cut-${index}-${k}`, glyph,
+      { "stroke-dasharray": part.kind === "region" ? "5 3" : null })));
+    if (!state.cut.move && !state.cut.split) group.addEventListener("pointerdown", (event) => {
+      event.stopPropagation();
+      toggleStrokeSelection(stroke.id);
     });
     svg.append(group);
   });
-  if (state.cut.tool === "draw") drawRegions(svg);
-  const zone = document.createElement("div");
-  zone.className = "split-zone";
-  zone.id = "split-zone";
-  zone.textContent = "Drop a stroke here to split its separate outlines";
-  $("#stage").append(tools, svg, zone);
-  $("#hint").textContent = state.cut.tool === "draw"
-    ? "Draw a closed outline around the stroke you want. Overlapping ink is reassigned to the new stroke when applied."
-    : "Drag one stroke onto another to merge them, or onto the dashed box to split it. Every edit is undoable.";
+  const list = document.createElement("div");
+  list.className = "stroke-list";
+  state.cut.strokes.forEach((stroke, index) => {
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = ids.includes(stroke.id);
+    box.addEventListener("change", () => toggleStrokeSelection(stroke.id));
+    const swatch = document.createElement("span");
+    swatch.className = "swatch";
+    swatch.style.background = color(index);
+    const text = document.createElement("span");
+    text.textContent = `${index + 1} · ${stroke.id} · ${strokeParts(stroke).length} part(s)`;
+    label.append(box, swatch, text);
+    list.append(label);
+  });
+  const partList = document.createElement("div");
+  partList.className = "part-list";
+  if (!state.cut.move && ids.length === 1) {
+    const stroke = state.cut.strokes.find((s) => s.id === ids[0]);
+    const parts = stroke ? strokeParts(stroke) : [];
+    if (parts.length > 1) {
+      const heading = document.createElement("p");
+      heading.textContent = `Animation order for ${stroke.id}`;
+      partList.append(heading);
+      parts.forEach((part, index) => {
+        const row = document.createElement("div");
+        row.className = "part-row";
+        const label = document.createElement("span");
+        label.textContent = `${index + 1}. ${part.kind}`;
+        const up = document.createElement("button");
+        up.textContent = "↑";
+        up.disabled = index === 0;
+        up.addEventListener("click", () => movePart(stroke, index, index - 1));
+        const down = document.createElement("button");
+        down.textContent = "↓";
+        down.disabled = index === parts.length - 1;
+        down.addEventListener("click", () => movePart(stroke, index, index + 1));
+        row.append(label, up, down);
+        partList.append(row);
+      });
+    }
+  }
+  if (state.cut.move) {
+    drawRegions(svg, "reassign");
+    $("#stage").append(tools, svg);
+    $("#hint").textContent = `Draw around the portion to move from ${ids[0]} to ${ids[1]}.`;
+  } else if (state.cut.split) {
+    drawRegions(svg, "split");
+    $("#stage").append(tools, svg);
+    $("#hint").textContent = `Draw around the portion of ${ids[0]} that should become a new stroke.`;
+  } else {
+    $("#stage").append(tools, svg, list, partList);
+    $("#hint").textContent = "Check strokes to merge them, or check one and split it into its parts. Check two to move a portion from the first to the second.";
+  }
 }
 
-function drawRegions(svg) {
+function insertTraceAfter(sourceId, stroke) {
+  const at = state.order.traces.findIndex((t) => t.stroke === sourceId);
+  if (at < 0 || !stroke.pen) return;
+  state.order.traces.splice(at+1, 0, { points: clone(stroke.pen),
+                                       stroke: stroke.id, reversed: false });
+}
+
+function movePart(stroke, from, to) {
+  snapshotCut();
+  [stroke.parts[from], stroke.parts[to]] = [stroke.parts[to], stroke.parts[from]];
+  rebuildPen(stroke);
+  state.cut.selected = [{ stroke: stroke.id, index: 0 }];
+  status(`Moved ${stroke.id} part ${from + 1} to position ${to + 1}.`);
+  render();
+}
+
+function smoothPoints(points, rounds = 2) {
+  // Chaikin corner cutting removes pointer jitter while keeping the loop.
+  for (let round = 0; round < rounds && points.length >= 4; round++) {
+    const out = [points[0]];
+    for (let i = 0; i < points.length-1; i++) {
+      const a = points[i], b = points[i+1];
+      out.push([.75*a[0]+.25*b[0], .75*a[1]+.25*b[1]],
+               [.25*a[0]+.75*b[0], .25*a[1]+.75*b[1]]);
+    }
+    out.push(points[points.length-1]);
+    points = out;
+  }
+  const clean = [];
+  for (const point of points) {
+    if (!clean.length || distance(point, clean[clean.length-1]) >= 2) clean.push(point);
+  }
+  return clean.length >= 3 ? clean : points;
+}
+
+function tracePolygon(points, width) {
+  const half = width/2, left = [], right = [];
+  points.forEach((point, i) => {
+    const a = points[Math.max(0, i-1)], b = points[Math.min(points.length-1, i+1)];
+    let dx = b[0]-a[0], dy = b[1]-a[1];
+    const length = Math.hypot(dx, dy) || 1;
+    dx /= length; dy /= length;
+    left.push([point[0]-dy*half, point[1]+dx*half]);
+    right.push([point[0]+dy*half, point[1]-dx*half]);
+  });
+  return [...left, ...right.reverse()];
+}
+
+function drawJoinPoints(svg) {
+  const layer = element("g");
+  state.cut.strokes.forEach((stroke) => {
+    const pen = penFor(stroke, state.current.viewBox);
+    layer.append(element("polyline", {
+      points: pen.map((p) => p.join(",")).join(" "), class: "pen-line",
+    }));
+    pen.forEach((point, index) => {
+      const marked = (state.cut.wrong || []).some((w) => w.stroke === stroke.id && w.index === index);
+      const selected = (state.cut.selected || []).some(
+        (s) => s.stroke === stroke.id && s.index === index);
+      const dot = element("circle", {
+        cx: point[0], cy: point[1], r: 7, "data-stroke": stroke.id, "data-index": index,
+        class: `join-point${marked ? " marked" : ""}${selected ? " selected" : ""}`,
+      });
+      dot.addEventListener("pointerdown", (event) => {
+        event.stopPropagation();
+        const at = state.cut.selected.findIndex(
+          (s) => s.stroke === stroke.id && s.index === index);
+        if (at >= 0) state.cut.selected.splice(at, 1);
+        else state.cut.selected.push({ stroke: stroke.id, index });
+        render();
+      });
+      layer.append(dot);
+      if (selected) {
+        // Number dots in click order: it sets the merged pen order and which
+        // end of a separated span becomes the start.
+        const rank = state.cut.selected.findIndex(
+          (s) => s.stroke === stroke.id && s.index === index);
+        layer.append(element("text", {
+          x: point[0]+9, y: point[1]-7, class: "join-label",
+        }, String(rank+1)));
+      }
+    });
+  });
+  svg.append(layer);
+}
+
+function reorderSelected() {
+  const target = state.cut.strokes.find((s) => s.id === state.cut.selected[0]?.stroke);
+  if (!target) return;
+  const clicked = state.cut.selected.filter((s) => s.stroke === target.id).map((s) => s.index);
+  if (clicked.length < 2) {
+    status("Select at least two joins on this stroke.", true);
+    return;
+  }
+  snapshotCut();
+  const original = penFor(target, state.current.viewBox).map((p) => p.slice());
+  const pen = original.map((p) => p.slice());
+  const slots = [...clicked].sort((a, b) => a-b);
+  // Click order fills the vertices in their original sorted positions.
+  slots.forEach((slot, k) => { pen[slot] = original[clicked[k]].slice(); });
+  target.pen = pen;
+  state.cut.selected = [];
+  status(`Reordered ${slots.length} joins on ${target.id} by click order.`);
+  render();
+}
+
+function strokeHalfWidth(id, pen) {
+  const group = [...document.querySelectorAll(".cut-path")].find((g) => g.dataset.id === id);
+  if (!group) return null;
+  const samples = [];
+  for (const path of group.querySelectorAll("path")) {
+    const length = path.getTotalLength();
+    const step = Math.max(1, length/200);
+    for (let along = 0; along <= length; along += step) {
+      const p = path.getPointAtLength(along);
+      samples.push([p.x, p.y]);
+    }
+  }
+  if (!samples.length) return null;
+  return Math.max(...pen.map((point) =>
+    Math.min(...samples.map((q) => Math.hypot(point[0]-q[0], point[1]-q[1])))));
+}
+
+function separateSelected() {
+  const target = state.cut.strokes.find((s) => s.id === state.cut.selected[0]?.stroke);
+  if (!target) return;
+  const pen = penFor(target, state.current.viewBox);
+  // Click order defines direction: the first dot is the new stroke's start.
+  const clicked = state.cut.selected.filter((s) => s.stroke === target.id);
+  const first = clicked[0]?.index, last = clicked[clicked.length-1]?.index;
+  if (first === undefined || first === last) {
+    status("Select at least two different joins on this stroke.", true);
+    return;
+  }
+  snapshotCut();
+  const [, , width, height] = state.current.viewBox.split(" ").map(Number);
+  const lo = Math.min(first, last), hi = Math.max(first, last);
+  let part = pen.slice(lo, hi+1);
+  if (first > last) part = part.slice().reverse();
+  // Cover the whole stroke, not just a narrow band around its pen.
+  const half = strokeHalfWidth(target.id, part);
+  const band = half === null ? Math.max(width, height)/1024*24 : 2*(half+4);
+  const region = tracePolygon(part, band);
+  // The whole selected span becomes one new stroke. Every existing stroke
+  // yields that region, so the ink is partitioned rather than duplicated.
+  for (const stroke of state.cut.strokes) {
+    stroke.clips = [...(stroke.clips || []), region];
+  }
+  let id, counter = 0;
+  do { id = `${target.id}-p${++counter}`; } while (state.cut.strokes.some((s) => s.id === id));
+  state.cut.strokes.push({ id, d: polygonD(region), pen: part, sources: [],
+                          parts: [{ kind: "region", points: region }] });
+  insertTraceAfter(target.id, state.cut.strokes.at(-1));
+  state.cut.selected = [];
+  status(`Separated joins ${lo}–${hi} from ${target.id} into ${id}`
+         + `${first > last ? " (reversed)" : ""}.`);
+  render();
+}
+
+function groupSelected() {
+  const ids = [...new Set(state.cut.selected.map((s) => s.stroke))];
+  if (ids.length < 2) {
+    status("Select dots on at least two strokes.", true);
+    return;
+  }
+  snapshotCut();
+  // The first clicked stroke becomes the surviving stroke and pen order.
+  const group = ids.map((id) => state.cut.strokes.find((s) => s.id === id)).filter(Boolean);
+  const target = group[0];
+  target.parts = group.flatMap((s) => s.parts.map((part) =>
+    s.parts.length === 1 && !part.pen ? { ...part, pen: s.pen } : part));
+  target.d = group.map((s) => s.d).join(" ");
+  target.pen = group.reduce((pen, s) => mergePen(pen, s.pen), null);
+  target.sources = group.map((s) => s.id);
+  state.cut.strokes = state.cut.strokes.filter((s) => !group.slice(1).includes(s));
+  for (const trace of state.order.traces) {
+    if (group.slice(1).some((s) => s.id === trace.stroke)) trace.stroke = target.id;
+  }
+  state.cut.selected = [];
+  status(`Merged ${group.length} strokes into ${target.id}.`);
+  render();
+}
+
+function drawCutTraces(svg) {
+  const group = element("g");
+  state.cut.traces.forEach((trace, index) => {
+    group.append(element("polyline", {
+      points: trace.points.map((p) => p.join(",")).join(" "),
+      class: "trace-line", stroke: color(index),
+    }));
+    group.append(element("text", { x: trace.points[0][0], y: trace.points[0][1]-4,
+                                  class: "trace-label", fill: color(index) }, String(index+1)));
+  });
+  svg.append(group);
+  const live = element("polyline", { class: "trace-line", stroke: "#172f31" });
+  svg.append(live);
+  let points = null;
+  const point = (event) => {
+    const p = svg.createSVGPoint(); p.x = event.clientX; p.y = event.clientY;
+    const q = p.matrixTransform(svg.getScreenCTM().inverse());
+    return [Math.round(q.x*10)/10, Math.round(q.y*10)/10];
+  };
+  svg.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    svg.setPointerCapture(event.pointerId);
+    points = [point(event)];
+  });
+  svg.addEventListener("pointermove", (event) => {
+    if (!points) return;
+    const next = point(event);
+    if (distance(points[points.length-1], next) >= 2) {
+      points.push(next);
+      live.setAttribute("points", points.map((p) => p.join(",")).join(" "));
+    }
+  });
+  const finish = () => {
+    if (!points) return;
+    if (points.length >= 2) {
+      snapshotCut();
+      state.cut.traces.push({ points });
+      status(`Drawing ${state.cut.traces.length} recorded.`);
+      render();
+    }
+    points = null;
+  };
+  svg.addEventListener("pointerup", finish);
+  svg.addEventListener("pointercancel", finish);
+}
+
+function segmentDistance(point, a, b) {
+  const dx = b[0]-a[0], dy = b[1]-a[1];
+  const t = Math.max(0, Math.min(1, ((point[0]-a[0])*dx+(point[1]-a[1])*dy)/(dx*dx+dy*dy || 1)));
+  return Math.hypot(point[0]-a[0]-t*dx, point[1]-a[1]-t*dy);
+}
+
+function polylineDistance(first, second) {
+  const one = (a, b) => {
+    let total = 0;
+    for (const point of a) {
+      let best = Infinity;
+      for (let i = 1; i < b.length; i++) best = Math.min(best, segmentDistance(point, b[i-1], b[i]));
+      if (b.length === 1) best = distance(point, b[0]);
+      total += best;
+    }
+    return total/Math.max(1, a.length);
+  };
+  return (one(first, second)+one(second, first))/2;
+}
+
+function inferCut() {
+  const traces = state.cut.traces;
+  if (!traces.length) return;
+  snapshotCut();
+  const [, , width, height] = state.current.viewBox.split(" ").map(Number);
+  const regions = traces.map((trace) => tracePolygon(trace.points, Math.max(width, height)/1024*30));
+  const overlaps = regions.map((region) =>
+    rasterOverlaps(region, state.cut.strokes, state.current.viewBox));
+  // Match to the stroke centreline, not to its filled area: a thin drawn
+  // line should still claim a thick stroke.
+  const pens = state.cut.strokes.map((stroke) => penFor(stroke, state.current.viewBox));
+  const owner = new Map();
+  state.cut.strokes.forEach((stroke, index) => {
+    const pen = pens[index];
+    const xs = pen.map((p) => p[0]), ys = pen.map((p) => p[1]);
+    const scale = Math.sqrt(Math.max(1, (Math.max(...xs)-Math.min(...xs)) *
+                                       (Math.max(...ys)-Math.min(...ys))));
+    const threshold = Math.min(60, Math.max(12, .45*scale+8));
+    let best = null;
+    traces.forEach((trace, t) => {
+      const away = polylineDistance(trace.points, pen);
+      if (!best || away < best.away) best = { trace: t, away };
+    });
+    if (best && best.away <= threshold) owner.set(stroke.id, best);
+  });
+  const groups = traces.map(() => []);
+  const kept = [];
+  for (const stroke of state.cut.strokes) {
+    const found = owner.get(stroke.id);
+    if (found) groups[found.trace].push(stroke);
+    else kept.push(stroke);
+  }
+  const created = groups.map((group, trace) => {
+    const xs = regions[trace].map((p) => p[0]), ys = regions[trace].map((p) => p[1]);
+    const box = [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]];
+    if (!group.length) {
+      return { id: `r${trace+1}`, d: polygonD(regions[trace]), pen: box, sources: [],
+               parts: [{ kind: "region", points: regions[trace] }] };
+    }
+    return {
+      id: group[0].id,
+      d: group.map((s) => s.d).join(" ")+" "+polygonD(regions[trace]),
+      pen: group.reduce((pen, s) => mergePen(pen, s.pen), null) || box,
+      parts: [...group.flatMap((s) => s.parts), { kind: "region", points: regions[trace] }],
+      sources: group.map((s) => s.id),
+    };
+  });
+  for (const stroke of kept) {
+    overlaps.forEach((rows, trace) => {
+      // Trimming at a mere crossing would cut an unrelated stroke. Only a
+      // drawing that substantially covers it should take its ink.
+      if (rows.some((o) => o.stroke === stroke &&
+                          o.intersection/Math.max(1, o.area) >= .3)) {
+        stroke.clips = [...(stroke.clips || []), regions[trace]];
+      }
+    });
+  }
+  state.cut.strokes = [...kept, ...created];
+  // Keep the traces: apply.py replays them through the trained LightGBM
+  // engine, while the strokes above remain the instant preview.
+  status(`Inferred ${created.length} strokes from ${traces.length} drawings; `
+         + `${owner.size} existing stroke(s) matched, ${kept.length} kept.`);
+  render();
+}
+
+function drawRegions(svg, mode = null) {
   const live = element("polyline", { class: "trace-line", stroke: "#172f31", "stroke-dasharray": "4 3" });
   svg.append(live);
   let points = null;
@@ -486,12 +998,53 @@ function drawRegions(svg) {
     if (!points) return;
     const magnetic = points.length >= 3 ? snapPoints(points, svg, state.current.viewBox) : null;
     if (magnetic) points = magnetic.points;
+    points = smoothPoints(points, 2);
     if (points.length >= 3) {
-      snapshotCut();
       const polygon = polygonD(points);
       const xs = points.map((p) => p[0]);
       const ys = points.map((p) => p[1]);
       const pen = [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]];
+      if (mode === "reassign" || mode === "split") {
+        const source = state.cut.strokes.find(s => s.id === state.cut.selected[0]?.stroke);
+        const [hit] = rasterOverlaps(points, [source], state.current.viewBox);
+        if (!hit.intersection || hit.intersection === hit.area) {
+          status("Draw around part of the selected stroke, leaving some ink outside.", true);
+          live.removeAttribute("points");
+          points = null;
+          return;
+        }
+        snapshotCut();
+        // Both halves reference the same source and seam. The lasso is a
+        // selection, never a new outline or a mask over unrelated strokes.
+        const half = inside => source.parts.map(part => ({
+          ...part, cuts: [...(part.cuts || []), { points, inside }],
+          pen: inside ? pen : part.pen || source.pen,
+        }));
+        const selected = half(true);
+        source.parts = half(false);
+        if (mode === "reassign") {
+          const target = state.cut.strokes.find(s => s.id === state.cut.active);
+          target.parts.push(...selected);
+          target.d = `${target.d} ${polygon}`;
+          target.pen = mergePen(target.pen, pen);
+          status(`Moved a portion of ${source.id} to ${target.id}.`);
+        } else {
+          let id, counter = 0;
+          do { id = `${source.id}-p${++counter}`; }
+          while (state.cut.strokes.some(s => s.id === id));
+          const piece = { id, d: polygon, pen, sources: [], parts: selected };
+          state.cut.strokes.splice(state.cut.strokes.indexOf(source)+1, 0, piece);
+          insertTraceAfter(source.id, piece);
+          status(`Split the drawn area into ${id}.`);
+        }
+        state.cut.move = false;
+        state.cut.split = false;
+        state.cut.selected = [];
+        render();
+        points = null;
+        return;
+      }
+      snapshotCut();
       const overlaps = rasterOverlaps(points, state.cut.strokes, state.current.viewBox);
       const ranked = overlaps.filter((o) => o.intersection > 0).sort((a, b) =>
         Math.max(b.intersection/Math.max(1, b.area), b.intersection/Math.max(1, b.regionArea)) -
@@ -544,6 +1097,9 @@ let drag = null;
 function startDrag(event, stroke, path) {
   if (event.button !== 0) return;
   event.preventDefault();
+  state.cut.active = stroke.id;
+  document.querySelectorAll(".cut-path").forEach((node) =>
+    node.classList.toggle("active", node.dataset.id === stroke.id));
   const ghost = document.createElement("div");
   ghost.className = "drag-ghost";
   ghost.textContent = stroke.id;
@@ -582,8 +1138,10 @@ function startDrag(event, stroke, path) {
 }
 
 function snapshotCut() {
+  state.applied = null;
   // Keep traces with the strokes so undo also reverses id remapping.
-  state.cut.history.push({ strokes: clone(state.cut.strokes), traces: clone(state.order.traces) });
+  state.cut.history.push({ strokes: clone(state.cut.strokes), traces: clone(state.order.traces),
+                           wrong: clone(state.cut.wrong) });
   if (state.cut.history.length > 60) state.cut.history.shift();
 }
 
@@ -598,6 +1156,7 @@ function mergeStroke(sourceId, targetId) {
   target.parts = [...target.parts, ...source.parts];
   target.sources = [...(target.sources || [target.id]), ...(source.sources || [source.id])];
   state.cut.strokes = strokes.filter((s) => s !== source);
+  if (state.cut.active === source.id) state.cut.active = target.id;
   for (const trace of state.order.traces) if (trace.stroke === source.id) trace.stroke = target.id;
   status(`Merged ${source.id} into ${target.id}.`);
   render();
@@ -607,30 +1166,32 @@ function splitStroke(id) {
   const index = state.cut.strokes.findIndex((s) => s.id === id);
   if (index < 0) return;
   const stroke = state.cut.strokes[index];
-  if (stroke.parts.some((part) => part.kind === "region")) {
-    status("A drawn outline is already one stroke; split its source outline instead.", true);
-    return;
-  }
-  const parts = splitSubpaths(stroke.d);
+  const parts = stroke.parts.length > 1 ? stroke.parts
+    : stroke.parts[0].kind === "path" && !stroke.parts[0].cuts?.length
+      ? splitSubpaths(stroke.d)?.map(d => ({ kind: "path", d })) : null;
   if (!parts) {
-    status("This stroke is a single outline, so it cannot be split here.", true);
+    status("Use Split by drawing to separate part of a continuous stroke.", true);
     return;
   }
   snapshotCut();
-  const probe = element("path", { d: stroke.d });
-  $("#stage").querySelector("svg")?.append(probe);
-  const box = probe.getBBox();
-  probe.remove();
-  const pieces = parts.map((d, k) => ({
+  const pieces = parts.map((part, k) => ({
     id: `${id}-${k + 1}`,
-    d,
-    parts: [{ kind: "path", d }],
-    pen: k === 0 && stroke.pen ? stroke.pen : [[box.x + box.width * .2, box.y + box.height * .2],
-                                              [box.x + box.width * .8, box.y + box.height * .8]],
+    d: part.kind === "region" ? polygonD(part.points) : part.d,
+    parts: [part],
+    pen: partPen(part),
+    clips: stroke.clips,
     sources: stroke.sources,
   }));
   state.cut.strokes.splice(index, 1, ...pieces);
-  for (const trace of state.order.traces) if (trace.stroke === id) trace.stroke = pieces[0].id;
+  state.cut.selected = [];
+  if (state.cut.active === id) state.cut.active = pieces[0].id;
+  // Keep every new piece at the source's position instead of appending it.
+  state.order.traces = state.order.traces.flatMap((trace) =>
+    trace.stroke === id
+      ? pieces.map((piece, k) => ({ ...trace, stroke: piece.id,
+                                    points: clone(piece.pen || trace.points),
+                                    reversed: k ? false : trace.reversed }))
+      : [trace]);
   status(`Split ${id} into ${pieces.length} strokes.`);
   render();
 }
@@ -647,12 +1208,8 @@ function renderOrder() {
       ...(region ? { "clip-path": glyph } : {}),
       ...maskAttributes(svg, stroke, index, "order", state.current.viewBox),
     });
-    for (const part of parts) {
-      group.append(element("path", {
-        d: part.kind === "region" ? polygonD(part.points) : part.d,
-        class: "guide-path", "data-id": stroke.id,
-      }));
-    }
+    parts.forEach((part, k) => group.append(partShape(svg, part, `order-${index}-${k}`, glyph,
+      { class: "guide-path", "data-id": stroke.id })));
     svg.append(group);
   });
   const traceGroup = element("g");
@@ -699,6 +1256,7 @@ function renderOrder() {
   const finish = () => {
     if (!points) return;
     if (points.length >= 2) {
+      state.applied = null;
       state.order.history.push(clone(state.order.traces));
       const strokeId = matchStroke(points, svg);
       const stroke = state.cut.strokes.find((s) => s.id === strokeId);
@@ -726,6 +1284,13 @@ function renderOrder() {
     chip.className = "trace-chip";
     chip.style.setProperty("--c", color(index));
     chip.textContent = `${index + 1} → ${trace.stroke || "?"}${trace.reversed ? " ↺" : ""}`;
+    chip.title = "Click to reverse this stroke";
+    chip.addEventListener("click", () => {
+      state.applied = null;
+      state.order.history.push(clone(state.order.traces));
+      trace.reversed = !trace.reversed;
+      render();
+    });
     summary.append(chip);
   });
   const plan = tracePlan();
@@ -757,14 +1322,12 @@ function matchStroke(points, svg) {
   const paths = [...svg.querySelectorAll(".guide-path")];
   let best = null;
   let bestCount = 0;
-  for (const path of paths) {
-    let count = 0;
-    for (const [x, y] of points) {
-      try { if (path.isPointInFill(new DOMPoint(x, y))) count++; } catch { /* ignore */ }
-    }
-    if (count > bestCount) { best = path; bestCount = count; }
+  for (const stroke of state.cut.strokes) {
+    const hit = strokeHit(stroke);
+    const count = points.filter(([x, y]) => hit(x, y)).length;
+    if (count > bestCount) { best = stroke.id; bestCount = count; }
   }
-  if (best && bestCount >= Math.max(1, points.length * .3)) return best.dataset.id;
+  if (best && bestCount >= Math.max(1, points.length * .3)) return best;
   // Thin or clipped strokes can defeat the fill test. Fall back to the
   // nearest rendered outline when the trace is clearly on one stroke.
   let nearest = null;
@@ -787,10 +1350,12 @@ function matchStroke(points, svg) {
 /* ------------------------------------------------------------ undo/save */
 
 function undo() {
+  state.applied = null;
   if (state.mode === "cut" && state.cut.history.length) {
     const snapshot = state.cut.history.pop();
     state.cut.strokes = snapshot.strokes;
     state.order.traces = snapshot.traces;
+    state.cut.wrong = snapshot.wrong || [];
     status("Undid the last cutting change.");
   } else if (state.mode === "order" && state.order.history.length) {
     state.order.traces = state.order.history.pop();
@@ -800,11 +1365,16 @@ function undo() {
 }
 
 function clearChanges() {
+  state.applied = null;
   if (state.mode === "cut") {
     snapshotCut();
     state.cut.strokes = clone(state.cut.original);
-    for (const trace of state.order.traces) trace.stroke = null;
-    status("Cleared all cutting changes (undo restores them).");
+    state.cut.traces = [];
+    state.cut.wrong = [];
+    state.cut.selected = [];
+    state.cut.move = false;
+    state.cut.split = false;
+    status("Cleared all cutting changes and drawings (undo restores them).");
   } else if (state.mode === "order") {
     state.order.history.push(clone(state.order.traces));
     state.order.traces = [];
@@ -817,22 +1387,30 @@ function updateFlag() {
   const button = $("#flag");
   button.setAttribute("aria-pressed", String(state.flag.flagged));
   button.textContent = state.flag.flagged ? "Flagged as wrong" : "Flag as wrong";
+  const corrected = $("#corrected");
+  if (corrected) {
+    corrected.setAttribute("aria-pressed", String(state.flag.corrected));
+    corrected.textContent = state.flag.corrected
+      ? "Corrected (machine was wrong)" : "Machine wrong, corrected";
+  }
   const note = $("#flag-note");
-  note.hidden = !state.flag.flagged;
+  note.hidden = !(state.flag.flagged || state.flag.corrected);
   note.value = state.flag.note;
 }
 
 async function saveReview() {
   if (!state.current) return;
-  const changed = JSON.stringify(state.cut.strokes.map((s) => s.d)) !==
-                  JSON.stringify(state.cut.original.map((s) => s.d));
+  const current = state.current;
+  const changed = JSON.stringify(state.cut.strokes) !== JSON.stringify(state.cut.original);
   const payload = {
     character: state.current.character,
     unicode: state.current.unicode,
-    cut: changed ? {
+    cut: changed || state.cut.traces.length || (state.cut.wrong || []).length ? {
       strokes: state.cut.strokes.map(({ id, d, pen, sources, parts, clips }) =>
         ({ id, d, pen, sources, parts, clips })),
-      original: state.cut.original.map(({ id, d }) => ({ id, d })),
+      original: current.review?.cut?.original || state.cut.original.map(({ id, d }) => ({ id, d })),
+      traces: state.cut.traces,
+      wrong: state.cut.wrong,
     } : null,
     order: state.order.traces.length ? {
       traces: state.order.traces,
@@ -840,6 +1418,7 @@ async function saveReview() {
       reverse: [...tracePlan().reverse],
     } : null,
     flagged: state.flag.flagged,
+    corrected: state.flag.corrected,
     flag_note: state.flag.note,
     scores: state.current.scores,
   };
@@ -849,14 +1428,17 @@ async function saveReview() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
+    if (state.current !== current) return false;
     state.current.review = result.review;
     $("#delete").hidden = false;
     const row = state.characters.find((r) => r.unicode === state.current.unicode);
-    if (row) { row.reviewed = true; row.flagged = state.flag.flagged; }
+    if (row) { row.reviewed = true; row.flagged = state.flag.flagged; row.corrected = state.flag.corrected; }
     renderList();
     status(`Saved to ${result.saved}.`);
+    return true;
   } catch (error) {
     status(error.message, true);
+    return false;
   }
 }
 
@@ -892,17 +1474,59 @@ $("#undo").addEventListener("click", undo);
 $("#clear").addEventListener("click", clearChanges);
 $("#save").addEventListener("click", saveReview);
 $("#delete").addEventListener("click", deleteReview);
-$("#flag").addEventListener("click", () => {
-  state.flag.flagged = !state.flag.flagged;
-  updateFlag();
-  status(state.flag.flagged
-    ? "Marked incomplete or wrong. Apply skips flagged reviews unless --include-flagged is used."
-    : "Flag removed.");
+$("#apply")?.addEventListener("click", async () => {
+  if (!state.current) return;
+  const current = state.current;
+  const edits = () => JSON.stringify([state.cut.strokes, state.order.traces, state.flag]);
+  const submitted = edits();
+  $("#apply").disabled = true;
+  try {
+    // Apply reads saved reviews, so persist the editor state first.
+    if (!(await saveReview())) return;
+    status("Applying correction…");
+    const result = await api(`/api/apply/${current.unicode}`, { method: "POST" });
+    if (current !== state.current) return;
+    if (submitted !== edits()) return status("Edits changed during Apply. Please apply again.");
+    state.applied = result;
+    state.mode = "animate";
+    render();
+    status(result.path ? `Applied ${result.path}.` : "Flagged review: preview only. No SVG replaced.");
+  } catch (error) {
+    if (current === state.current) status(error.message, true);
+  } finally {
+    $("#apply").disabled = false;
+  }
 });
-$("#flag-note").addEventListener("input", (event) => { state.flag.note = event.target.value; });
+$("#flag")?.addEventListener("click", async () => {
+  state.flag.flagged = !state.flag.flagged;
+  if (state.flag.flagged) state.flag.corrected = false;
+  updateFlag();
+  if (!state.current) return;
+  const saved = await saveReview();
+  status(saved
+    ? state.flag.flagged
+      ? "Flagged as wrong and saved. Apply skips flagged reviews unless --include-flagged is used."
+      : "Flag removed and saved."
+    : "Could not save the flag.", !saved);
+});
+$("#corrected")?.addEventListener("click", async () => {
+  state.flag.corrected = !state.flag.corrected;
+  if (state.flag.corrected) state.flag.flagged = false;
+  updateFlag();
+  if (!state.current) return;
+  const saved = await saveReview();
+  status(saved
+    ? state.flag.corrected
+      ? "Marked as corrected and saved. Apply will use it as a normal correction."
+      : "Corrected status removed and saved."
+    : "Could not save the status.", !saved);
+});
+$("#flag-note")?.addEventListener("input", (event) => { state.flag.note = event.target.value; });
+$("#corrected-only")?.addEventListener("change", filterList);
 $("#search").addEventListener("input", filterList);
 $("#sort").addEventListener("change", filterList);
 $("#flagged").addEventListener("change", filterList);
+$("#human")?.addEventListener("change", filterList);
 $("#reviewed").addEventListener("change", filterList);
 
 loadCharacters().catch((error) => { $("#font").textContent = error.message; });

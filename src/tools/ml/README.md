@@ -83,17 +83,24 @@ plain HTML, CSS and JavaScript in `review/` with no frameworks or build step.
 It lists every character in the chosen export and supports:
 
 - **Animate**: replay any reviewed cutting at 1×, 2× or 3× speed.
-- **Correct cutting**: drag one stroke outline onto another to merge them,
-  onto the dashed box to split its separate subpaths, or choose **Draw
-  outline** and draw a closed region around a stroke. Vertices magnetize to
-  nearby existing outlines, and a substantially covered stroke is snapped to
-  its exact geometry. The remaining drawn polygon is stored as a region part;
-  `apply.py` intersects it with the glyph and removes that ink from the other
-  strokes, so overlaps are never duplicated.
+- **Apply change** saves the review, fits the cuts, and plays the resulting SVG
+  in Animate. Reopening the character loads that result as long as the saved
+  review still matches. Flagged reviews get a temporary preview only. Browser
+  Apply leaves the batch training files alone.
+- **Correct cutting**: check strokes in the list (or click them in the
+  preview), then **Merge selected** joins them into one stroke or **Split
+  selected** breaks one stroke into its parts, and **Split by drawing** lets
+  you lasso an arbitrary portion of a single outline into a new stroke.
+  **Move portion** transfers ink from the first checked stroke to the second.
+  A crossing stroke keeps its own ink. Apply tries to join the original font
+  curves at contour junctions, using the same straight or tangent-aligned
+  bridges as generation. If a bridge would change the selection too much, it
+  uses the smoothed lasso edge. Every operation is undoable and clearable.
 - **Correct order**: trace strokes in writing order. Traces are numbered,
   matched to the stroke they cover, and record their drawing direction, so a
-  trace drawn against a stroke's pen reverses that stroke. They also produce a
-  complete stroke sequence, keeping untraced strokes in place.
+  trace drawn against a stroke's pen reverses that stroke. A numbered chip can
+  be clicked to reverse it. Untraced strokes keep their place, and the
+  complete sequence is saved with the review.
 - **Undo** and **Clear changes** for each mode, with the last 60 cutting edits
   retained in memory.
 - **Flag as wrong** marks a correction as incomplete, with an optional note.
@@ -111,8 +118,17 @@ the corrected cutting and order, fits pen medians, and writes:
   of `character`, `strokes` and `medians`,
 - `reviewed/training/manifest.csv` with per-character provenance and failures.
 
+Use `--svg-only` to leave training files and the batch change history alone.
+`--character U+XXXX` uses this mode by default unless you supply `--training`.
+Run a full batch apply to refresh the training files before retraining.
+
 Pass the training file with `--reviewed PATH` to use the corrected strokes as
-guides and as an additional training source. `reviewed/` is ignored by Git.
+guides and as an additional training source. Reviewed characters receive
+sample weight 8 by default; `--review-weight N` changes that emphasis. Marked wrong joins are written to
+`reviewed/training/rejected.jsonl`; pass that file with
+`--rejected PATH` and the affected characters receive weighted negative bridge
+labels during training. Flagged-only reviews contribute negatives but do not
+replace their SVG. `reviewed/` is ignored by Git.
 
 ## Whole-font export
 

@@ -94,10 +94,10 @@ def samples(start, edges, step=2):
 
 
 class Graph:
-    def __init__(self, glyph):
+    def __init__(self, glyph, *, all_vertices=False):
         self.arcs, ids, following = [], [], []
         for k, contour in enumerate(glyph.contours):
-            marks = set(st.contour_marks(contour, dense_threshold=48))
+            marks = set(contour.points if all_vertices else st.contour_marks(contour, dense_threshold=48))
             # Two tips can meet at a very narrow neck. Keep both sides when
             # the corners are close in space but far apart along the outline.
             vertices = contour.points
@@ -210,17 +210,43 @@ def training_examples(data, count, excluded):
             yield c, k, graph, graph.labels(paths)
 
 
-def train(data, count, excluded):
+def rejected_joins(path):
+    """Human-rejected joins, as [point, next point] pairs per character."""
+    rows = {}
+    if path:
+        if not path.is_file():
+            raise SystemExit(f"Missing rejected joins: {path}. Run review/apply.py first; "
+                             "it writes ml/reviewed/training/rejected.jsonl.")
+        with path.open(encoding="utf8") as stream:
+            for line in stream:
+                row = json.loads(line)
+                rows[row["character"]] = row.get("joins") or []
+    return rows
+
+
+def train(data, count, excluded, rejected=None, reviewed=None, review_weight=8):
     examples = list(training_examples(data, count, excluded))
-    rows = [(graph.x, labels) for _, _, graph, labels in examples]
+    rows = []
+    for c, _, graph, labels in examples:
+        base = review_weight if c in (reviewed or set()) else 1
+        weights = np.full(len(labels), base, np.float32)
+        for a, b in (rejected or {}).get(c, []):
+            # Map the marked pen vertex to the matching candidate arc pair.
+            i = int(np.argmin(np.linalg.norm(graph.end-np.asarray(a, float), axis=1)))
+            j = int(np.argmin(np.linalg.norm(graph.start-np.asarray(b, float), axis=1)))
+            hit = np.flatnonzero((graph.i == i) & (graph.j == j))
+            if len(hit):
+                labels[hit] = 0
+                weights[hit] = 3
+        rows.append((graph.x, labels, weights))
     log = {c: k for c, k, _, _ in examples}
     if not rows:
         raise SystemExit("No usable training examples in the supplied graphics files.")
-    x, y = (np.concatenate(seq) for seq in zip(*rows))
+    x, y, w = (np.concatenate(seq) for seq in zip(*rows))
     print(f"{len(log)} characters, {len(y)} candidates, {y.sum()} accepted")
     model = lgb.train(dict(objective="binary", num_threads=THREADS, verbosity=-1,
                            num_leaves=31, learning_rate=.08, seed=42, force_col_wise=True),
-                      lgb.Dataset(x, label=y), num_boost_round=100)
+                      lgb.Dataset(x, label=y, weight=w), num_boost_round=100)
     model.save_model(str(MODEL))
     LOG.write_text(json.dumps(log, ensure_ascii=False))
     return model, log
@@ -544,13 +570,21 @@ def metrics(paths, glyph, mincho, reference):
                 reference_iou=similarity(norm, reference) if reference else None)
 
 
+def source_index(key, data, log):
+    """Validate the cached training index against the loaded sources."""
+    index = log.get(key)
+    if index is not None and 0 <= index < len(data) and key in data[index]:
+        return index
+    return next((i for i, src in enumerate(data) if key in src), None)
+
+
 def evaluate(c, record, baseline, mincho, data, log, model, group, ids, names,
              face, destination=None, blind=True):
     d, ascent, box = record
     glyph = pathops.simplify(outline(d).transform(1, 0, 0, -1, 0, ascent))
     target = normalized(paths_of(read_svg(mincho))) if mincho else None
     key = c if any(c in src for src in data) else unicodedata.normalize("NFKC", c)
-    index = log.get(key, next((i for i, src in enumerate(data) if key in src), None))
+    index = source_index(key, data, log)
     reference = raw = None
     source = ""
     if index is not None:
@@ -659,19 +693,26 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--train", type=int, metavar="N",
                         help="train on N examples instead of the whole dataset")
+    parser.add_argument("--retrain", action="store_true",
+                        help="retrain on the whole dataset, including --reviewed/--rejected")
     parser.add_argument("--largest", type=int, help="largest existing SVGs (requires --baseline)")
     parser.add_argument("--chars", help="only these characters unless --largest is also given")
     parser.add_argument("--all", action="store_true", help="export all Han glyphs in the font")
     parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 1, 12))
     parser.add_argument("--resume", action="store_true", help="reuse successful batch results")
     parser.add_argument("--archive", action="store_true", help="verify and ZIP the full export")
+    parser.add_argument("--rejected", type=Path, help="wrong-join feedback from review/apply.py")
+    parser.add_argument("--review-weight", type=float, default=8,
+                        help="sample weight for --reviewed characters (default: 8)")
     inputs.arguments(parser)
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error("--jobs must be positive")
     if args.all and (args.chars or args.largest is not None):
         parser.error("--all cannot be combined with --chars or --largest")
-    if args.resume and args.train:
+    if args.retrain and args.train is not None:
+        parser.error("use either --retrain or --train N")
+    if args.resume and (args.train or args.retrain):
         parser.error("start a new export after retraining")
     if not args.all and (args.resume or args.archive):
         parser.error("--resume and --archive require --all")
@@ -697,26 +738,31 @@ def main():
     if args.equivalents or args.fetch or (args.data or HERE/"data").joinpath(
             inputs.FILES["equivalents"][0]).exists():
         ordering.add_equivalents(ids, inputs.resolve(args, "equivalents"))
-    if args.all:
-        import batch
-        if args.train or not MODEL.exists():
-            training_data = read_data(sources)
-            if args.reviewed:
-                if not args.reviewed.is_file():
-                    parser.error(f"Missing reviewed examples: {args.reviewed}")
-                training_data[0].update(read_data([args.reviewed])[0])
-            train(training_data, args.train, set(UNSEEN+COMPLEX))
-        batch.run(args, font, sources, ids, baseline, mincho, face)
-        return
-    data = read_data(sources)
+    if args.review_weight < 1:
+        parser.error("--review-weight must be at least 1")
+    rejected = rejected_joins(args.rejected)
+    reviewed_data = {}
     if args.reviewed:
         if not args.reviewed.is_file():
             parser.error(f"Missing reviewed examples: {args.reviewed}")
-        # Reviewed strokes take precedence for matching characters and join
-        # the first training source.
-        data[0].update(read_data([args.reviewed])[0])
-    if args.train or not MODEL.exists():
-        model, log = train(data, args.train, set(largest) | set(UNSEEN+COMPLEX))
+        reviewed_data = read_data([args.reviewed])[0]
+    if args.all:
+        import batch
+        if args.retrain or args.train or not MODEL.exists():
+            training_data = read_data(sources)
+            training_data[0].update(reviewed_data)
+            train(training_data, None if args.retrain else args.train,
+                  set(UNSEEN+COMPLEX), rejected, set(reviewed_data), args.review_weight)
+        batch.run(args, font, sources, ids, baseline, mincho, face)
+        return
+    data = read_data(sources)
+    # Reviewed strokes take precedence for matching characters and join the
+    # first training source.
+    data[0].update(reviewed_data)
+    if args.retrain or args.train or not MODEL.exists():
+        model, log = train(data, None if args.retrain else args.train,
+                           set(largest) | set(UNSEEN+COMPLEX), rejected,
+                           set(reviewed_data), args.review_weight)
     else:
         model = lgb.Booster(model_file=str(MODEL))
         log = json.loads(LOG.read_text())

@@ -26,7 +26,9 @@
             <option value="mincho">Lowest Mincho overlap</option>
           </select>
         </label>
-        <label class="check"><input id="flagged" type="checkbox"> Flagged only</label>
+        <label class="check"><input id="flagged" type="checkbox"> ML flagged</label>
+        <label class="check"><input id="human" type="checkbox"> Human flagged</label>
+        <label class="check"><input id="corrected-only" type="checkbox"> Corrected</label>
         <label class="check"><input id="reviewed" type="checkbox"> Reviewed only</label>
       </div>
       <p id="total" class="muted"></p>
@@ -43,6 +45,8 @@
           </div>
           <div class="actions">
             <button id="flag" aria-pressed="false">Flag as wrong</button>
+            <button id="corrected" aria-pressed="false">Machine wrong, corrected</button>
+            <button id="apply">Apply change</button>
             <button id="save" class="primary">Save review</button>
             <button id="delete" class="danger" hidden>Delete saved review</button>
           </div>

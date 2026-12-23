@@ -1,0 +1,183 @@
+"""End-to-end review tests in a temporary export. Run with Python + Playwright."""
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import threading
+import unittest
+from unittest.mock import patch
+from xml.etree import ElementTree as ET
+
+from review import server
+
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    sync_playwright = None
+
+HERE = Path(__file__).resolve().parent
+CODE = "U+5341"
+# A horizontal branch joined to the left stem. A separate stroke crosses
+# the lasso: it must retain its exact outline and original pen.
+STEM = "M150 100H250V400H850Q900 450 850 500H250V900H150Z"
+CROSS = "M500 100H560V900H500Z"
+PEN = "530,120 530,880"
+
+
+@unittest.skipUnless(sync_playwright, "Install Playwright to run browser tests")
+class ReviewTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(dir=HERE)
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        (root/"review").mkdir()
+        for name in ("ml.py", "geometry.py", "ordering.py", "inputs.py", "ukai.py", "noto.py",
+                     "review/apply.py", "review/cuts.py"):
+            shutil.copyfile(HERE/name, root/name)
+        (root/".venv").symlink_to(HERE/".venv", target_is_directory=True)
+        export = root/"output/ukai/all/svg"
+        export.mkdir(parents=True)
+        (export/f"{CODE}.svg").write_text(f"""
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+            <path class="outline" d="{STEM}"/><path class="outline" d="{CROSS}"/>
+            <polyline points="200,120 200,880"/><polyline points="{PEN}"/></svg>""")
+        self.training = root/"reviewed/training/graphics-reviewed.txt"
+        self.training.parent.mkdir(parents=True)
+        self.training.write_text("keep me")
+        self.applied = root/f"reviewed/applied/ukai/all/{CODE}.svg"
+        self.review = root/f"reviewed/ukai/all/{CODE}.json"
+        (root/"ar-pl-ukai-cn.svg").write_text('<svg><font-face ascent="900"/></svg>')
+        rows = {CODE: dict(unicode=CODE, character="十", strokes="2", filename=f"svg/{CODE}.svg")}
+        for change in (patch.object(server, "ML", root),
+                       patch.multiple(server.State, data=root, rows=rows, typeface="ukai", variant="all")):
+            change.start()
+            self.addCleanup(change.stop)
+        http = server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        threading.Thread(target=http.serve_forever, daemon=True).start()
+        self.addCleanup(http.server_close)
+        self.addCleanup(http.shutdown)
+        pw = sync_playwright().start()
+        self.addCleanup(pw.stop)
+        browser = pw.chromium.launch()
+        self.addCleanup(browser.close)
+        self.page = browser.new_page(viewport={"width": 1440, "height": 1100})
+        self.page.set_default_timeout(10000)
+        self.errors = []
+        self.page.on("pageerror", lambda e: self.errors.append(str(e)))
+        self.page.goto(f"http://127.0.0.1:{http.server_port}/")
+        self.page.click("#list button")
+        self.page.wait_for_selector("#stage svg")
+
+    def lasso(self, move=False):
+        page = self.page
+        page.click('[data-mode="cut"]')
+        boxes = page.locator(".stroke-list input")
+        boxes.first.check()
+        if move:
+            boxes.nth(1).check()
+        page.get_by_text("Move portion" if move else "Split by drawing").first.click()
+        box = page.locator("#stage svg").bounding_box()
+        for i, (x, y) in enumerate([(256, 360), (650, 330), (960, 370), (956, 590),
+                                     (600, 560), (245, 550), (241, 495), (259, 450),
+                                     (246, 418), (256, 360)]):
+            page.mouse.move(box["x"] + x*box["width"]/1024, box["y"] + y*box["height"]/1024,
+                            steps=6 if i else 1)
+            if not i:
+                page.mouse.down()
+        page.mouse.up()
+
+    def apply(self):
+        with self.page.expect_response("**/api/apply/*") as response:
+            self.page.click("#apply")
+        self.assertTrue(response.value.ok, response.value.text())
+        self.page.wait_for_selector('#stage svg[data-review="true"]')
+        self.assertEqual(self.page.locator("#stage svg").count(), 1)
+        self.assertEqual(self.training.read_text(), "keep me")
+        self.assertEqual(self.errors, [])
+
+    def test_split_and_playback(self):
+        page = self.page
+        self.lasso()
+        self.assertEqual(page.locator(".stroke-list input").count(), 3)
+        page.click('[data-mode="order"]')
+        self.assertEqual(page.evaluate('matchStroke([[350,450],[700,450]], $("#stage svg"))'), "s1-p1")
+        page.click('[data-mode="animate"]')
+        self.assertEqual(page.locator("#stage .outline").count(), 3)
+        self.apply()
+        root = ET.parse(self.applied)
+        paths = root.findall(".//{*}path[@class='outline']")
+        self.assertEqual(len(paths), 3)
+        self.assertEqual(paths[-1].get("d"), CROSS)
+        self.assertEqual(root.findall(".//{*}polyline")[-1].get("points"), PEN)
+        self.assertIn("Q", paths[1].get("d"))
+        self.assertLess(len(paths[1].get("d")), 100)
+        self.assertEqual(page.locator("#stage .outline").evaluate_all("ps => ps.map(p => p.getAttribute('d'))"),
+                         [p.get("d") for p in paths])
+        self.assertTrue(page.evaluate('''() => {
+          const p = document.querySelector("#stage #s2");
+          return p.isPointInFill(new DOMPoint(640,450)) && !p.isPointInFill(new DOMPoint(640,370));
+        }'''))
+        timings = 'getComputedStyle(document.querySelector("#stage .brush"))'
+        duration = page.evaluate(f"parseFloat({timings}.animationDuration)")
+        self.assertGreater(duration, .1)
+        for speed in (2, 3, 1):
+            page.click(f'[data-speed="{speed}"]')
+            page.click("#replay")
+            self.assertAlmostEqual(page.evaluate(f"parseFloat({timings}.animationDuration)") * speed,
+                                   duration, places=4)
+            self.assertAlmostEqual(page.evaluate(f"parseFloat({timings}.animationDelay)") * speed,
+                                   .18, places=4)
+        page.reload()
+        page.click("#list button")
+        page.wait_for_selector('#stage svg[data-review="true"]')
+        page.click('[data-mode="cut"]')
+        page.click("#clear")
+        page.click('[data-mode="animate"]')
+        self.assertEqual(page.locator("#stage .outline").count(), 2)
+
+    def test_move_and_flagged_preview(self):
+        self.lasso(move=True)
+        self.apply()
+        old = self.applied.read_bytes()
+        self.assertEqual(len(ET.fromstring(old).findall(".//{*}polyline")), 2)
+        self.page.click("#flag")
+        self.page.wait_for_function('state.current.review.flagged')
+        self.page.click('[data-mode="cut"]')
+        self.page.click("#clear")
+        self.apply()
+        self.assertTrue(json.loads(self.review.read_text())["flagged"])
+        self.assertEqual(old, self.applied.read_bytes())
+        self.assertIn("preview", self.page.inner_text("#hint").lower())
+
+    def test_legacy_duplicate_trace_and_crossing(self):
+        points = [[250, 360], [950, 360], [950, 550], [250, 550]]
+        page = self.page
+        original = page.evaluate("state.cut.original")
+        self.review.parent.mkdir(parents=True, exist_ok=True)
+        self.review.write_text(json.dumps({
+            "cut": {"original": original, "strokes": [
+                *[dict(s, clips=[points]) for s in original],
+                {"id": "s1-p1", "d": "M250 360H950V550H250Z", "pen": [[250, 450], [950, 450]],
+                 "parts": [{"kind": "region", "points": points}]}
+            ]},
+            "order": {"traces": [
+                {"stroke": "s1", "points": [[800, 450], [400, 450]]},
+                {"stroke": "s2", "points": [[530, 120], [530, 880]]},
+                {"stroke": "s1", "points": [[190, 110], [190, 810]]},
+            ]},
+        }))
+        page.reload()
+        page.click("#list button")
+        page.wait_for_selector("#stage svg")
+        self.assertEqual(page.evaluate("tracePlan().sequence"), ["s1-p1", "s2", "s1"])
+        self.apply()
+        root = ET.parse(self.applied)
+        paths = root.findall(".//{*}path[@class='outline']")
+        self.assertEqual(paths[1].get("d"), CROSS)
+        self.assertIn("Q", paths[0].get("d"))
+        pen = root.find(".//{*}polyline").get("points").split()
+        self.assertGreater(float(pen[0].split(",")[0]), float(pen[-1].split(",")[0]))
+
+
+if __name__ == "__main__":
+    unittest.main()

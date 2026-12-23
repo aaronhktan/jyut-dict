@@ -81,6 +81,10 @@ button.selected, button[aria-selected=true] { background: var(--accent-soft); bo
 #flag[aria-pressed=true] { color: var(--danger); border-color: #d8a48a; background: #f8e7de; }
 .flag-note { width: 100%; margin-top: 8px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; font: inherit; }
 #list .dot.flag { color: var(--danger); }
+#list .dot.pass { color: #2f7d32; }
+#list .dot.corrected { color: #1d4ed8; }
+#corrected[aria-pressed=true] { color: #1d4ed8; border-color: #9db4e8; background: #e3ebfa; }
+#list .dot.pending { color: #c9971c; }
 .tabs { display: flex; gap: 6px; margin: 18px 0 10px; border-bottom: 1px solid var(--line); }
 .tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 8px 12px; background: none; }
 .tabs button[aria-selected=true] { border-bottom-color: var(--accent); font-weight: 600; }
@@ -104,11 +108,25 @@ button.selected, button[aria-selected=true] { background: var(--accent-soft); bo
   border: 2px dashed var(--line); border-radius: var(--radius); color: var(--muted);
 }
 .split-zone.over { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.part-list { max-width: 560px; width: 100%; margin-top: 6px; }
+.part-list p { margin: 4px 0; font-size: 12px; color: var(--muted); text-align: center; }
+.part-row { display: flex; align-items: center; gap: 6px; padding: 2px 6px; border-top: 1px solid #edf2ef; font-size: 13px; }
+.part-row span { flex: 1; }
+.part-row button { padding: 0 7px; }
+.stroke-list { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 620px; }
+.stroke-list label { display: flex; align-items: center; gap: 5px; padding: 3px 8px; font-size: 12px; background: white; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
+.swatch { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+.pen-line { fill: none; stroke: #8a9a95; stroke-width: .8; stroke-dasharray: 2 3; pointer-events: none; }
+.join-point { fill: white; stroke: #667a74; stroke-width: 1; cursor: crosshair; }
+.join-point.marked { fill: #b3261e; stroke: #7a1a14; }
+.join-point.selected { fill: #1d4ed8; stroke: #12327a; }
+.join-label { font-size: 10px; font-weight: 700; fill: #1d4ed8; stroke: white; stroke-width: 2px; paint-order: stroke; pointer-events: none; }
 .cut-tools { display: flex; gap: 6px; justify-content: center; margin-bottom: 8px; }
 .cut-tools button { font-size: 13px; padding: 4px 9px; }
 .cut.drawing { cursor: crosshair; }
 .cut.drawing .cut-path { pointer-events: none; }
 .cut-path { cursor: grab; transition: opacity .12s; }
+.cut-path.active { stroke: #111; stroke-width: 4; }
 .cut-path.dragging { opacity: .25; }
 .cut-path.target { stroke: #b3261e; stroke-width: 3; }
 .trace-line { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
