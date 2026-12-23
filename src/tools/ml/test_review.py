@@ -95,6 +95,105 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(self.training.read_text(), "keep me")
         self.assertEqual(self.errors, [])
 
+    def test_review_fragment(self):
+        page = self.page
+        for n in range(610):
+            code = f"U+{0x6000+n:04X}"
+            server.State.rows[code] = dict(server.State.rows[CODE], unicode=code, character=chr(0x6000+n))
+        page.reload()
+        page.wait_for_selector("#stage svg")
+        page.select_option("#sort", "strokes-desc")
+        page.get_by_text("Show 300 more").click()
+        page.click('[data-mode="cut"]')
+        self.assertIn("#U+5341/cut?shown=600&sort=strokes-desc", page.url)
+        page.reload()
+        page.wait_for_selector("#stage svg.cut")
+        self.assertEqual(page.locator("#list .char").count(), 600)
+        self.assertEqual(page.input_value("#sort"), "strokes-desc")
+        page.click('[data-mode="order"]')
+        page.go_back()
+        page.wait_for_selector("#stage svg.cut")
+        page.fill("#search", "十")
+        page.reload()
+        page.wait_for_selector("#stage svg.cut")
+        self.assertEqual(page.input_value("#search"), "十")
+        self.assertEqual(page.locator("#list .char").count(), 1)
+        self.assertEqual(self.errors, [])
+
+    def draw_three(self):
+        root = self.training.parents[2]
+        (root/"fix-diagrams").mkdir()
+        for name in ("predict.py", "traces.py", "traces.model"):
+            shutil.copyfile(HERE/"fix-diagrams"/name, root/"fix-diagrams"/name)
+        page = self.page
+        box = page.locator("#stage svg").bounding_box()
+        for start, end in [((200, 120), (200, 880)), ((530, 120), (530, 880)),
+                           ((210, 450), (850, 450))]:
+            for i, (x, y) in enumerate((start, end)):
+                page.mouse.move(box["x"] + x*box["width"]/1024, box["y"] + y*box["height"]/1024,
+                                steps=10 if i else 1)
+                if not i:
+                    page.mouse.down()
+            page.mouse.up()
+
+    @unittest.skipUnless((HERE/"fix-diagrams/traces.model").exists(), "Train the trace model first")
+    def test_draw_and_accept(self):
+        page = self.page
+        self.assertEqual(page.get_attribute('[data-mode="animate"]', "aria-selected"), "true")
+        page.click('[data-mode="draw"]')
+        self.assertTrue(page.locator("#infer").is_disabled())
+        self.draw_three()
+        self.assertEqual(page.inner_text("#draw-count"), "3 drawn")
+        self.assertEqual(page.evaluate("state.order.traces"), [])
+        page.click("#clear")
+        self.assertTrue(page.locator("#infer").is_disabled())
+        page.click("#undo")
+        page.click("#infer")
+        page.wait_for_selector("#accept")
+        self.assertEqual(page.locator("#stage .outline").count(), 3)
+        self.assertFalse(self.review.exists())
+        page.click("#undo")
+        self.assertEqual(page.inner_text("#draw-count"), "3 drawn")
+        self.assertEqual(page.evaluate("state.cut.strokes.length"), 2)
+        page.click("#infer")
+        page.click("#adjust")
+        self.assertEqual(page.locator(".stroke-list input").count(), 3)
+        page.click('[data-mode="animate"]')
+        page.click("#accept")
+        page.wait_for_function("state.current.review !== null")
+        saved = json.loads(self.review.read_text())
+        self.assertEqual(saved["order"]["sequence"], ["t1", "t2", "t3"])
+        self.assertEqual(len(saved["cut"]["strokes"]), 3)
+        self.assertTrue(saved["corrected"])
+        self.assertFalse(saved["flagged"])
+        self.assertEqual(page.get_attribute("#corrected", "aria-pressed"), "true")
+        self.assertEqual(page.locator("#list .dot.corrected").count(), 1)
+        self.assertEqual(self.errors, [])
+
+    @unittest.skipUnless((HERE/"fix-diagrams/traces.model").exists(), "Train the trace model first")
+    def test_infer_cuts(self):
+        page = self.page
+        page.click('[data-mode="order"]')
+        self.draw_three()
+        for attempt in range(2):
+            with page.expect_response("**/api/infer/*") as response:
+                page.get_by_text("Infer cuts from 3 traces").click()
+            self.assertTrue(response.value.ok, response.value.text())
+            page.wait_for_selector(".stroke-list input")
+            self.assertEqual(page.locator(".stroke-list input").count(), 3)
+            self.assertFalse(self.review.exists())
+            if not attempt:
+                page.click("#undo")
+                self.assertEqual(page.locator(".stroke-list input").count(), 2)
+                page.click('[data-mode="order"]')
+        self.apply()
+        saved = json.loads(self.review.read_text())
+        self.assertEqual(saved["order"]["sequence"], ["t1", "t2", "t3"])
+        self.assertEqual(len(saved["order"]["traces"]), 3)
+        paths = ET.parse(self.applied).findall(".//{*}path[@class='outline']")
+        self.assertEqual(len(paths), 3)
+        self.assertIn("Q", paths[2].get("d"))
+
     def test_split_and_playback(self):
         page = self.page
         self.lasso()

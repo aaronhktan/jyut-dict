@@ -88,15 +88,66 @@ function status(message, error = false) {
 
 /* ---------------------------------------------------------------- list */
 
+const filters = ["flagged", "human", "corrected-only", "reviewed"];
+let selection = 0;
+let restoring = false;
+
+function syncFragment(push = false) {
+  if (restoring || !state.meta) return;
+  const path = state.current ? `${state.current.unicode}/${state.mode}` : "";
+  const params = new URLSearchParams({ shown: Math.min(state.shown, state.filtered.length) });
+  if ($("#search").value) params.set("q", $("#search").value);
+  if ($("#sort").value !== "unicode") params.set("sort", $("#sort").value);
+  for (const id of filters) if ($(`#${id}`).checked) params.set(id, "1");
+  const hash = `#${path}?${params}`;
+  if (location.hash !== hash) {
+    if (push) history.pushState(null, "", hash);
+    else history.replaceState(null, "", hash);
+  }
+}
+
+async function restoreFragment() {
+  const [path, query] = location.hash.slice(1).split("?");
+  const [code, tab] = path.split("/");
+  const params = new URLSearchParams(query);
+  const mode = [...document.querySelectorAll(".tabs button")].find(b => b.dataset.mode === tab)?.dataset.mode;
+  const shown = Number(params.get("shown"));
+  const unicode = state.characters.find(row => row.unicode === code.toUpperCase())?.unicode;
+  const request = ++selection;
+  restoring = true;
+  state.draw?.pending?.abort();
+  $("#search").value = params.get("q") || "";
+  $("#sort").value = params.get("sort") || "unicode";
+  if (!$("#sort").value) $("#sort").value = "unicode";
+  for (const id of filters) $(`#${id}`).checked = params.has(id);
+  filterList(Number.isSafeInteger(shown) && shown > 0 ? shown : PAGE, unicode);
+  if (!unicode) {
+    state.current = null;
+    $("#view").hidden = true;
+    $("#empty").hidden = false;
+    $("#empty").textContent = code ? "Unknown character." : "Choose a character to review.";
+    renderList();
+  } else if (state.current?.unicode === unicode) {
+    state.mode = mode || "animate";
+    render();
+  } else {
+    await select(unicode, mode, request);
+  }
+  if (request !== selection) return;
+  restoring = false;
+  $("#list button.active")?.scrollIntoView({ block: "nearest" });
+}
+
 async function loadCharacters() {
   const data = await api("/api/characters");
   state.meta = { typeface: data.typeface, variant: data.variant };
   state.characters = data.characters;
   $("#font").textContent = `${data.typeface} · ${data.variant} · ${data.characters.length.toLocaleString()} characters`;
-  filterList();
+  window.addEventListener("hashchange", restoreFragment);
+  await restoreFragment();
 }
 
-function filterList() {
+function filterList(count = PAGE, reveal = null) {
   const query = $("#search").value.trim().toUpperCase();
   const flagged = $("#flagged").checked;
   const human = $("#human").checked;
@@ -115,8 +166,10 @@ function filterList() {
     return (isNaN(x) - isNaN(y)) || (isNaN(x) ? 0 : numeric * (x - y)) || a.unicode.localeCompare(b.unicode);
   });
   state.filtered = rows;
-  state.shown = PAGE;
+  const position = reveal ? rows.findIndex(row => row.unicode === reveal) : -1;
+  state.shown = Math.min(rows.length, position >= count ? Math.ceil((position+1)/PAGE)*PAGE : count);
   renderList();
+  syncFragment();
 }
 
 function renderList() {
@@ -152,7 +205,7 @@ function renderList() {
     const item = document.createElement("li");
     const button = document.createElement("button");
     button.textContent = `Show ${Math.min(PAGE, state.filtered.length - state.shown)} more…`;
-    button.addEventListener("click", () => { state.shown += PAGE; renderList(); });
+    button.addEventListener("click", () => { state.shown += PAGE; renderList(); syncFragment(); });
     item.append(button);
     list.append(item);
   }
@@ -160,12 +213,21 @@ function renderList() {
 
 /* -------------------------------------------------------------- select */
 
-async function select(unicode) {
+async function select(unicode, mode, request) {
+  const clicked = request === undefined;
+  if (clicked) {
+    request = ++selection;
+    restoring = false;
+  }
   try {
     status("Loading…");
     const data = await api(`/api/character/${unicode}`);
+    if (request !== selection) return;
     state.current = data;
     const review = data.review || {};
+    state.mode = mode || "animate";
+    state.draw = { traces: [], history: [] };
+    state.preview = false;
     const original = clone(data.strokes).map(normalizeStroke);
     state.cut = {
       original,
@@ -200,9 +262,11 @@ async function select(unicode) {
     ].filter(Boolean).join(" · ");
     document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === state.mode)));
     status(data.review ? "Loaded saved review." : "Loaded generated output.");
+    if (clicked) syncFragment(true);
     render();
     renderList();
   } catch (error) {
+    if (request !== selection) return;
     status(error.message, true);
   }
 }
@@ -285,15 +349,26 @@ function orderedStrokes() {
 
 function render() {
   if (!state.current) return;
+  syncFragment();
   const stage = $("#stage");
   stage.replaceChildren();
+  const drawing = state.mode === "draw";
+  const preview = state.mode === "animate" && state.preview;
+  $("#draw-controls").hidden = !drawing;
+  $("#preview-controls").hidden = !preview;
+  $("#save").hidden = drawing || preview;
+  $("#apply").hidden = drawing;
+  $("#draw-count").textContent = `${state.draw.traces.length} drawn`;
+  $("#infer").disabled = !state.draw.traces.length || Boolean(state.draw.pending);
+  $("#infer").textContent = state.draw.pending ? "Inferring…" : "Infer strokes";
+  $("#clear").textContent = drawing ? "Clear drawing" : "Clear changes";
   $("#speed-controls").hidden = state.mode !== "animate";
   document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === state.mode)));
-  $("#undo").disabled = !(state.mode === "cut" ? state.cut.history : state.mode === "order" ? state.order.history : []).length;
+  $("#undo").disabled = !(preview ? state.cut.history : state[state.mode]?.history)?.length;
   $("#clear").disabled = state.mode === "animate";
   if (state.mode === "animate") renderAnimation();
   if (state.mode === "cut") renderCut();
-  if (state.mode === "order") renderOrder();
+  if (state.mode === "order" || drawing) renderOrder(drawing);
 }
 
 /* ------------------------------------------------------------ animation */
@@ -1139,9 +1214,10 @@ function startDrag(event, stroke, path) {
 
 function snapshotCut() {
   state.applied = null;
+  state.preview = false;
   // Keep traces with the strokes so undo also reverses id remapping.
   state.cut.history.push({ strokes: clone(state.cut.strokes), traces: clone(state.order.traces),
-                           wrong: clone(state.cut.wrong) });
+                           drawings: clone(state.cut.traces), wrong: clone(state.cut.wrong) });
   if (state.cut.history.length > 60) state.cut.history.shift();
 }
 
@@ -1198,10 +1274,58 @@ function splitStroke(id) {
 
 /* ---------------------------------------------------------------- order */
 
-function renderOrder() {
-  const svg = element("svg", { viewBox: state.current.viewBox, class: "order" });
+async function inferDrawings(button) {
+  const current = state.current;
+  const drawing = state.mode === "draw";
+  const draft = state.draw;
+  const traces = drawing ? draft.traces : state.order.traces;
+  const edits = () => JSON.stringify([state.cut.strokes, state.order.traces]);
+  const before = edits();
+  const pens = traces.map(t => t.points);
+  const request = new AbortController();
+  if (drawing) draft.pending = request;
+  button.disabled = true;
+  if (drawing) button.textContent = "Inferring…";
+  status(`Fitting ${pens.length} strokes…`);
+  try {
+    const result = await api(`/api/infer/${current.unicode}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pens }), signal: request.signal,
+    });
+    if (request.signal.aborted || state.current !== current || !button.isConnected || before !== edits()) return;
+    snapshotCut();
+    state.cut.history.at(-1).orderHistory = state.order.history;
+    state.cut.strokes = result.strokes.map(normalizeStroke);
+    state.cut.selected = [];
+    state.cut.move = state.cut.split = false;
+    state.cut.traces = [];
+    state.order.history = [];
+    state.order.traces = pens.map((points, i) => ({
+      points, stroke: result.strokes[i].id, reversed: false,
+    }));
+    state.preview = drawing;
+    state.mode = drawing ? "animate" : "cut";
+    render();
+    status(`Fitted ${pens.length} strokes. Check the result before saving.`
+      + (result.warning ? ` Check strokes ${result.warning} closely.` : ""));
+  } catch (error) {
+    if (!request.signal.aborted && state.current === current && button.isConnected) status(error.message, true);
+  } finally {
+    if (drawing && draft.pending === request) {
+      draft.pending = null;
+      if (state.current === current) {
+        button.textContent = "Infer strokes";
+        button.disabled = !draft.traces.length;
+      }
+    } else if (!drawing) button.disabled = false;
+  }
+}
+
+function renderOrder(drawing) {
+  const svg = element("svg", { viewBox: state.current.viewBox, class: drawing ? "draw" : "order" });
   const glyph = glyphClip(svg, "order");
-  state.cut.strokes.forEach((stroke, index) => {
+  const strokes = drawing ? state.cut.original : state.cut.strokes;
+  strokes.forEach((stroke, index) => {
     const parts = strokeParts(stroke);
     const region = parts.some((part) => part.kind === "region");
     const group = element("g", {
@@ -1213,7 +1337,8 @@ function renderOrder() {
     svg.append(group);
   });
   const traceGroup = element("g");
-  state.order.traces.forEach((trace, index) => {
+  const draft = drawing ? state.draw : state.order;
+  draft.traces.forEach((trace, index) => {
     traceGroup.append(element("polyline", {
       points: trace.points.map((p) => p.join(",")).join(" "),
       class: "trace-line",
@@ -1238,14 +1363,14 @@ function renderOrder() {
     return [Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10];
   };
   svg.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || !event.isPrimary || draft.pending) return;
     event.preventDefault();
     svg.setPointerCapture(event.pointerId);
     points = [point(event)];
     live.setAttribute("points", points.join(" "));
   });
   svg.addEventListener("pointermove", (event) => {
-    if (!points) return;
+    if (!points || !event.isPrimary) return;
     const last = points[points.length - 1];
     const next = point(event);
     if (distance(last, next) >= 2) {
@@ -1253,9 +1378,19 @@ function renderOrder() {
       live.setAttribute("points", points.map((p) => p.join(",")).join(" "));
     }
   });
-  const finish = () => {
-    if (!points) return;
+  const finish = (event) => {
+    if (!points || !event.isPrimary) return;
+    const end = point(event);
+    if (distance(points.at(-1), end) >= 2) points.push(end);
     if (points.length >= 2) {
+      if (drawing) {
+        draft.history.push(draft.traces);
+        draft.traces = [...draft.traces, { points }];
+        points = null;
+        status("Draw the next stroke or infer when finished.");
+        render();
+        return;
+      }
       state.applied = null;
       state.order.history.push(clone(state.order.traces));
       const strokeId = matchStroke(points, svg);
@@ -1276,7 +1411,15 @@ function renderOrder() {
     points = null;
   };
   svg.addEventListener("pointerup", finish);
-  svg.addEventListener("pointercancel", finish);
+  svg.addEventListener("pointercancel", () => {
+    points = null;
+    live.removeAttribute("points");
+  });
+  if (drawing) {
+    $("#stage").append(svg);
+    $("#hint").textContent = "Draw one line per stroke in writing order. Follow the centre of the grey strokes, then select Infer strokes to preview the animation.";
+    return;
+  }
   const summary = document.createElement("div");
   summary.className = "trace-summary";
   state.order.traces.forEach((trace, index) => {
@@ -1304,8 +1447,12 @@ function renderOrder() {
     note.textContent = notes.join(" ");
     summary.append(note);
   }
-  $("#stage").append(svg, summary);
-  $("#hint").textContent = "Trace each stroke in writing order. Each trace is numbered and matched to the stroke it covers.";
+  const infer = document.createElement("button");
+  infer.textContent = `Infer cuts from ${state.order.traces.length} traces`;
+  infer.disabled = !state.order.traces.length;
+  infer.addEventListener("click", () => inferDrawings(infer));
+  $("#stage").append(svg, infer, summary);
+  $("#hint").textContent = "Trace every stroke in writing order before inferring cuts. Inference replaces all cuts using one stroke per drawing, in the direction drawn.";
 }
 
 function traceReversed(points, stroke) {
@@ -1350,11 +1497,25 @@ function matchStroke(points, svg) {
 /* ------------------------------------------------------------ undo/save */
 
 function undo() {
+  if (state.mode === "draw") {
+    state.draw.pending?.abort();
+    state.draw.traces = state.draw.history.pop() || [];
+    status("Undid the last drawing change.");
+    render();
+    return;
+  }
   state.applied = null;
-  if (state.mode === "cut" && state.cut.history.length) {
+  const preview = state.mode === "animate" && state.preview;
+  if ((state.mode === "cut" || preview) && state.cut.history.length) {
+    state.preview = false;
+    if (preview) state.mode = "draw";
     const snapshot = state.cut.history.pop();
     state.cut.strokes = snapshot.strokes;
     state.order.traces = snapshot.traces;
+    state.cut.traces = snapshot.drawings;
+    if (snapshot.orderHistory) state.order.history = snapshot.orderHistory;
+    state.cut.selected = [];
+    state.cut.move = state.cut.split = false;
     state.cut.wrong = snapshot.wrong || [];
     status("Undid the last cutting change.");
   } else if (state.mode === "order" && state.order.history.length) {
@@ -1365,9 +1526,22 @@ function undo() {
 }
 
 function clearChanges() {
+  if (state.mode === "draw") {
+    state.draw.pending?.abort();
+    if (state.draw.traces.length) state.draw.history.push(state.draw.traces);
+    state.draw.traces = [];
+    status("Cleared the drawing.");
+    render();
+    return;
+  }
   state.applied = null;
   if (state.mode === "cut") {
     snapshotCut();
+    if (state.cut.strokes.some(s => /^t\d+/.test(s.id))) {
+      state.cut.history.at(-1).orderHistory = state.order.history;
+      state.order.history = [];
+      state.order.traces = [];
+    }
     state.cut.strokes = clone(state.cut.original);
     state.cut.traces = [];
     state.cut.wrong = [];
@@ -1430,6 +1604,12 @@ async function saveReview() {
     });
     if (state.current !== current) return false;
     state.current.review = result.review;
+    state.preview = false;
+    if (state.mode === "animate") {
+      $("#preview-controls").hidden = true;
+      $("#save").hidden = false;
+      $("#undo").disabled = true;
+    }
     $("#delete").hidden = false;
     const row = state.characters.find((r) => r.unicode === state.current.unicode);
     if (row) { row.reviewed = true; row.flagged = state.flag.flagged; row.corrected = state.flag.corrected; }
@@ -1460,8 +1640,22 @@ async function deleteReview() {
 /* -------------------------------------------------------------- wiring */
 
 document.querySelectorAll(".tabs button").forEach((button) => {
-  button.addEventListener("click", () => { state.mode = button.dataset.mode; render(); });
+  button.addEventListener("click", () => {
+    state.draw.pending?.abort();
+    state.mode = button.dataset.mode;
+    syncFragment(true);
+    render();
+  });
 });
+$("#infer").addEventListener("click", () => inferDrawings($("#infer")));
+$("#accept").addEventListener("click", () => {
+  state.flag.corrected = true;
+  state.flag.flagged = false;
+  updateFlag();
+  return saveReview();
+});
+$("#adjust").addEventListener("click", () => { state.mode = "cut"; render(); });
+$("#redraw").addEventListener("click", () => { state.mode = "draw"; render(); });
 document.querySelectorAll(".speed").forEach((button) => {
   button.addEventListener("click", () => {
     state.speed = Number(button.dataset.speed);
@@ -1522,11 +1716,9 @@ $("#corrected")?.addEventListener("click", async () => {
     : "Could not save the status.", !saved);
 });
 $("#flag-note")?.addEventListener("input", (event) => { state.flag.note = event.target.value; });
-$("#corrected-only")?.addEventListener("change", filterList);
-$("#search").addEventListener("input", filterList);
-$("#sort").addEventListener("change", filterList);
-$("#flagged").addEventListener("change", filterList);
-$("#human")?.addEventListener("change", filterList);
-$("#reviewed").addEventListener("change", filterList);
+$("#search").addEventListener("input", () => filterList());
+for (const id of ["sort", ...filters]) {
+  $(`#${id}`).addEventListener("change", () => filterList());
+}
 
 loadCharacters().catch((error) => { $("#font").textContent = error.message; });

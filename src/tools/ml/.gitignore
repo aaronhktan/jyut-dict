@@ -6,4 +6,8 @@
 !/README.md
 !/requirements*.txt
 !/review/
+!/fix-diagrams/
+/fix-diagrams/*.model
+/fix-diagrams/*.json
+/fix-diagrams/__pycache__/
 /reviewed/

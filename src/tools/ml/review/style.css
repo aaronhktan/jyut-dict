@@ -85,7 +85,7 @@ button.selected, button[aria-selected=true] { background: var(--accent-soft); bo
 #list .dot.corrected { color: #1d4ed8; }
 #corrected[aria-pressed=true] { color: #1d4ed8; border-color: #9db4e8; background: #e3ebfa; }
 #list .dot.pending { color: #c9971c; }
-.tabs { display: flex; gap: 6px; margin: 18px 0 10px; border-bottom: 1px solid var(--line); }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 10px; border-bottom: 1px solid var(--line); }
 .tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 8px 12px; background: none; }
 .tabs button[aria-selected=true] { border-bottom-color: var(--accent); font-weight: 600; }
 .toolbar {
@@ -93,6 +93,9 @@ button.selected, button[aria-selected=true] { background: var(--accent-soft); bo
   padding: 8px 0 12px; font-size: 13px;
 }
 .toolbar .group { display: flex; gap: 6px; align-items: center; }
+#stage svg.draw { cursor: crosshair; }
+.draw .trace-line { stroke-width: 7; }
+.draw .trace-label { font-size: 26px; stroke-width: 6px; }
 .toolbar .label { color: var(--muted); }
 .toolbar button { padding: 4px 8px; font-size: 13px; }
 #stage { display: flex; flex-direction: column; align-items: center; gap: 8px; }
