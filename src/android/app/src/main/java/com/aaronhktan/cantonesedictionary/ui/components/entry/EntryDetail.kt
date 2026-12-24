@@ -201,7 +201,7 @@ fun EntryDetail(
                 items(
                     definitionsSets,
                     key = { definitionSet -> definitionSet.hashCode() }) { definitionSet ->
-                    DefinitionCard(entryDetailUiState, definitionSet)
+                    DefinitionCard(entryDetailUiState, definitionSet, onSpeak)
                 }
 
                 val examplesBySource = entryDetailUiState.examplesBySource.orEmpty()
@@ -214,6 +214,7 @@ fun EntryDetail(
                             entryDetailUiState,
                             source,
                             examples,
+                            onSpeak,
                             modifier = Modifier.animateItem(
                                 fadeInSpec = tween(durationMillis = 250),
                                 fadeOutSpec = tween(durationMillis = 150),
