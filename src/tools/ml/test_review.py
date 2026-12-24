@@ -88,11 +88,78 @@ class ReviewTest(unittest.TestCase):
 
     def apply(self):
         with self.page.expect_response("**/api/apply/*") as response:
-            self.page.click("#apply")
+            self.page.click("#save")
         self.assertTrue(response.value.ok, response.value.text())
         self.page.wait_for_selector('#stage svg[data-review="true"]')
         self.assertEqual(self.page.locator("#stage svg").count(), 1)
         self.assertEqual(self.training.read_text(), "keep me")
+        self.assertEqual(self.errors, [])
+
+    def test_correction_quality(self):
+        page = self.page
+        self.review.parent.mkdir(parents=True, exist_ok=True)
+        self.review.write_text(json.dumps({"corrected": True}))
+        page.reload()
+        page.wait_for_selector('#corrected[aria-pressed="true"]')
+        self.assertEqual(page.locator("#apply").count(), 0)
+        self.assertEqual(page.locator("#list .dot.corrected").count(), 1)
+        page.click("#improve")
+        page.wait_for_selector("#list .dot.improve")
+        saved = json.loads(self.review.read_text())
+        self.assertTrue(saved["corrected"] and saved["needs_improvement"])
+        self.assertFalse(saved["flagged"])
+        page.reload()
+        page.wait_for_selector('#improve[aria-pressed="true"]')
+        page.check("#corrected-only")
+        self.assertEqual(page.locator("#list .char").count(), 0)
+        page.check("#improve-only")
+        self.assertEqual(page.locator("#list .dot.improve").count(), 1)
+        page.click("#corrected")
+        page.wait_for_selector("#list .dot.corrected")
+        self.assertFalse(json.loads(self.review.read_text())["needs_improvement"])
+
+    def test_arrow_navigation(self):
+        page = self.page
+        for char in "千卅":
+            code = f"U+{ord(char):04X}"
+            server.State.rows[code] = dict(server.State.rows[CODE], unicode=code, character=char)
+        page.reload()
+        page.wait_for_selector("#stage svg")
+        page.fill("#search", "十卅")
+        page.keyboard.press("ArrowRight")
+        self.assertEqual(page.inner_text("#glyph"), "十")
+        page.click('[data-mode="cut"]')
+        for key, char in [("ArrowDown", "卅"), ("ArrowLeft", "十"),
+                          ("ArrowRight", "卅"), ("ArrowUp", "十")]:
+            page.keyboard.press(key)
+            page.wait_for_function("char => state.current.character === char", arg=char)
+        self.assertFalse(self.review.exists())
+        self.assertEqual(self.errors, [])
+
+    def test_space_save_next(self):
+        page = self.page
+        for char in "千卅":
+            code = f"U+{ord(char):04X}"
+            server.State.rows[code] = dict(server.State.rows[CODE], unicode=code, character=char)
+        page.reload()
+        page.wait_for_selector("#stage svg")
+        page.fill("#search", "十卅")
+        page.keyboard.press("Space")
+        self.assertFalse(self.review.exists())
+        page.click('[data-mode="cut"]')
+        page.keyboard.press("Space")
+        self.assertFalse(self.review.exists())
+        page.click('[data-mode="animate"]')
+        page.route("**/api/review/*", lambda route: route.fulfill(status=500, json={"error": "save failed"}), times=1)
+        page.keyboard.press("Space")
+        page.wait_for_selector("#status.error")
+        self.assertEqual(page.inner_text("#glyph"), "十")
+        page.keyboard.press("Space")
+        page.wait_for_function('state.current.character === "卅"')
+        self.assertTrue(self.review.exists())
+        page.keyboard.press("Space")
+        page.wait_for_function('state.current.review !== null')
+        self.assertEqual(page.inner_text("#glyph"), "卅")
         self.assertEqual(self.errors, [])
 
     def test_review_fragment(self):
@@ -193,6 +260,72 @@ class ReviewTest(unittest.TestCase):
         paths = ET.parse(self.applied).findall(".//{*}path[@class='outline']")
         self.assertEqual(len(paths), 3)
         self.assertIn("Q", paths[2].get("d"))
+
+    @unittest.skipUnless((HERE/"fix-diagrams/traces.model").exists(), "Train the trace model first")
+    def test_inferred_order_after_cut_edits(self):
+        page = self.page
+        page.click('[data-mode="draw"]')
+        self.draw_three()
+        page.click("#infer")
+        page.click("#adjust")
+        original = page.evaluate("state.order.traces.map(t => t.points)")
+        boxes = page.locator(".stroke-list input")
+        # The last stroke absorbs the first. The middle stroke must stay
+        # ahead of the survivor; splitting recovers the original drawings.
+        boxes.nth(2).check()
+        boxes.first.check()
+        page.get_by_text("Merge selected").click()
+        self.assertEqual(page.evaluate("state.order.traces.map(t => t.stroke)"), ["t2", "t3"])
+        self.apply()
+        page.reload()
+        page.click('[data-mode="cut"]')
+        boxes.nth(1).check()
+        page.get_by_text("Split selected").click()
+        page.click('[data-mode="order"]')
+        self.assertEqual(page.evaluate("state.order.traces.map(t => t.points)"), original)
+        self.assertEqual(page.evaluate("tracePlan().sequence"), ["t3-2", "t2", "t3-1"])
+        self.assertEqual(page.locator(".trace-chip").count(), 3)
+        page.click('[data-mode="cut"]')
+        page.click("#undo")
+        self.assertEqual(page.evaluate("tracePlan().sequence"), ["t2", "t3"])
+        boxes.nth(1).check()
+        page.get_by_text("Split selected").click()
+        self.apply()
+        self.assertEqual(json.loads(self.review.read_text())["order"]["sequence"], ["t3-2", "t2", "t3-1"])
+
+    @unittest.skipUnless((HERE/"fix-diagrams/traces.model").exists(), "Train the trace model first")
+    def test_inferred_lasso_guides(self):
+        page = self.page
+        page.click('[data-mode="draw"]')
+        self.draw_three()
+        page.click("#infer")
+        page.click("#adjust")
+        original = page.evaluate("state.order.traces")
+        for move in (False, True):
+            boxes = page.locator(".stroke-list input")
+            boxes.first.check()
+            if move:
+                boxes.nth(2).check()
+            page.get_by_text("Move portion" if move else "Split by drawing").first.click()
+            box = page.locator("#stage svg").bounding_box()
+            for i, (x, y) in enumerate([(60, 50), (370, 50), (370, 350), (60, 350), (60, 50)]):
+                page.mouse.move(box["x"] + x*box["width"]/1024, box["y"] + y*box["height"]/1024,
+                                steps=8 if i else 1)
+                if not i:
+                    page.mouse.down()
+            page.mouse.up()
+            page.click('[data-mode="order"]')
+            traces = page.evaluate("state.order.traces")
+            expected = ["t1", "t2", "t3"] if move else ["t1", "t1-p1", "t2", "t3"]
+            self.assertEqual([t["stroke"] for t in traces], expected)
+            self.assertEqual(traces[-2]["points"], original[1]["points"])
+            if not move:
+                self.assertTrue(all(150 <= x <= 250 and 100 <= y <= 355 for x,y in traces[1]["points"]))
+                self.assertTrue(all(y >= 340 for x,y in traces[0]["points"]))
+            page.click('[data-mode="cut"]')
+            page.click("#undo")
+            self.assertEqual(page.evaluate("state.order.traces"), original)
+        self.assertEqual(self.errors, [])
 
     def test_split_and_playback(self):
         page = self.page

@@ -6542,6 +6542,7 @@
     "reversed": false
    }
   ],
+  "guides": null,
   "sequence": [
    "s1",
    "s2",
@@ -6563,6 +6564,7 @@
  },
  "flagged": false,
  "corrected": true,
+ "needs_improvement": true,
  "flag_note": "",
  "scores": {
   "character": "㿥",
@@ -6572,28 +6574,28 @@
   "trained": "True",
   "reference": "graphics.txt",
   "baseline_bytes": "",
-  "blind_iou": "90.333",
-  "raw_count": "14",
+  "blind_iou": "91.044",
+  "raw_count": "15",
   "order_source": "㿥:graphics.txt",
-  "review_strokes": "8 9",
+  "review_strokes": "9",
   "strokes": "15",
-  "continuity": "87.287",
+  "continuity": "86.369",
   "contiguous_pct": "100.0",
-  "roughness_pct": "5.406",
-  "spur_pct": "0.947",
+  "roughness_pct": "5.501",
+  "spur_pct": "1.258",
   "glyph_iou": "100.0",
   "coverage_method": "vector",
   "mincho_iou": "",
   "mincho_shape_iou": "",
-  "reference_iou": "5.608",
+  "reference_iou": "5.28",
   "method": "lightgbm",
   "checked": "True",
-  "flags": "check strokes 8 9; check reference alignment",
+  "flags": "check strokes 9; check reference alignment",
   "initial_error": "",
   "initial_reference_iou": "",
   "initial_continuity": ""
  },
  "typeface": "ukai",
  "variant": "all",
- "saved": "2026-12-23T06:14:30+00:00"
+ "saved": "2026-12-24T06:13:04+00:00"
 }

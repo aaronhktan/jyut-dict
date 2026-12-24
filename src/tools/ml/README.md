@@ -93,10 +93,19 @@ plain HTML, CSS and JavaScript in `review/` with no frameworks or build step.
 It lists every character in the chosen export and supports:
 
 - **Animate**: replay any reviewed cutting at 1×, 2× or 3× speed.
-- **Apply change** saves the review, fits the cuts, and plays the resulting SVG
+- Press **↓** or **→** for the next character and **↑** or **←** for the
+  previous one in the filtered sidebar. Arrow navigation does not save edits.
+- Press **Space** in Animate to save and advance in the filtered sidebar order.
+  At the last character it saves and stays there. This shortcut saves review
+  JSON only, and accepts a drawing preview as a good correction.
+- **Save review** saves the review and, for stroke edits, fits the cuts and plays the resulting SVG
   in Animate. Reopening the character loads that result as long as the saved
   review still matches. Flagged reviews get a temporary preview only. Browser
-  Apply leaves the batch training files alone.
+  saves leave the batch training files alone.
+- **Machine incorrect, corrected** has two states: **Good** (blue, including
+  older corrections) and **Still needs improvement** (light blue). Each has
+  a sidebar filter; select both to see all corrections. Both remain eligible
+  for batch export. Use **Flag as wrong** to exclude an unfinished review.
 - **Correct cutting**: check strokes in the list (or click them in the
   preview), then **Merge selected** joins them into one stroke or **Split
   selected** breaks one stroke into its parts, and **Split by drawing** lets

@@ -3997,6 +3997,7 @@
     "reversed": false
    }
   ],
+  "guides": null,
   "sequence": [
    "t1-p1",
    "t1",
@@ -4009,6 +4010,7 @@
  },
  "flagged": false,
  "corrected": true,
+ "needs_improvement": true,
  "flag_note": "",
  "scores": {
   "character": "⾍",
@@ -4018,28 +4020,28 @@
   "trained": "True",
   "reference": "graphics.txt",
   "baseline_bytes": "",
-  "blind_iou": "77.547",
+  "blind_iou": "78.072",
   "raw_count": "5",
   "order_source": "⾍:graphics.txt",
-  "review_strokes": "",
+  "review_strokes": "2",
   "strokes": "6",
-  "continuity": "84.367",
+  "continuity": "88.186",
   "contiguous_pct": "100.0",
-  "roughness_pct": "5.247",
-  "spur_pct": "2.282",
+  "roughness_pct": "5.091",
+  "spur_pct": "0.808",
   "glyph_iou": "100.0",
   "coverage_method": "vector",
   "mincho_iou": "",
   "mincho_shape_iou": "",
-  "reference_iou": "12.348",
+  "reference_iou": "12.132",
   "method": "lightgbm",
   "checked": "True",
-  "flags": "check reference alignment",
+  "flags": "check strokes 2; check reference alignment",
   "initial_error": "",
   "initial_reference_iou": "",
   "initial_continuity": ""
  },
  "typeface": "ukai",
  "variant": "all",
- "saved": "2026-12-23T06:35:41+00:00"
+ "saved": "2026-12-24T06:09:34+00:00"
 }

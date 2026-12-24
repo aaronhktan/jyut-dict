@@ -51,12 +51,13 @@ class State:
             cls.rows = {r["unicode"]: r for r in csv.DictReader(stream)}
 
 
-def summary(row, reviewed, flagged=False, corrected=False):
+def summary(row, reviewed, flagged=False, corrected=False, needs_improvement=False):
     keys = ("character", "unicode", "strokes", "continuity", "glyph_iou",
             "reference_iou", "mincho_iou", "mincho_shape_iou", "method", "order_source",
             "flags")
     return {k: row.get(k, "") for k in keys} | {"reviewed": reviewed, "flagged": flagged,
-                                               "corrected": corrected}
+                                               "corrected": corrected,
+                                               "needs_improvement": corrected and needs_improvement}
 
 
 def character(code):
@@ -135,7 +136,8 @@ class Handler(SimpleHTTPRequestHandler):
                     try:
                         saved = json.loads(path.read_text(encoding="utf8"))
                         status[path.stem] = (bool(saved.get("flagged")),
-                                             bool(saved.get("corrected")))
+                                             bool(saved.get("corrected")),
+                                             bool(saved.get("needs_improvement")))
                     except (OSError, json.JSONDecodeError):
                         status[path.stem] = (False, False)
             rows = sorted(State.rows.values(), key=lambda r: r["character"])

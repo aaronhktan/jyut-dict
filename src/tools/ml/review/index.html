@@ -28,7 +28,8 @@
         </label>
         <label class="check"><input id="flagged" type="checkbox"> ML flagged</label>
         <label class="check"><input id="human" type="checkbox"> Human flagged</label>
-        <label class="check"><input id="corrected-only" type="checkbox"> Corrected</label>
+        <label class="check"><input id="corrected-only" type="checkbox"> Corrected · good</label>
+        <label class="check"><input id="improve-only" type="checkbox"> Still needs improvement</label>
         <label class="check"><input id="reviewed" type="checkbox"> Reviewed only</label>
       </div>
       <p id="total" class="muted"></p>
@@ -45,8 +46,11 @@
           </div>
           <div class="actions">
             <button id="flag" aria-pressed="false">Flag as wrong</button>
-            <button id="corrected" aria-pressed="false">Machine wrong, corrected</button>
-            <button id="apply">Apply change</button>
+            <div class="corrections" role="group" aria-labelledby="correction-label">
+              <span id="correction-label">Machine incorrect, corrected</span>
+              <button id="corrected" aria-pressed="false">Good</button>
+              <button id="improve" aria-pressed="false">Still needs improvement</button>
+            </div>
             <button id="save" class="primary">Save review</button>
             <button id="delete" class="danger" hidden>Delete saved review</button>
           </div>
@@ -76,6 +80,7 @@
             <button data-speed="2" class="speed">2×</button>
             <button data-speed="3" class="speed">3×</button>
             <button id="replay">Replay</button>
+            <span class="label">Space: save and next</span>
           </div>
           <div class="group">
             <button id="undo">Undo</button>

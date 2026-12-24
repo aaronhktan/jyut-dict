@@ -14,7 +14,7 @@ const state = {
   speed: 1,
   cut: null,
   order: null,
-  flag: { flagged: false, corrected: false, note: "" },
+  flag: { flagged: false, corrected: false, needs_improvement: false, note: "" },
   applied: null,
 };
 
@@ -88,7 +88,7 @@ function status(message, error = false) {
 
 /* ---------------------------------------------------------------- list */
 
-const filters = ["flagged", "human", "corrected-only", "reviewed"];
+const filters = ["flagged", "human", "corrected-only", "improve-only", "reviewed"];
 let selection = 0;
 let restoring = false;
 
@@ -152,12 +152,14 @@ function filterList(count = PAGE, reveal = null) {
   const flagged = $("#flagged").checked;
   const human = $("#human").checked;
   const corrected = $("#corrected-only").checked;
+  const improve = $("#improve-only").checked;
   const reviewed = $("#reviewed").checked;
   const sort = $("#sort").value;
   let rows = state.characters.filter((row) =>
     (!query || query.includes(row.character) || row.unicode.includes(query)) &&
     (!flagged || row.flags) && (!human || row.flagged) &&
-    (!corrected || row.corrected) && (!reviewed || row.reviewed));
+    ((!corrected && !improve) || (row.corrected && (row.needs_improvement ? improve : corrected))) &&
+    (!reviewed || row.reviewed));
   const numeric = { continuity: 1, reference: -1, mincho: -1 }[sort];
   if (sort === "strokes-desc") rows.sort((a, b) => Number(b.strokes) - Number(a.strokes) || a.unicode.localeCompare(b.unicode));
   else if (numeric) rows.sort((a, b) => {
@@ -190,11 +192,12 @@ function renderList() {
     const dot = document.createElement("span");
     // Red: a person rejected it. Green: a person accepted it. Yellow: no
     // human decision yet, whether or not ml.py flagged it.
-    dot.className = `dot${row.flagged ? " flag" : row.corrected ? " corrected"
+    dot.className = `dot${row.flagged ? " flag" : row.needs_improvement ? " improve" : row.corrected ? " corrected"
       : row.reviewed ? " pass" : " pending"}`;
     dot.textContent = "●";
     dot.title = row.flagged ? "Reviewed and flagged by a person"
-      : row.corrected ? "Machine output was wrong and has been corrected"
+      : row.needs_improvement ? "Machine incorrect, corrected · still needs improvement"
+      : row.corrected ? "Machine incorrect, corrected · good"
       : row.reviewed ? "Reviewed and accepted by a person" : "Not reviewed yet";
     button.append(dot);
     button.addEventListener("click", () => select(row.unicode));
@@ -240,9 +243,11 @@ async function select(unicode, mode, request) {
       split: false,
       history: [],
     };
-    state.order = { traces: review.order && review.order.traces ? clone(review.order.traces) : [], history: [] };
+    state.order = { traces: review.order && review.order.traces ? clone(review.order.traces) : [],
+                    guides: review.order?.guides || null, history: [] };
     resolveSplitTraces();
     state.flag = { flagged: Boolean(review.flagged), corrected: Boolean(review.corrected),
+                   needs_improvement: Boolean(review.corrected && review.needs_improvement),
                    note: review.flag_note || "" };
     updateFlag();
     $("#view").hidden = false;
@@ -357,7 +362,6 @@ function render() {
   $("#draw-controls").hidden = !drawing;
   $("#preview-controls").hidden = !preview;
   $("#save").hidden = drawing || preview;
-  $("#apply").hidden = drawing;
   $("#draw-count").textContent = `${state.draw.traces.length} drawn`;
   $("#infer").disabled = !state.draw.traces.length || Boolean(state.draw.pending);
   $("#infer").textContent = state.draw.pending ? "Inferring…" : "Infer strokes";
@@ -447,7 +451,7 @@ function renderAnimation() {
   $("#stage").append(svg);
   $("#hint").textContent = `${strokes.length} strokes. ${state.cut.strokes.some(s =>
     s.clips?.length || s.parts.some(p => p.cuts?.length || p.kind === "region"))
-    ? "Draft preview. Apply change to fit the cut edges and brush paths."
+    ? "Draft preview. Save review to fit the cut edges and brush paths."
     : "The colour follows the current stroke order."}`;
 }
 
@@ -470,10 +474,13 @@ function axisPen(points) {
 function partPen(part) {
   if (part.pen && part.pen.length >= 2) return part.pen;
   if (part.kind === "region") return axisPen(part.points);
-  const numbers = (part.d.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
-  const pairs = [];
-  for (let i = 0; i+1 < numbers.length; i += 2) pairs.push([numbers[i], numbers[i+1]]);
-  return pairs.length ? axisPen(pairs) : [[0, 0], [1, 1]];
+  // H, V and relative commands cannot be read as consecutive x,y pairs.
+  const path = element("path", { d: part.d });
+  const length = path.getTotalLength();
+  return axisPen(Array.from({length: 65}, (_, i) => {
+    const p = path.getPointAtLength(length*i/64);
+    return [p.x, p.y];
+  }));
 }
 
 function rebuildPen(stroke) {
@@ -735,6 +742,110 @@ function insertTraceAfter(sourceId, stroke) {
                                        stroke: stroke.id, reversed: false });
 }
 
+// A lasso selects ink, not the direction or endpoints of a stroke. Sample
+// the masked part itself, including any previous splits, to guide a new pen.
+function inkPen(part, prior) {
+  const hit = strokeHit({parts: [part]});
+  // Keep bends and hooks if the existing pen actually follows this piece.
+  const retained = [];
+  for (let i = 1; i < (prior?.length || 0); i++) {
+    const a = prior[i-1], b = prior[i];
+    const steps = Math.max(1, Math.ceil(distance(a, b)/5));
+    for (let j = 0; j <= steps; j++) {
+      const p = a.map((v, k) => v+(b[k]-v)*j/steps);
+      if (hit(...p)) retained.push(p);
+    }
+  }
+  const [x, y, width, height] = state.current.viewBox.split(" ").map(Number);
+  const ink = [];
+  const step = Math.max(width, height)/256;
+  for (let a = x+step/2; a < x+width; a += step) {
+    for (let b = y+step/2; b < y+height; b += step) {
+      if (hit(a, b)) ink.push([a, b]);
+    }
+  }
+  if (!ink.length) return null;
+  const bounds = axisPen(ink);
+  const axis = bounds[0][0] === bounds[1][0] ? 1 : 0;
+  if (retained.length > 1 && polylineLength(retained) >= .6*polylineLength(bounds)) return retained;
+  const sorted = ink.sort((a, b) => a[axis]-b[axis]);
+  const start = sorted[0][axis], span = sorted.at(-1)[axis]-start;
+  const bins = Array.from({length: 12}, () => []);
+  for (const point of sorted) {
+    bins[Math.floor(12*(point[axis]-start)/(span+step))].push(point);
+  }
+  const pen = bins.filter(bin => bin.length).map(bin =>
+    bin.sort((a, b) => a[1-axis]-b[1-axis])[Math.floor(bin.length/2)]);
+  if (pen.length < 2) return axisPen(ink);
+  if (prior && traceReversed(prior, {pen})) pen.reverse();
+  return pen;
+}
+
+// Keep the original drawing slots even while two strokes temporarily share
+// one outline. A later split can recover both drawings in their old positions.
+function reconcileCuts(removed, pieces) {
+  const before = state.cut.history.at(-1);
+  const affected = new Set(removed);
+  const traces = clone(before.traces);
+  if (!traces.some(t => affected.has(t.stroke))) return;
+  const inferred = before.strokes.every(s => /^t\d+/.test(s.id));
+  if (!inferred) return;
+  if (!state.order.guides) {
+    traces.forEach((t, slot) => { t.slot = slot; });
+    state.order.guides = traces.map(t => t.points);
+  }
+  const guides = state.order.guides;
+  const kept = traces.filter(t => !affected.has(t.stroke));
+  const used = new Set(kept.map(t => t.slot));
+  const candidates = [];
+  for (const piece of pieces) {
+    const hit = strokeHit(piece);
+    guides.forEach((points, slot) => {
+      if (used.has(slot)) return;
+      const old = traces.find(t => t.slot === slot);
+      const same = old?.stroke === piece.id;
+      const coverage = points.filter(([x,y]) => hit(x,y)).length / points.length;
+      if (!same && coverage < .25) return;
+      // A move changes only the ink, never the identity of either stroke.
+      const move = removed.length === 2 && pieces.length === 2;
+      candidates.push({piece, slot, coverage, score: coverage + (same ? (move ? 2 : .25) : 0)});
+    });
+  }
+  const assigned = new Map();
+  for (const {piece, slot, coverage} of candidates.sort((a,b) => b.score-a.score)) {
+    if (used.has(slot) || assigned.has(piece)) continue;
+    used.add(slot);
+    const old = traces.find(t => t.slot === slot);
+    const points = piece.parts.some(p => p.cuts?.length) && coverage < .7
+      ? clone(piece.pen) : guides[slot];
+    assigned.set(piece, {stroke: piece.id, points, slot,
+      reversed: old?.stroke === piece.id ? old.reversed : traceReversed(points, piece)});
+  }
+  // Extra pieces get a local guide beside their parent. They never displace
+  // an unrelated drawing or duplicate a surviving trace after a merge.
+  const replacement = pieces.map(piece => assigned.get(piece) || {
+    stroke: piece.id, points: clone(piece.pen), reversed: false, slot: null,
+  });
+  const at = traces.findIndex(t => affected.has(t.stroke));
+  kept.splice(at, 0, ...replacement);
+  const ordered = kept.filter(t => t.slot != null).sort((a,b) => a.slot-b.slot);
+  state.order.traces = kept.map(t => t.slot == null ? t : ordered.shift());
+}
+
+function mergeTraces(group, target) {
+  const ids = group.map(s => s.id);
+  const surviving = state.order.traces.some(t => t.stroke === target.id);
+  let added = false;
+  state.order.traces = state.order.traces.filter(t => {
+    if (!ids.includes(t.stroke)) return true;
+    if (added || (surviving && t.stroke !== target.id)) return false;
+    t.stroke = target.id;
+    added = true;
+    return true;
+  });
+  reconcileCuts(ids, [target]);
+}
+
 function movePart(stroke, from, to) {
   snapshotCut();
   [stroke.parts[from], stroke.parts[to]] = [stroke.parts[to], stroke.parts[from]];
@@ -903,9 +1014,7 @@ function groupSelected() {
   target.pen = group.reduce((pen, s) => mergePen(pen, s.pen), null);
   target.sources = group.map((s) => s.id);
   state.cut.strokes = state.cut.strokes.filter((s) => !group.slice(1).includes(s));
-  for (const trace of state.order.traces) {
-    if (group.slice(1).some((s) => s.id === trace.stroke)) trace.stroke = target.id;
-  }
+  mergeTraces(group, target);
   state.cut.selected = [];
   status(`Merged ${group.length} strokes into ${target.id}.`);
   render();
@@ -1088,28 +1197,41 @@ function drawRegions(svg, mode = null) {
           points = null;
           return;
         }
-        snapshotCut();
         // Both halves reference the same source and seam. The lasso is a
         // selection, never a new outline or a mask over unrelated strokes.
-        const half = inside => source.parts.map(part => ({
-          ...part, cuts: [...(part.cuts || []), { points, inside }],
-          pen: inside ? pen : part.pen || source.pen,
-        }));
+        const half = inside => source.parts.flatMap(part => {
+          const masked = {...part, cuts: [...(part.cuts || []), { points, inside }]};
+          const guide = inkPen(masked, part.pen || source.pen);
+          return guide ? [{...masked, pen: guide}] : [];
+        });
         const selected = half(true);
-        source.parts = half(false);
+        const rest = half(false);
+        if (!selected.length || !rest.length) {
+          status("Select a larger piece of ink.", true);
+          live.removeAttribute("points");
+          points = null;
+          return;
+        }
+        snapshotCut();
+        source.parts = rest;
+        rebuildPen(source);
+        const selectedPen = selected.reduce((p, part) => mergePen(p, part.pen), null);
         if (mode === "reassign") {
           const target = state.cut.strokes.find(s => s.id === state.cut.active);
+          if (target.parts.length === 1) target.parts[0].pen ||= target.pen;
           target.parts.push(...selected);
           target.d = `${target.d} ${polygon}`;
-          target.pen = mergePen(target.pen, pen);
+          target.pen = mergePen(target.pen, selectedPen);
+          reconcileCuts([source.id, target.id], [source, target]);
           status(`Moved a portion of ${source.id} to ${target.id}.`);
         } else {
           let id, counter = 0;
           do { id = `${source.id}-p${++counter}`; }
           while (state.cut.strokes.some(s => s.id === id));
-          const piece = { id, d: polygon, pen, sources: [], parts: selected };
+          const piece = { id, d: polygon, pen: selectedPen, sources: [], parts: selected };
           state.cut.strokes.splice(state.cut.strokes.indexOf(source)+1, 0, piece);
           insertTraceAfter(source.id, piece);
+          reconcileCuts([source.id], [source, piece]);
           status(`Split the drawn area into ${id}.`);
         }
         state.cut.move = false;
@@ -1139,9 +1261,7 @@ function drawRegions(svg, mode = null) {
         target.sources = absorbed.map((s) => s.id);
         const merged = new Set(absorbed.slice(1));
         state.cut.strokes = state.cut.strokes.filter((s) => !merged.has(s));
-        for (const trace of state.order.traces) {
-          if (merged.has(trace.stroke)) trace.stroke = target.id;
-        }
+        mergeTraces(absorbed, target);
       } else {
         regionCounter += 1;
         target = { id: `r${regionCounter}`, d: polygon, pen,
@@ -1217,7 +1337,9 @@ function snapshotCut() {
   state.preview = false;
   // Keep traces with the strokes so undo also reverses id remapping.
   state.cut.history.push({ strokes: clone(state.cut.strokes), traces: clone(state.order.traces),
+                           guides: state.order.guides, orderHistory: state.order.history,
                            drawings: clone(state.cut.traces), wrong: clone(state.cut.wrong) });
+  state.order.history = [];
   if (state.cut.history.length > 60) state.cut.history.shift();
 }
 
@@ -1233,7 +1355,7 @@ function mergeStroke(sourceId, targetId) {
   target.sources = [...(target.sources || [target.id]), ...(source.sources || [source.id])];
   state.cut.strokes = strokes.filter((s) => s !== source);
   if (state.cut.active === source.id) state.cut.active = target.id;
-  for (const trace of state.order.traces) if (trace.stroke === source.id) trace.stroke = target.id;
+  mergeTraces([target, source], target);
   status(`Merged ${source.id} into ${target.id}.`);
   render();
 }
@@ -1268,6 +1390,7 @@ function splitStroke(id) {
                                     points: clone(piece.pen || trace.points),
                                     reversed: k ? false : trace.reversed }))
       : [trace]);
+  reconcileCuts([id], pieces);
   status(`Split ${id} into ${pieces.length} strokes.`);
   render();
 }
@@ -1294,7 +1417,7 @@ async function inferDrawings(button) {
     });
     if (request.signal.aborted || state.current !== current || !button.isConnected || before !== edits()) return;
     snapshotCut();
-    state.cut.history.at(-1).orderHistory = state.order.history;
+    state.order.guides = null;
     state.cut.strokes = result.strokes.map(normalizeStroke);
     state.cut.selected = [];
     state.cut.move = state.cut.split = false;
@@ -1392,7 +1515,8 @@ function renderOrder(drawing) {
         return;
       }
       state.applied = null;
-      state.order.history.push(clone(state.order.traces));
+      snapshotOrder();
+      state.order.guides = null;
       const strokeId = matchStroke(points, svg);
       const stroke = state.cut.strokes.find((s) => s.id === strokeId);
       state.order.traces.push({ points, stroke: strokeId,
@@ -1430,7 +1554,7 @@ function renderOrder(drawing) {
     chip.title = "Click to reverse this stroke";
     chip.addEventListener("click", () => {
       state.applied = null;
-      state.order.history.push(clone(state.order.traces));
+      snapshotOrder();
       trace.reversed = !trace.reversed;
       render();
     });
@@ -1496,6 +1620,10 @@ function matchStroke(points, svg) {
 
 /* ------------------------------------------------------------ undo/save */
 
+function snapshotOrder() {
+  state.order.history.push({ traces: clone(state.order.traces), guides: state.order.guides });
+}
+
 function undo() {
   if (state.mode === "draw") {
     state.draw.pending?.abort();
@@ -1512,6 +1640,7 @@ function undo() {
     const snapshot = state.cut.history.pop();
     state.cut.strokes = snapshot.strokes;
     state.order.traces = snapshot.traces;
+    state.order.guides = snapshot.guides;
     state.cut.traces = snapshot.drawings;
     if (snapshot.orderHistory) state.order.history = snapshot.orderHistory;
     state.cut.selected = [];
@@ -1519,7 +1648,7 @@ function undo() {
     state.cut.wrong = snapshot.wrong || [];
     status("Undid the last cutting change.");
   } else if (state.mode === "order" && state.order.history.length) {
-    state.order.traces = state.order.history.pop();
+    Object.assign(state.order, state.order.history.pop());
     status("Undid the last trace.");
   }
   render();
@@ -1538,7 +1667,7 @@ function clearChanges() {
   if (state.mode === "cut") {
     snapshotCut();
     if (state.cut.strokes.some(s => /^t\d+/.test(s.id))) {
-      state.cut.history.at(-1).orderHistory = state.order.history;
+      state.order.guides = null;
       state.order.history = [];
       state.order.traces = [];
     }
@@ -1550,7 +1679,8 @@ function clearChanges() {
     state.cut.split = false;
     status("Cleared all cutting changes and drawings (undo restores them).");
   } else if (state.mode === "order") {
-    state.order.history.push(clone(state.order.traces));
+    snapshotOrder();
+    state.order.guides = null;
     state.order.traces = [];
     status("Cleared all traces (undo restores them).");
   }
@@ -1561,12 +1691,8 @@ function updateFlag() {
   const button = $("#flag");
   button.setAttribute("aria-pressed", String(state.flag.flagged));
   button.textContent = state.flag.flagged ? "Flagged as wrong" : "Flag as wrong";
-  const corrected = $("#corrected");
-  if (corrected) {
-    corrected.setAttribute("aria-pressed", String(state.flag.corrected));
-    corrected.textContent = state.flag.corrected
-      ? "Corrected (machine was wrong)" : "Machine wrong, corrected";
-  }
+  $("#corrected").setAttribute("aria-pressed", String(state.flag.corrected && !state.flag.needs_improvement));
+  $("#improve").setAttribute("aria-pressed", String(state.flag.needs_improvement));
   const note = $("#flag-note");
   note.hidden = !(state.flag.flagged || state.flag.corrected);
   note.value = state.flag.note;
@@ -1588,11 +1714,13 @@ async function saveReview() {
     } : null,
     order: state.order.traces.length ? {
       traces: state.order.traces,
+      guides: state.order.guides,
       sequence: tracePlan().sequence,
       reverse: [...tracePlan().reverse],
     } : null,
     flagged: state.flag.flagged,
     corrected: state.flag.corrected,
+    needs_improvement: state.flag.needs_improvement,
     flag_note: state.flag.note,
     scores: state.current.scores,
   };
@@ -1612,8 +1740,9 @@ async function saveReview() {
     }
     $("#delete").hidden = false;
     const row = state.characters.find((r) => r.unicode === state.current.unicode);
-    if (row) { row.reviewed = true; row.flagged = state.flag.flagged; row.corrected = state.flag.corrected; }
-    renderList();
+    if (row) Object.assign(row, { reviewed: true, flagged: payload.flagged, corrected: payload.corrected,
+                                 needs_improvement: payload.needs_improvement });
+    filterList(Math.max(PAGE, state.shown));
     status(`Saved to ${result.saved}.`);
     return true;
   } catch (error) {
@@ -1629,8 +1758,8 @@ async function deleteReview() {
     state.current.review = null;
     $("#delete").hidden = true;
     const row = state.characters.find((r) => r.unicode === state.current.unicode);
-    if (row) { row.reviewed = false; row.flagged = false; }
-    renderList();
+    if (row) Object.assign(row, { reviewed: false, flagged: false, corrected: false, needs_improvement: false });
+    filterList(Math.max(PAGE, state.shown));
     status("Deleted the saved review. The editor still shows its current state.");
   } catch (error) {
     status(error.message, true);
@@ -1648,12 +1777,14 @@ document.querySelectorAll(".tabs button").forEach((button) => {
   });
 });
 $("#infer").addEventListener("click", () => inferDrawings($("#infer")));
-$("#accept").addEventListener("click", () => {
-  state.flag.corrected = true;
-  state.flag.flagged = false;
+function setReviewState(kind) {
+  state.flag.corrected = kind === "corrected" || kind === "improve";
+  state.flag.needs_improvement = kind === "improve";
+  state.flag.flagged = kind === "flag";
   updateFlag();
   return saveReview();
-});
+}
+$("#accept").addEventListener("click", () => setReviewState("corrected"));
 $("#adjust").addEventListener("click", () => { state.mode = "cut"; render(); });
 $("#redraw").addEventListener("click", () => { state.mode = "draw"; render(); });
 document.querySelectorAll(".speed").forEach((button) => {
@@ -1666,21 +1797,21 @@ document.querySelectorAll(".speed").forEach((button) => {
 $("#replay").addEventListener("click", () => render());
 $("#undo").addEventListener("click", undo);
 $("#clear").addEventListener("click", clearChanges);
-$("#save").addEventListener("click", saveReview);
 $("#delete").addEventListener("click", deleteReview);
-$("#apply")?.addEventListener("click", async () => {
+$("#save").addEventListener("click", async () => {
   if (!state.current) return;
   const current = state.current;
   const edits = () => JSON.stringify([state.cut.strokes, state.order.traces, state.flag]);
   const submitted = edits();
-  $("#apply").disabled = true;
+  $("#save").disabled = true;
   try {
     // Apply reads saved reviews, so persist the editor state first.
     if (!(await saveReview())) return;
+    if (!current.review.cut && !current.review.order && !state.cut.history.length && !state.order.history.length) return;
     status("Applying correction…");
     const result = await api(`/api/apply/${current.unicode}`, { method: "POST" });
     if (current !== state.current) return;
-    if (submitted !== edits()) return status("Edits changed during Apply. Please apply again.");
+    if (submitted !== edits()) return status("Edits changed while fitting. Please save again.");
     state.applied = result;
     state.mode = "animate";
     render();
@@ -1688,32 +1819,41 @@ $("#apply")?.addEventListener("click", async () => {
   } catch (error) {
     if (current === state.current) status(error.message, true);
   } finally {
-    $("#apply").disabled = false;
+    $("#save").disabled = false;
   }
 });
-$("#flag")?.addEventListener("click", async () => {
-  state.flag.flagged = !state.flag.flagged;
-  if (state.flag.flagged) state.flag.corrected = false;
-  updateFlag();
-  if (!state.current) return;
-  const saved = await saveReview();
-  status(saved
-    ? state.flag.flagged
-      ? "Flagged as wrong and saved. Apply skips flagged reviews unless --include-flagged is used."
-      : "Flag removed and saved."
-    : "Could not save the flag.", !saved);
-});
-$("#corrected")?.addEventListener("click", async () => {
-  state.flag.corrected = !state.flag.corrected;
-  if (state.flag.corrected) state.flag.flagged = false;
-  updateFlag();
-  if (!state.current) return;
-  const saved = await saveReview();
-  status(saved
-    ? state.flag.corrected
-      ? "Marked as corrected and saved. Apply will use it as a normal correction."
-      : "Corrected status removed and saved."
-    : "Could not save the status.", !saved);
+for (const kind of ["flag", "corrected", "improve"]) {
+  const button = $(`#${kind}`);
+  button.addEventListener("click", () => setReviewState(button.getAttribute("aria-pressed") === "true" ? null : kind));
+}
+
+let advancing = false;
+const arrowSteps = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+document.addEventListener("keydown", async event => {
+  const save = event.code === "Space" && state.mode === "animate";
+  const step = save ? 1 : arrowSteps[event.key];
+  if (!step || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+      event.isComposing || event.target.isContentEditable || event.target.closest("input, textarea, select") ||
+      !state.current) return;
+  event.preventDefault();
+  if (advancing || (save && event.repeat) || restoring || $("#save").disabled) return;
+  advancing = true;
+  try {
+    const request = selection;
+    const index = state.filtered.findIndex(row => row.unicode === state.current.unicode);
+    const next = index < 0 ? null : state.filtered[index+step];
+    if (save) {
+      const saved = await (state.preview ? setReviewState("corrected") : saveReview());
+      if (!saved || selection !== request || state.mode !== "animate") return;
+      if (!next) return status("Saved. No next character in this list.");
+    }
+    if (!next) return;
+    if (index+step >= state.shown) state.shown += PAGE;
+    await select(next.unicode);
+    $("#list button.active")?.scrollIntoView({ block: "nearest" });
+  } finally {
+    advancing = false;
+  }
 });
 $("#flag-note")?.addEventListener("input", (event) => { state.flag.note = event.target.value; });
 $("#search").addEventListener("input", () => filterList());

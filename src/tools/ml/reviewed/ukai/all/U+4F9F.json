@@ -15436,7 +15436,7 @@
       800.1
      ]
     ],
-    "stroke": "s4",
+    "stroke": "s4-p1",
     "reversed": false
    },
    {
@@ -15922,6 +15922,7 @@
     "reversed": false
    }
   ],
+  "guides": null,
   "sequence": [
    "s1",
    "s2",
@@ -15936,6 +15937,7 @@
  },
  "flagged": false,
  "corrected": true,
+ "needs_improvement": true,
  "flag_note": "",
  "scores": {
   "character": "侟",
@@ -15943,11 +15945,11 @@
   "filename": "svg/U+4F9F.svg",
   "group": "seen",
   "trained": "True",
-  "reference": "",
+  "reference": "graphics.txt",
   "baseline_bytes": "",
-  "blind_iou": "",
+  "blind_iou": "83.564",
   "raw_count": "8",
-  "order_source": "⿰亻:graphics.txt 存:graphics.txt",
+  "order_source": "侟:graphics.txt",
   "review_strokes": "5",
   "strokes": "8",
   "continuity": "86.905",
@@ -15958,15 +15960,15 @@
   "coverage_method": "vector",
   "mincho_iou": "",
   "mincho_shape_iou": "",
-  "reference_iou": "",
+  "reference_iou": "3.42",
   "method": "lightgbm",
-  "flags": "check strokes 5",
-  "checked": "",
+  "checked": "True",
+  "flags": "check strokes 5; check reference alignment",
   "initial_error": "",
   "initial_reference_iou": "",
   "initial_continuity": ""
  },
  "typeface": "ukai",
  "variant": "all",
- "saved": "2026-12-23T03:02:06+00:00"
+ "saved": "2026-12-24T06:14:34+00:00"
 }

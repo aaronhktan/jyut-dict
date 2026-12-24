@@ -67,7 +67,10 @@ input[type=search], select {
 .titlebar h2 { margin: 0; font-size: 26px; font-weight: 600; }
 .titlebar small { font-size: 14px; color: var(--muted); font-weight: 400; }
 .titlebar p { margin: 3px 0 0; font-size: 13px; }
-.actions { display: flex; gap: 8px; }
+.actions, .corrections { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.actions { justify-content: flex-end; }
+.corrections { gap: 4px; }
+.corrections span { flex-basis: 100%; color: var(--muted); font-size: 12px; }
 button {
   font: inherit; padding: 6px 11px; border-radius: 7px; cursor: pointer;
   border: 1px solid var(--line); background: white; color: var(--ink);
@@ -83,6 +86,8 @@ button.selected, button[aria-selected=true] { background: var(--accent-soft); bo
 #list .dot.flag { color: var(--danger); }
 #list .dot.pass { color: #2f7d32; }
 #list .dot.corrected { color: #1d4ed8; }
+#list .dot.improve { color: #7dd3fc; }
+#improve[aria-pressed=true] { color: #075985; border-color: #7dd3fc; background: #dff5ff; }
 #corrected[aria-pressed=true] { color: #1d4ed8; border-color: #9db4e8; background: #e3ebfa; }
 #list .dot.pending { color: #c9971c; }
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 10px; border-bottom: 1px solid var(--line); }
