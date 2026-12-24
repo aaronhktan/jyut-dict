@@ -3,12 +3,14 @@
 
 #include "logic/entry/entrycharactersoptions.h"
 #include "logic/entry/entryphoneticoptions.h"
+#include "logic/entry/entryspeaker.h"
 
 #include <QSettings>
 #include <QWidget>
 
 #include <span>
 
+class EntrySpeakErrorDialog;
 class Example;
 class TranslationSet;
 
@@ -55,9 +57,14 @@ private:
     void cleanupLabels();
     void clearLabelVector(std::vector<QLabel *> &vector);
 
+    void speakCantonese(const QString &jyutping, const QString &characters);
+    void speakMandarin(const QString &pinyin, const QString &characters);
+    void showError(const QString &reason, const QString &message);
+
     bool _paletteRecentlyChanged = false;
 
     std::unique_ptr<QSettings> _settings;
+    std::unique_ptr<EntrySpeaker> _speaker;
 
     QGridLayout *_exampleLayout;
     std::vector<QLabel *> _exampleNumberLabels;
@@ -68,6 +75,8 @@ private:
     std::vector<QLabel *> _exampleLabels;
     std::vector<QLabel *> _exampleLanguage;
     std::vector<QLabel *> _spaceLabels;
+
+    EntrySpeakErrorDialog *_message;
 };
 
 #endif // EXAMPLECONTENTWIDGET_H

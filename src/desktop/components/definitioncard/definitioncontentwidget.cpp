@@ -1,7 +1,10 @@
 #include "definitioncontentwidget.h"
 
+#include "dialogs/entryspeakerrordialog.h"
+#include "logic/entry/entryspeaker.h"
 #include "logic/settings/settings.h"
 #include "logic/settings/settingsutils.h"
+#include "logic/strings/strings.h"
 #ifdef Q_OS_MAC
 #include "logic/utils/utils_mac.h"
 #elif defined(Q_OS_LINUX)
@@ -11,6 +14,7 @@
 #endif
 #include "logic/utils/utils_qt.h"
 
+#include <QCoreApplication>
 #include <QEvent>
 #include <QGridLayout>
 #include <QLabel>
@@ -21,6 +25,8 @@ DefinitionContentWidget::DefinitionContentWidget(QWidget *parent)
     , _settings{Settings::getSettings(this)}
     , _definitionLayout{new QGridLayout{this}}
 {
+    _speaker = std::make_unique<EntrySpeaker>();
+
     _definitionLayout->setVerticalSpacing(1);
     _definitionLayout->setContentsMargins(10, 0, 10, 0);
     _definitionLayout->setSizeConstraint(QLayout::SetMinAndMaxSize);
@@ -132,8 +138,6 @@ void DefinitionContentWidget::setDefinitions(
                                          1,
                                          Qt::AlignTop);
 
-            QString pronunciationText;
-
             CantoneseOptions cantoneseOptions
                 = Settings::getSettings()
                       ->value("Preview/cantonesePronunciationOptions",
@@ -150,13 +154,26 @@ void DefinitionContentWidget::setDefinitions(
 
             Example example = definitions[i].examples[j];
 
+            QString characters = QString::fromStdString(
+                definitions[i].examples[j].getTraditional());
             QString cantonese = QString::fromStdString(
                                     example.getCantonesePhonetic(
                                         cantoneseOptions))
                                     .trimmed();
+            QString cantoneseSpeechText
+                = QString::fromStdString(example.getCantonesePhonetic(
+                                             CantoneseOptions::RAW_JYUTPING))
+                      .trimmed();
             QString mandarin = QString::fromStdString(
                                    example.getMandarinPhonetic(mandarinOptions))
                                    .trimmed();
+            QString mandarinSpeechText
+                = QString::fromStdString(example.getMandarinPhonetic(
+                                             MandarinOptions::NUMBERED_PINYIN))
+                      .trimmed();
+
+            QString *primaryText = nullptr;
+            QString *secondaryText = nullptr;
 
             switch (Settings::getSettings()
                         ->value("Preview/phoneticOptions",
@@ -164,36 +181,83 @@ void DefinitionContentWidget::setDefinitions(
                                     EntryPhoneticOptions::PREFER_CANTONESE))
                         .value<EntryPhoneticOptions>()) {
             case EntryPhoneticOptions::ONLY_CANTONESE:
-                pronunciationText = cantonese;
+                primaryText = &cantonese;
                 break;
             case EntryPhoneticOptions::PREFER_CANTONESE:
-                pronunciationText = cantonese
-                                    + (cantonese.isEmpty() || mandarin.isEmpty()
-                                           ? ""
-                                           : "<br>")
-                                    + mandarin;
+                primaryText = &cantonese;
+                secondaryText = &mandarin;
                 break;
             case EntryPhoneticOptions::ONLY_MANDARIN:
-                pronunciationText = mandarin;
+                primaryText = &mandarin;
                 break;
             case EntryPhoneticOptions::PREFER_MANDARIN:
-                pronunciationText = mandarin
-                                    + (cantonese.isEmpty() || mandarin.isEmpty()
-                                           ? ""
-                                           : "<br>")
-                                    + cantonese;
+                primaryText = &mandarin;
+                secondaryText = &cantonese;
                 break;
             }
 
-            if (!pronunciationText.isEmpty()) {
+            if (primaryText && !(*primaryText).isEmpty()) {
                 // Don't use the "list-style-type:none;" stylesheet here; for some
                 // reason it changes all double-spaces (e.g. "  ") to single spaces
-                _examplePronunciationLabels.push_back(
-                    new QLabel{pronunciationText, this});
+                _examplePronunciationLabels.push_back(new QLabel{this});
                 _examplePronunciationLabels.back()->setContentsMargins(0, 0, 0, 0);
                 _examplePronunciationLabels.back()->setWordWrap(true);
                 _examplePronunciationLabels.back()->setTextInteractionFlags(
-                    Qt::TextSelectableByMouse);
+                    Qt::TextSelectableByMouse | Qt::LinksAccessibleByMouse);
+                _examplePronunciationLabels.back()->setFocusPolicy(Qt::NoFocus);
+                _examplePronunciationLabels.back()->setProperty("pronunciation",
+                                                                *primaryText);
+                if (primaryText == &cantonese) {
+                    connect(_examplePronunciationLabels.back(),
+                            &QLabel::linkActivated,
+                            this,
+                            [this, cantoneseSpeechText, characters]() {
+                                speakCantonese(cantoneseSpeechText, characters);
+                            });
+                } else if (primaryText == &mandarin) {
+                    connect(_examplePronunciationLabels.back(),
+                            &QLabel::linkActivated,
+                            this,
+                            [this, mandarinSpeechText, characters]() {
+                                speakMandarin(mandarinSpeechText, characters);
+                            });
+                }
+
+                _definitionLayout->addWidget(_examplePronunciationLabels.back(),
+                                             static_cast<int>(rowNumber++),
+                                             1,
+                                             Qt::AlignTop);
+            }
+            if (secondaryText && !(*secondaryText).isEmpty()) {
+                // Don't use the "list-style-type:none;" stylesheet here; for some
+                // reason it changes all double-spaces (e.g. "  ") to single spaces
+                _examplePronunciationLabels.push_back(new QLabel{this});
+                _examplePronunciationLabels.back()->setContentsMargins(0,
+                                                                       0,
+                                                                       0,
+                                                                       0);
+                _examplePronunciationLabels.back()->setWordWrap(true);
+                _examplePronunciationLabels.back()->setTextInteractionFlags(
+                    Qt::TextSelectableByMouse | Qt::LinksAccessibleByMouse);
+                _examplePronunciationLabels.back()->setFocusPolicy(Qt::NoFocus);
+                _examplePronunciationLabels.back()->setProperty("pronunciation",
+                                                                *secondaryText);
+                if (secondaryText == &cantonese) {
+                    connect(_examplePronunciationLabels.back(),
+                            &QLabel::linkActivated,
+                            this,
+                            [this, cantoneseSpeechText, characters]() {
+                                speakCantonese(cantoneseSpeechText, characters);
+                            });
+                } else if (secondaryText == &mandarin) {
+                    connect(_examplePronunciationLabels.back(),
+                            &QLabel::linkActivated,
+                            this,
+                            [this, mandarinSpeechText, characters]() {
+                                speakMandarin(mandarinSpeechText, characters);
+                            });
+                }
+
                 _definitionLayout->addWidget(_examplePronunciationLabels.back(),
                                              static_cast<int>(rowNumber++),
                                              1,
@@ -300,6 +364,17 @@ void DefinitionContentWidget::setStyle(bool use_dark)
         label->setStyleSheet(
             examplePronunciationStyleSheet.arg(textColour.name())
                 .arg(bodyFontSize));
+        QString pronunciation{label->property("pronunciation").toString()};
+        QString text{"<a href=\"#\" style=\"color: %1; text-decoration: none\">"
+                     "%3 %4</a>"};
+        text = text.arg(
+            textColour.name(),
+            Utils::imageToHtml(use_dark ? ":/images/speak_inverted_small.png"
+                                        : ":/images/speak_small.png",
+                               bodyFontSize,
+                               label->devicePixelRatioF()),
+            pronunciation);
+        label->setText(text);
     }
     QString translationStyleSheet = "QLabel { "
                                     "   color: %1; "
@@ -360,4 +435,96 @@ void DefinitionContentWidget::cleanupLabels()
         delete label;
     }
     _spaceLabels.clear();
+}
+
+void DefinitionContentWidget::speakCantonese(const QString &jyutping,
+                                             const QString &characters)
+{
+    QString cantonese = jyutping;
+    const TextToSpeech::SpeakerBackend backend
+        = Settings::getSettings()
+              ->value(
+                  "Advanced/"
+                  "CantoneseTextToSpeech::SpeakerBackend",
+#ifdef Q_OS_LINUX
+                  QVariant::fromValue(
+                      TextToSpeech::SpeakerBackend::GOOGLE_OFFLINE_SYLLABLE_TTS))
+#else
+                  QVariant::fromValue(TextToSpeech::SpeakerBackend::QT_TTS))
+#endif
+              .value<TextToSpeech::SpeakerBackend>();
+    TextToSpeech::SpeakerVoice voice
+        = Settings::getSettings()
+              ->value("Advanced/"
+                      "CantoneseTextToSpeech::SpeakerVoice",
+                      QVariant::fromValue(TextToSpeech::SpeakerVoice::NONE))
+              .value<TextToSpeech::SpeakerVoice>();
+#ifdef Q_OS_MAC
+    if (!_speaker->speakCantonese(cantonese, backend, voice)) {
+        return;
+    }
+#endif
+    if ((backend != TextToSpeech::SpeakerBackend::QT_TTS)) {
+        cantonese = cantonese.remove("[^A-Za-z0-9 ]");
+        if (!_speaker->speakCantonese(cantonese, backend, voice)) {
+            return;
+        }
+    }
+    if (!_speaker->speakCantonese(characters, backend, voice)) {
+        return;
+    }
+    showError(QCoreApplication::translate(Strings::STRINGS_CONTEXT,
+                                          Strings::YUE_ERROR_STRING),
+              QCoreApplication::translate(Strings::STRINGS_CONTEXT,
+                                          Strings::YUE_DESCRIPTION_STRING)
+                  .arg(Settings::getCurrentLocale().bcp47Name()));
+}
+
+void DefinitionContentWidget::speakMandarin(const QString &pinyin,
+                                            const QString &characters)
+{
+    QString mandarin = pinyin;
+    const TextToSpeech::SpeakerBackend backend
+        = Settings::getSettings()
+              ->value(
+                  "Advanced/MandarinTextToSpeech::SpeakerBackend",
+#ifdef Q_OS_LINUX
+                  QVariant::fromValue(
+                      TextToSpeech::SpeakerBackend::GOOGLE_OFFLINE_SYLLABLE_TTS))
+#else
+                  QVariant::fromValue(TextToSpeech::SpeakerBackend::QT_TTS))
+#endif
+              .value<TextToSpeech::SpeakerBackend>();
+    const TextToSpeech::SpeakerVoice voice
+        = Settings::getSettings()
+              ->value("Advanced/MandarinTextToSpeech::SpeakerVoice",
+                      QVariant::fromValue(TextToSpeech::SpeakerVoice::NONE))
+              .value<TextToSpeech::SpeakerVoice>();
+
+#ifdef Q_OS_MAC
+    if (!_speaker->speakMainlandMandarin(mandarin, backend, voice)) {
+        return;
+    }
+#endif
+    if (backend != TextToSpeech::SpeakerBackend::QT_TTS) {
+        mandarin = mandarin.remove("[^A-Za-z0-9 ]");
+        if (!_speaker->speakMainlandMandarin(mandarin, backend, voice)) {
+            return;
+        }
+    }
+    if (!_speaker->speakMainlandMandarin(characters)) {
+        return;
+    }
+    showError(QCoreApplication::translate(Strings::STRINGS_CONTEXT,
+                                          Strings::ZH_CN_ERROR_STRING),
+              QCoreApplication::translate(Strings::STRINGS_CONTEXT,
+                                          Strings::ZH_CN_DESCRIPTION_STRING)
+                  .arg(Settings::getCurrentLocale().bcp47Name()));
+}
+
+void DefinitionContentWidget::showError(const QString &reason,
+                                        const QString &description)
+{
+    _message = new EntrySpeakErrorDialog{reason, description, this};
+    _message->exec();
 }

@@ -2,6 +2,7 @@
 #define DEFINITIONCONTENTWIDGET_H
 
 #include "logic/entry/definitionsset.h"
+#include "logic/entry/entryspeaker.h"
 
 #include <QSettings>
 #include <QWidget>
@@ -9,6 +10,7 @@
 #include <span>
 
 class DefinitionsSet;
+class EntrySpeakErrorDialog;
 
 class QEvent;
 class QGridLayout;
@@ -34,9 +36,14 @@ private:
 
     void cleanupLabels();
 
+    void speakCantonese(const QString &jyutping, const QString &characters);
+    void speakMandarin(const QString &pinyin, const QString &characters);
+    void showError(const QString &reason, const QString &message);
+
     bool _paletteRecentlyChanged = false;
 
     std::unique_ptr<QSettings> _settings;
+    std::unique_ptr<EntrySpeaker> _speaker;
 
     QGridLayout *_definitionLayout;
     std::vector<QLabel *> _definitionNumberLabels;
@@ -46,6 +53,8 @@ private:
     std::vector<QLabel *> _examplePronunciationLabels;
     std::vector<QLabel *> _exampleTranslationLabels;
     std::vector<QLabel *> _spaceLabels;
+
+    EntrySpeakErrorDialog *_message;
 };
 
 #endif // DEFINITIONCONTENTWIDGET_H
