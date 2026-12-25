@@ -118,6 +118,8 @@ void refreshLanguageMap();
 
 bool unfoldBasicRegex(const QString &string, std::vector<QString> &out);
 
+QString imageToHtml(const QString &path, int size, qreal pixelRatio);
+
 QString getLicenseFolderPath();
 } // namespace Utils
 

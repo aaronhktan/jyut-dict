@@ -43,17 +43,28 @@ struct EntryDetail: View {
             header()
 
             ForEach(definitionsSets, id: \.id) { set in
-              DefinitionCard(set: set)
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 5, leading: 0, bottom: 5, trailing: 0))
+              DefinitionCard(
+                set: set,
+                speakErrorState: $speakErrorState,
+                player: $player,
+                showVoiceError: $showVoiceError,
+              )
+              .listRowSeparator(.hidden)
+              .listRowBackground(Color.clear)
+              .listRowInsets(EdgeInsets(top: 5, leading: 0, bottom: 5, trailing: 0))
             }
 
             ForEach(
               examplesSnippet.sorted { $0.key > $1.key },
               id: \.key
             ) { source, examples in
-              ExampleCard(source: source, examples: examples)
+              ExampleCard(
+                source: source,
+                examples: examples,
+                speakErrorState: $speakErrorState,
+                player: $player,
+                showVoiceError: $showVoiceError,
+              )
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 5, leading: 0, bottom: 5, trailing: 0))

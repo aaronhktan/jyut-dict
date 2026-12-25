@@ -1,15 +1,22 @@
 package com.aaronhktan.cantonesedictionary.ui.components.entry
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -17,6 +24,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.aaronhktan.cantonesedictionary.R
@@ -28,12 +38,14 @@ import com.aaronhktan.cantonesedictionary.logic.example.Translation
 import com.aaronhktan.cantonesedictionary.logic.example.TranslationSet
 import com.aaronhktan.cantonesedictionary.ui.components.utils.getContrastingColour
 import com.aaronhktan.cantonesedictionary.ui.theme.CantoneseDictionaryTheme
+import java.util.Locale
 
 @Composable
 fun ExampleCard(
     entryDetailUiState: EntryDetailUiState,
     source: String,
     examples: List<Example>,
+    onSpeak: (String, String, Locale) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(modifier = modifier) {
@@ -84,7 +96,7 @@ fun ExampleCard(
                                 style = MaterialTheme.typography.bodyMedium,
                             )
 
-                            ExampleView(entryDetailUiState, example)
+                            ExampleView(entryDetailUiState, example, onSpeak)
                         }
                     }
                 }
@@ -98,8 +110,27 @@ fun ExampleCard(
 private fun ExampleView(
     entryDetailUiState: EntryDetailUiState,
     example: Example,
+    onSpeak: (String, String, Locale) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val iconId = "volumeUp"
+    val inlineContent = mapOf(
+        iconId to InlineTextContent(
+            Placeholder(
+                width = MaterialTheme.typography.bodyMedium.fontSize,
+                height = MaterialTheme.typography.bodyMedium.fontSize,
+                placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
+            )
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                contentDescription = "Speak example content",
+                modifier = Modifier.fillMaxSize(),
+                tint = MaterialTheme.colorScheme.secondary,
+            )
+        }
+    )
+
     Column(modifier = modifier) {
         val backgroundColour =
             LocalLanguageDataProvider.iso693ToColour[example.sourceLanguage] ?: Color.Gray
@@ -169,9 +200,21 @@ private fun ExampleView(
                 if (cantonese.isNotEmpty()) {
                     SelectionContainer {
                         Text(
-                            text = cantonese,
+                            text = buildAnnotatedString {
+                                appendInlineContent(id = iconId, alternateText = "[speaker]")
+                                append(" ")
+                                append(cantonese)
+                            },
                             color = MaterialTheme.colorScheme.secondary,
+                            inlineContent = inlineContent,
                             style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier
+                                .clickable {
+                                    val characters = example.getCharacters(
+                                        EntryCharactersOptions.ONLY_TRADITIONAL,
+                                    )
+                                    onSpeak(cantonese, characters, Locale.forLanguageTag("yue-HK"))
+                                },
                         )
                     }
                 }
@@ -183,9 +226,21 @@ private fun ExampleView(
                 if (mandarin.isNotEmpty()) {
                     SelectionContainer {
                         Text(
-                            text = mandarin,
+                            text = buildAnnotatedString {
+                                appendInlineContent(id = iconId, alternateText = "[speaker]")
+                                append(" ")
+                                append(mandarin)
+                            },
                             color = MaterialTheme.colorScheme.secondary,
+                            inlineContent = inlineContent,
                             style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier
+                                .clickable {
+                                    val characters = example.getCharacters(
+                                        EntryCharactersOptions.ONLY_TRADITIONAL,
+                                    )
+                                    onSpeak(mandarin, characters, Locale.forLanguageTag("zh-TW"))
+                                },
                         )
                     }
                 }
@@ -199,9 +254,21 @@ private fun ExampleView(
                 if (mandarin.isNotEmpty()) {
                     SelectionContainer {
                         Text(
-                            text = mandarin,
+                            text = buildAnnotatedString {
+                                appendInlineContent(id = iconId, alternateText = "[speaker]")
+                                append(" ")
+                                append(mandarin)
+                            },
                             color = MaterialTheme.colorScheme.secondary,
+                            inlineContent = inlineContent,
                             style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier
+                                .clickable {
+                                    val characters = example.getCharacters(
+                                        EntryCharactersOptions.ONLY_TRADITIONAL,
+                                    )
+                                    onSpeak(mandarin, characters, Locale.forLanguageTag("zh-TW"))
+                                },
                         )
                     }
                 }
@@ -213,9 +280,21 @@ private fun ExampleView(
                 if (cantonese.isNotEmpty()) {
                     SelectionContainer {
                         Text(
-                            text = cantonese,
+                            text = buildAnnotatedString {
+                                appendInlineContent(id = iconId, alternateText = "[speaker]")
+                                append(" ")
+                                append(cantonese)
+                            },
                             color = MaterialTheme.colorScheme.secondary,
+                            inlineContent = inlineContent,
                             style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier
+                                .clickable {
+                                    val characters = example.getCharacters(
+                                        EntryCharactersOptions.ONLY_TRADITIONAL,
+                                    )
+                                    onSpeak(cantonese, characters, Locale.forLanguageTag("yue-HK"))
+                                },
                         )
                     }
                 }
@@ -267,7 +346,8 @@ fun ExampleCardPreview() {
         ExampleCard(
             entryDetailUiState = EntryDetailUiState(),
             source = "粵典—words.hk",
-            examples = listOf(example)
+            examples = listOf(example),
+            onSpeak = { _, _, _ -> },
         )
     }
 }

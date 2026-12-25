@@ -1,9 +1,11 @@
 #include "logic/search/searchparameters.h"
 #include "logic/strings/strings.h"
 
+#include <QBuffer>
 #include <QColor>
 #include <QCoreApplication>
 #include <QFileInfo>
+#include <QImage>
 #include <QLocale>
 #include <QStandardPaths>
 
@@ -260,6 +262,25 @@ bool unfoldBasicRegex(const QString &string, std::vector<QString> &out)
     }
 
     return true;
+}
+
+QString imageToHtml(const QString &path, int size, qreal pixelRatio)
+{
+    const int px = qRound(size * pixelRatio);
+    const QImage image = QImage{path}.scaled(px,
+                                             px,
+                                             Qt::KeepAspectRatio,
+                                             Qt::SmoothTransformation);
+
+    QByteArray bytes;
+    QBuffer buffer(&bytes);
+    buffer.open(QIODevice::WriteOnly);
+    image.save(&buffer, "PNG");
+
+    return QString("<img src=\"data:image/png;base64,%1\" "
+                   "width=\"%2\" height=\"%2\" "
+                   "style=\"vertical-align: middle;\">")
+        .arg(QString::fromLatin1(bytes.toBase64()), QString::number(size));
 }
 
 QString getLocalLicenseFolderPath()

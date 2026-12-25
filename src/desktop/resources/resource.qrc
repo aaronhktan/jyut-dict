@@ -72,5 +72,7 @@
         <file>images/x_action.png</file>
         <file>images/handwriting_action_inverted.png</file>
         <file>images/handwriting_action.png</file>
+        <file>images/speak_small.png</file>
+        <file>images/speak_inverted_small.png</file>
     </qresource>
 </RCC>
