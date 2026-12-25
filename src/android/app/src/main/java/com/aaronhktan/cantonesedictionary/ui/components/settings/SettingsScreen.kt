@@ -127,26 +127,23 @@ fun SettingsScreen(
         Box(
             modifier = Modifier.fillMaxHeight(0.95f)
         ) {
+            val enterAnimation = slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 10 } +
+                    fadeIn(tween(300, delayMillis = 90))
+            val exitAnimation = slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 10 } +
+                    fadeOut(tween(90))
+            val popEnterAnimation = slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 10 } +
+                    fadeIn(tween(300, delayMillis = 90))
+
             NavHost(
                 navController = settingsNavController,
                 startDestination = "settingsList",
                 modifier = Modifier.fillMaxHeight(),
-                enterTransition = {
-                    slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 10 } +
-                            fadeIn(tween(300, delayMillis = 90))
-                },
-                exitTransition = {
-                    slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 10 } +
-                            fadeOut(tween(90))
-                },
-                popEnterTransition = {
-                    slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 10 } +
-                            fadeIn(tween(300, delayMillis = 90))
-                },
-                popExitTransition = {
-                    slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 10 } +
-                            fadeOut(tween(90))
-                }
+                enterTransition = { enterAnimation },
+                exitTransition = { exitAnimation },
+                popEnterTransition = { popEnterAnimation },
+                popExitTransition = { exitAnimation },
+                predictivePopEnterTransition = { popEnterAnimation },
+                predictivePopExitTransition = { exitAnimation },
             ) {
                 composable("settingsList") {
                     SettingsList(
