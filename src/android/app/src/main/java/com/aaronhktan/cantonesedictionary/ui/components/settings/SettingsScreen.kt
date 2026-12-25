@@ -375,7 +375,7 @@ private fun SettingsList(
             Text(
                 text = "Settings",
                 color = MaterialTheme.colorScheme.secondary,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineSmall,
             )
         }
 
@@ -391,7 +391,7 @@ private fun SettingsList(
             Text(
                 text = "Chinese Characters",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleSmallEmphasized,
             )
         }
 
@@ -458,7 +458,7 @@ private fun SettingsList(
             Text(
                 text = "In Search Results and Examples",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleSmallEmphasized,
             )
         }
 
@@ -527,7 +527,7 @@ private fun SettingsList(
             Text(
                 text = "When Viewing Entry",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleSmallEmphasized,
             )
         }
 
@@ -648,7 +648,7 @@ private fun SettingsList(
             Text(
                 text = "Cantonese Tone Colours",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleSmallEmphasized,
             )
         }
 
@@ -713,7 +713,7 @@ private fun SettingsList(
             Text(
                 text = "Mandarin Tone Colours",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleSmallEmphasized,
             )
         }
 
@@ -775,7 +775,7 @@ private fun SettingsList(
             Text(
                 text = "Sources",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleSmallEmphasized,
             )
         }
 
@@ -830,7 +830,7 @@ private fun SettingsList(
             Text(
                 text = "More",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleSmallEmphasized,
             )
         }
 
