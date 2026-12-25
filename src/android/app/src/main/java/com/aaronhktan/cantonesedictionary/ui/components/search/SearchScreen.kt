@@ -125,6 +125,7 @@ fun SearchScreenContents(
     listState: LazyListState,
     inputMethodSelectorExpanded: Boolean,
     isSinglePane: Boolean,
+    isListPaneActive: Boolean,
     onClearText: () -> Unit,
     onShowTranscription: () -> Unit,
     onShowHandwriting: () -> Unit,
@@ -141,13 +142,15 @@ fun SearchScreenContents(
 
     val focusManager = LocalFocusManager.current
 
-    LaunchedEffect(Unit) {
-        if (shouldReexpand && isSinglePane) {
-            scope.launch {
-                delay(200.milliseconds)
-                searchBarState.animateToExpanded()
-                shouldReexpand = false
-            }
+    LaunchedEffect(
+        shouldReexpand,
+        isSinglePane,
+        isListPaneActive,
+    ) {
+        if (shouldReexpand && isSinglePane && isListPaneActive && searchBarState.currentValue == SearchBarValue.Collapsed) {
+            delay(200.milliseconds)
+            searchBarState.animateToExpanded()
+            shouldReexpand = false
         }
     }
 
@@ -264,7 +267,7 @@ fun SearchScreenContents(
         }
     }
 
-    BackHandler(enabled = searchBarState.currentValue == SearchBarValue.Expanded) {
+    BackHandler(enabled = isListPaneActive && searchBarState.currentValue == SearchBarValue.Expanded) {
         scope.launch { searchBarState.animateToCollapsed() }
     }
 }

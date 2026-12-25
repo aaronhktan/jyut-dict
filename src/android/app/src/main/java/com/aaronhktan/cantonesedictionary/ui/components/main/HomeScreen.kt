@@ -106,6 +106,9 @@ fun HomeScreen(
     val coroutineScope = rememberCoroutineScope()
     val scaffoldNavigator = rememberListDetailPaneScaffoldNavigator<Int>()
     val isSinglePane = scaffoldNavigator.scaffoldDirective.maxHorizontalPartitions == 1
+    val isListPaneActive =
+        scaffoldNavigator.currentDestination?.pane == ListDetailPaneScaffoldRole.List &&
+                !scaffoldNavigator.scaffoldState.isPredictiveBackInProgress
 
     val settingsNavController = rememberNavController()
     val detailNavController = rememberNavController()
@@ -442,6 +445,7 @@ fun HomeScreen(
                     searchScreenUiState = searchScreenUiState,
                     searchBarState = searchBarState,
                     isSinglePane = isSinglePane,
+                    isListPaneActive = isListPaneActive,
                     onShowHistory = {
                         historyScreenViewModel.showSheet()
                     },
