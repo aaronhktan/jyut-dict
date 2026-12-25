@@ -16,10 +16,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -123,30 +127,30 @@ fun SettingsScreen(
         modifier = modifier,
         sheetState = sheetState,
         tonalElevation = dimensionResource(R.dimen.sheet_elevation),
+        contentWindowInsets = {
+            WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+        },
     ) {
         Box(
             modifier = Modifier.fillMaxHeight(0.95f)
         ) {
+            val enterAnimation = slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 10 } +
+                    fadeIn(tween(300, delayMillis = 90))
+            val exitAnimation = slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 10 } +
+                    fadeOut(tween(90))
+            val popEnterAnimation = slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 10 } +
+                    fadeIn(tween(300, delayMillis = 90))
+
             NavHost(
                 navController = settingsNavController,
                 startDestination = "settingsList",
                 modifier = Modifier.fillMaxHeight(),
-                enterTransition = {
-                    slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 10 } +
-                            fadeIn(tween(300, delayMillis = 90))
-                },
-                exitTransition = {
-                    slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 10 } +
-                            fadeOut(tween(90))
-                },
-                popEnterTransition = {
-                    slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 10 } +
-                            fadeIn(tween(300, delayMillis = 90))
-                },
-                popExitTransition = {
-                    slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 10 } +
-                            fadeOut(tween(90))
-                }
+                enterTransition = { enterAnimation },
+                exitTransition = { exitAnimation },
+                popEnterTransition = { popEnterAnimation },
+                popExitTransition = { exitAnimation },
+                predictivePopEnterTransition = { popEnterAnimation },
+                predictivePopExitTransition = { exitAnimation },
             ) {
                 composable("settingsList") {
                     SettingsList(
@@ -371,7 +375,7 @@ private fun SettingsList(
             Text(
                 text = "Settings",
                 color = MaterialTheme.colorScheme.secondary,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineSmall,
             )
         }
 
@@ -387,7 +391,7 @@ private fun SettingsList(
             Text(
                 text = "Chinese Characters",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleSmallEmphasized,
             )
         }
 
@@ -454,7 +458,7 @@ private fun SettingsList(
             Text(
                 text = "In Search Results and Examples",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleSmallEmphasized,
             )
         }
 
@@ -523,7 +527,7 @@ private fun SettingsList(
             Text(
                 text = "When Viewing Entry",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleSmallEmphasized,
             )
         }
 
@@ -644,7 +648,7 @@ private fun SettingsList(
             Text(
                 text = "Cantonese Tone Colours",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleSmallEmphasized,
             )
         }
 
@@ -709,7 +713,7 @@ private fun SettingsList(
             Text(
                 text = "Mandarin Tone Colours",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleSmallEmphasized,
             )
         }
 
@@ -771,7 +775,7 @@ private fun SettingsList(
             Text(
                 text = "Sources",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleSmallEmphasized,
             )
         }
 
@@ -826,7 +830,7 @@ private fun SettingsList(
             Text(
                 text = "More",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleSmallEmphasized,
             )
         }
 

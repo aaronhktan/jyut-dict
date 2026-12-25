@@ -305,11 +305,11 @@ fun SourceDetailScreen(
                         ).shape
                     )
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing))) {
+                Column {
                     Text(
                         text = "About",
                         color = MaterialTheme.colorScheme.secondary,
-                        style = MaterialTheme.typography.titleLarge
+                        style = MaterialTheme.typography.titleMedium
                     )
                     settingsScreenUiState.currentSource?.description?.let { Text(it) }
                 }
@@ -333,11 +333,11 @@ fun SourceDetailScreen(
                         ).shape
                     )
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing))) {
+                Column {
                     Text(
                         text = "Licence",
                         color = MaterialTheme.colorScheme.secondary,
-                        style = MaterialTheme.typography.titleLarge
+                        style = MaterialTheme.typography.titleMedium
                     )
                     settingsScreenUiState.currentSource?.let { Text(it.legal) }
                 }
@@ -358,11 +358,11 @@ fun SourceDetailScreen(
                         ).shape
                     )
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.column_spacing))) {
+                Column {
                     Text(
                         text = "Version",
                         color = MaterialTheme.colorScheme.secondary,
-                        style = MaterialTheme.typography.titleLarge
+                        style = MaterialTheme.typography.titleMedium
                     )
                     settingsScreenUiState.currentSource?.let { Text(it.version) }
                 }
@@ -388,7 +388,8 @@ fun SourceDetailScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(dimensionResource(R.dimen.wide_button_padding)),
-                    horizontalArrangement = Arrangement.Center
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Language,
